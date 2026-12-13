@@ -168,7 +168,7 @@ static inline f32 Hermite(f32 a, f32 b, f32 outgoing, f32 incoming, f32 t)
 }
 
 static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second,
-                                 u32 valueOffset, u32 tangentOffset, u8 mode, BOOL euler,
+                                 u32 valueOffset, u32 tangentOffset, u8 mode,
                                  f32 *value)
 {
 	u8 type = state->track->quantization >> 4;
@@ -209,13 +209,6 @@ static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyF
 		for (i = 0; i < 3; ++i) {
 			f32 target = to[i];
 
-			if (euler) {
-				if (target - from[i] > 180.0f) {
-					target -= 360.0f;
-				} else if (target - from[i] < -180.0f) {
-					target += 360.0f;
-				}
-			}
 			value[i] = (1.0f - t) * from[i] + t * target;
 		}
 		break;
@@ -227,10 +220,6 @@ static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyF
 		}
 		break;
 	case 3:
-		if (euler) {
-			_error("Hermite interpolation not yet supported for Euler angles");
-			break;
-		}
 		GetData(type, first->tangent + tangentOffset + size, outgoing, 3, scale);
 		GetData(EaseType, first->tangent + tangentOffset + 2 * size + 2, &easeIn, 1, EaseShift);
 		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
@@ -391,19 +380,111 @@ static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 {
 	f32 value[3];
 
-	AnimateVector(state, first, second, 0, 0, (state->track->interpolation >> 2) & 3, FALSE, value);
+	AnimateVector(state, first, second, 0, 0, (state->track->interpolation >> 2) & 3, value);
 	CTRLSetScale(state->control, value[0], value[1], value[2]);
 }
 
 static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
-	u32 size = VectorSize(track->quantization >> 4);
-	u32 offset = (track->type & ANIM_SCALE) ? size : 0;
-	f32 value[3];
+	u8 quantization = track->quantization;
+	f32 scale = 1.0f / (1 << (quantization & 15));
+	u8 type = quantization >> 4;
+	u32 elementSize;
+	u32 size;
+	u32 valueOffset = 0;
+	u32 tangentOffset;
+	f32 incoming[3], outgoing[3], value[3], to[3], from[3];
+	f32 elapsed, t;
 
-	AnimateVector(state, first, second, offset, ScaleTangentSize(track, size),
-	              (track->interpolation >> 4) & 7, TRUE, value);
+	switch (type) {
+	case 0:
+	case 1:
+		elementSize = 1;
+		break;
+	case 2:
+	case 3:
+		elementSize = 2;
+		break;
+	case 4:
+		elementSize = 4;
+		break;
+	default:
+		elementSize = 0;
+		break;
+	}
+	size = 3 * elementSize;
+	if (track->type & ANIM_SCALE) {
+		valueOffset = size;
+	}
+	GetData(type, first->value + valueOffset, from, 3, scale);
+	GetData(type, second->value + valueOffset, to, 3, scale);
+
+	elapsed = state->time - first->time;
+	t = 0.0f;
+	if (elapsed != 0.0f) {
+		if (second->time > first->time) {
+			t = elapsed / (second->time - first->time);
+		} else {
+			t = elapsed / (state->track->duration - first->time);
+		}
+	}
+	track = state->track;
+	tangentOffset = 0;
+	if (track->type & ANIM_SCALE) {
+		u32 mode = (track->interpolation >> 2) & 3;
+
+		if (mode == 2) {
+			tangentOffset = 2 * size;
+		}
+		if (mode == 3) {
+			tangentOffset = 2 * size + 4;
+		}
+	}
+	switch ((track->interpolation >> 4) & 7) {
+	case 0:
+		value[0] = from[0];
+		value[1] = from[1];
+		value[2] = from[2];
+		break;
+	case 1: {
+		f32 u = 1.0f - t;
+		u32 i;
+
+		for (i = 0; i < 3; ++i) {
+			f32 delta = from[i] - to[i];
+
+			if (delta > 180.0f) {
+				from[i] -= 360.0f;
+			} else if (delta < -180.0f) {
+				to[i] -= 360.0f;
+			}
+			value[i] = u * from[i] + t * to[i];
+		}
+		break;
+	}
+	case 2: {
+		f32 u, square, cube, firstWeight, secondWeight;
+
+		GetData(type, first->tangent + (tangentOffset + size), outgoing, 3, scale);
+		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		u = 1.0f - t;
+		square = t * t;
+		cube = t * square;
+		firstWeight = 3.0f * t;
+		secondWeight = 3.0f * square;
+		value[0] = u * (u * (u * from[0] + firstWeight * (outgoing[0] + from[0])) + secondWeight * (incoming[0] + to[0])) + cube * to[0];
+		value[1] = u * (u * (u * from[1] + firstWeight * (outgoing[1] + from[1])) + secondWeight * (incoming[1] + to[1])) + cube * to[1];
+		value[2] = u * (u * (u * from[2] + firstWeight * (outgoing[2] + from[2])) + secondWeight * (incoming[2] + to[2])) + cube * to[2];
+		break;
+	}
+	case 3:
+		_error("Hermite interpolation not yet supported for Euler angles");
+		break;
+	default:
+		_error("Unknown interpolation setting!");
+		break;
+	}
 	CTRLSetRotation(state->control, value[0], value[1], value[2]);
 }
 

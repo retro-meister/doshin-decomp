@@ -12,28 +12,27 @@ u32 MtxIDArray[8] = {
 
 void SetTCGenState(Shader *shader)
 {
-	u8 i;
 	u32 coordOffset;
-	TexCoordState *state;
 	u32 offset;
+	TexCoordState *state;
+	u8 i;
 
-	coordOffset = 0;
-	state = shader->texCoord;
-	offset = 0;
 	i = 0;
+	state = shader->texCoord;
+	coordOffset = 0;
+	offset = 0;
 
-	for (; i < state->count; offset += sizeof(TexCoordExp), coordOffset += sizeof(GXTexCoordID), ++i) {
-		TexCoordExp *exp = (TexCoordExp *)((Ptr)state->expressions + offset);
+	for (; i < state->count; ++offset, coordOffset += sizeof(GXTexCoordID), ++i) {
+		TexCoordExp *exp = &state->expressions[offset];
 		u32 matrixID;
 
 		if (exp->matrix == 8) {
 			matrixID = GX_IDENTITY;
 		} else {
 			s32 matrixType;
-			GXTexGenType type = exp->type;
 
 			matrixID = MtxIDArray[exp->matrix];
-			switch (type) {
+			switch (exp->type) {
 			case GX_TG_MTX3x4:
 				matrixType = GX_MTX3x4;
 				break;
