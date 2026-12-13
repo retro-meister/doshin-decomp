@@ -68,7 +68,7 @@ extern unexpected_handler set_unexpected(unexpected_handler handler)
 }
 
 extern void unexpected() { uhandler(); }
-} // namespace std
+}
 
 extern char __throw_catch_compare(const char* throwtype, const char* catchtype, long* offset_result) {
 	const char *cptr1, *cptr2;

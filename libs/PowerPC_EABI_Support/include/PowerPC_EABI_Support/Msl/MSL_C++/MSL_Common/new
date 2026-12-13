@@ -16,7 +16,7 @@ public:
 struct nothrow_t { };
 extern const nothrow_t nothrow;
 
-} // namespace std
+}
 
 // placement new doesn't work unless such a definition exists
 inline void* operator new(std::size_t, void* ptr) { return ptr; }
