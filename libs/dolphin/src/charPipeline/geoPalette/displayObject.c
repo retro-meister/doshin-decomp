@@ -135,10 +135,10 @@ static void GetColorFromQuant(const void *data, u8 quantization, u8 *r, u8 *g, u
 		*a = 0xFF;
 		break;
 	case GX_RGBA6:
-		*r = (*packed16 >> 16) & 0xFC;
-		*g = (*packed16 >> 10) & 0xFC;
-		*b = (*packed16 >> 4) & 0xFC;
-		*a = (*packed16 << 2) & 0xFC;
+		*r = (*packed16 & (0x3F << 18)) >> 16;
+		*g = (*packed16 & (0x3F << 12)) >> 10;
+		*b = (*packed16 & (0x3F << 6)) >> 4;
+		*a = (*packed16 & 0x3F) << 2;
 		break;
 	}
 }
