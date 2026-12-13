@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-typedef unsigned long jmp_buf[68];
+typedef unsigned long jmp_buf[70];
 
 int __setjmp(jmp_buf env);
 void longjmp(jmp_buf env, int val);
