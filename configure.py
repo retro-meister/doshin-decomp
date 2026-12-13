@@ -497,7 +497,7 @@ config.libs = [
             LibObject(Matching, "musyx/runtime/hw_dspctrl.c", "musyx", "runtime/hw_dspctrl.c"),
             LibObject(Matching, "musyx/runtime/hw_volconv.c", "musyx", "runtime/hw_volconv.c"),
             LibObject(Matching, "musyx/runtime/snd3d.c", "musyx", "runtime/snd3d.c"),
-            LibObject(NonMatching, "musyx/runtime/snd_init.c", "musyx", "runtime/snd_init.c"),
+            LibObject(Matching, "musyx/runtime/snd_init.c", "musyx", "runtime/snd_init.c"),
             LibObject(Matching, "musyx/runtime/snd_math.c", "musyx", "runtime/snd_math.c"),
             LibObject(Matching, "musyx/runtime/snd_midictrl.c", "musyx", "runtime/snd_midictrl.c"),
             LibObject(Matching, "musyx/runtime/snd_service.c", "musyx", "runtime/snd_service.c"),
