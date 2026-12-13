@@ -685,7 +685,7 @@ config.libs = [
             LibObject(Matching, "libjpeg/jidctfst.c", "libjpeg", "jidctfst.c"),
             LibObject(Matching, "libjpeg/jidctint.c", "libjpeg", "jidctint.c"),
             LibObject(Matching, "libjpeg/jidctred.c", "libjpeg", "jidctred.c"),
-            LibObject(NonMatching, "libjpeg/jmemmgr.c", "libjpeg", "jmemmgr.c"),
+            LibObject(Matching, "libjpeg/jmemmgr.c", "libjpeg", "jmemmgr.c"),
             LibObject(Matching, "libjpeg/jquant1.c", "libjpeg", "jquant1.c"),
             LibObject(Matching, "libjpeg/jquant2.c", "libjpeg", "jquant2.c"),
             LibObject(Matching, "libjpeg/jutils.c", "libjpeg", "jutils.c"),
