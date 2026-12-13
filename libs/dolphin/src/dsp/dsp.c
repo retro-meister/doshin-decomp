@@ -62,3 +62,22 @@ void DSPInit(void)
 
 	OSRestoreInterrupts(old);
 }
+
+DSPTaskInfo* DSPAddTask(DSPTaskInfo* task)
+{
+	BOOL old;
+
+	ASSERTMSGLINE(0x21E, __DSP_init_flag == 1,
+	              "DSPAddTask(): DSP driver not initialized!\n");
+
+	old = OSDisableInterrupts();
+
+	__DSP_insert_task(task);
+	task->state = 0;
+	task->flags = 1;
+
+	OSRestoreInterrupts(old);
+	if (task == __DSP_first_task)
+		__DSP_boot_task(task);
+	return task;
+}

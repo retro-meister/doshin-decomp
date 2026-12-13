@@ -86,6 +86,60 @@ loop:
 #endif // clang-format on
 }
 
+asm void PPCMtmmcr0(register u32 newMmcr0)
+{
+#ifdef __MWERKS__ // clang-format off
+	nofralloc
+	mtspr MMCR0, newMmcr0
+	blr
+#endif // clang-format on
+}
+
+asm void PPCMtmmcr1(register u32 newMmcr1)
+{
+#ifdef __MWERKS__ // clang-format off
+	nofralloc
+	mtspr MMCR1, newMmcr1
+	blr
+#endif // clang-format on
+}
+
+asm u32 PPCMfpmc1()
+{
+#ifdef __MWERKS__ // clang-format off
+	nofralloc
+	mfspr r3, PMC1
+	blr
+#endif // clang-format on
+}
+
+asm u32 PPCMfpmc2()
+{
+#ifdef __MWERKS__ // clang-format off
+	nofralloc
+	mfspr r3, PMC2
+	blr
+#endif // clang-format on
+}
+
+asm u32 PPCMfpmc3()
+{
+#ifdef __MWERKS__ // clang-format off
+	nofralloc
+	mfspr r3, PMC3
+	blr
+#endif // clang-format on
+}
+
+asm u32 PPCMfpmc4()
+{
+#ifdef __MWERKS__ // clang-format off
+	nofralloc
+	mfspr r3, PMC4
+	blr
+#endif // clang-format on
+}
+
 asm u32 PPCMfhid2()
 {
 #ifdef __MWERKS__ // clang-format off

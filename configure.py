@@ -516,13 +516,13 @@ config.libs = [
         LibObject(Matching, "dolphin/ar/arq.c", "dolphin", "ar/arq.c"),
     ]),
     DolphinLib("base", [
-        LibObject(NonMatching, "dolphin/base/PPCArch.c", "dolphin", "base/PPCArch.c"),
+        LibObject(Matching, "dolphin/base/PPCArch.c", "dolphin", "base/PPCArch.c"),
     ]),
     DolphinLib("card", [
         LibObject(Matching, "dolphin/card/CARDBios.c", "dolphin", "card/CARDBios.c"),
         LibObject(Matching, "dolphin/card/CARDUnlock.c", "dolphin", "card/CARDUnlock.c"),
         LibObject(Matching, "dolphin/card/CARDRdwr.c", "dolphin", "card/CARDRdwr.c"),
-        LibObject(NonMatching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
+        LibObject(Matching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
         LibObject(Matching, "dolphin/card/CARDDir.c", "dolphin", "card/CARDDir.c"),
         LibObject(Matching, "dolphin/card/CARDCheck.c", "dolphin", "card/CARDCheck.c"),
         LibObject(Matching, "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
@@ -531,18 +531,18 @@ config.libs = [
         LibObject(Matching, "dolphin/card/CARDCreate.c", "dolphin", "card/CARDCreate.c"),
         LibObject(Matching, "dolphin/card/CARDRead.c", "dolphin", "card/CARDRead.c"),
         LibObject(Matching, "dolphin/card/CARDWrite.c", "dolphin", "card/CARDWrite.c"),
-        Object(NonMatching, "dolphin/card/CARDDelete.c"),
+        LibObject(Matching, "dolphin/card/CARDDelete.c", "dolphin", "card/CARDDelete.c"),
         LibObject(Matching, "dolphin/card/CARDStat.c", "dolphin", "card/CARDStat.c"),
-        Object(NonMatching, "dolphin/card/CARDRename.c"),
+        LibObject(Matching, "dolphin/card/CARDRename.c", "dolphin", "card/CARDRename.c"),
         LibObject(Matching, "dolphin/card/CARDNet.c", "dolphin", "card/CARDNet.c"),
     ]),
     DolphinLib("db", [
         LibObject(Matching, "dolphin/db/db.c", "dolphin", "db/db.c"),
     ]),
     DolphinLib("dsp", [
-        LibObject(NonMatching, "dolphin/dsp/dsp.c", "dolphin", "dsp/dsp.c"),
+        LibObject(Matching, "dolphin/dsp/dsp.c", "dolphin", "dsp/dsp.c"),
         LibObject(Matching, "dolphin/dsp/dsp_debug.c", "dolphin", "dsp/dsp_debug.c"),
-        LibObject(NonMatching, "dolphin/dsp/dsp_task.c", "dolphin", "dsp/dsp_task.c"),
+        LibObject(Matching, "dolphin/dsp/dsp_task.c", "dolphin", "dsp/dsp_task.c"),
     ]),
     DolphinLib("dvd", [
         LibObject(Matching, "dolphin/dvd/dvdlow.c", "dolphin", "dvd/dvdlow.c"),
@@ -571,7 +571,7 @@ config.libs = [
         LibObject(Matching, "dolphin/gx/GXPerf.c", "dolphin", "gx/GXPerf.c"),
     ]),
     DolphinLib("hio", [
-        Object(NonMatching, "dolphin/hio/hio.c"),
+        LibObject(Matching, "dolphin/hio/hio.c", "dolphin", "hio/hio.c"),
     ]),
     DolphinLibUnpatched("mtx", [
         LibObject(Matching, "dolphin/mtx/mtx.c", "dolphin", "mtx/mtx.c"),
@@ -640,9 +640,9 @@ config.libs = [
         ],
     },
     DolphinLib("support", [
-        Object(NonMatching, "dolphin/support/List.c"),
-        LibObject(NonMatching, "dolphin/support/string.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/string.c"),
-        Object(NonMatching, "dolphin/support/Tree.c"),
+        LibObject(Matching, "dolphin/support/List.c", "dolphin", "support/List.c"),
+        LibObject(Matching, "dolphin/support/string.c", "dolphin", "support/string.c"),
+        LibObject(Matching, "dolphin/support/Tree.c", "dolphin", "support/Tree.c"),
     ]),
     {
         "lib": "libjpeg",
