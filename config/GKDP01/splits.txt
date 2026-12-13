@@ -533,7 +533,7 @@ Runtime.PPCEABI.H/__init_cpp_exceptions.cpp:
 
 MSL_C/abort_exit.c:
 	.text       start:0x8006E0A0 end:0x8006E260
-	.bss        start:0x8014F978 end:0x8014FB90
+	.bss        start:0x8014F978 end:0x8014FB78
 	.sbss       start:0x8017A2A8 end:0x8017A2C0
 
 MSL_C/errno.c:
@@ -595,6 +595,7 @@ MSL_C/scanf.c:
 
 MSL_C/signal.c:
 	.text       start:0x80071CF4 end:0x80071DA8
+	.bss        start:0x8014FB78 end:0x8014FB90
 
 MSL_C/string.c:
 	.text       start:0x80071DA8 end:0x800720F4

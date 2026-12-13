@@ -428,7 +428,7 @@ config.libs = [
         "progress_category": "sdk",
         "objects": [
             LibObject(Matching, "MSL_C/ansi_files.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/ansi_files.c"),
-            LibObject(NonMatching, "MSL_C/abort_exit.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/abort_exit.c"),
+            LibObject(Matching, "MSL_C/abort_exit.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/abort_exit.c", extra_cflags=["-inline noauto"]),
             LibObject(Matching, "MSL_C/errno.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/errno.c"),
             LibObject(Matching, "MSL_C/ansi_fp.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/ansi_fp.c"),
             LibObject(Matching, "MSL_C/arith.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/arith.c"),
