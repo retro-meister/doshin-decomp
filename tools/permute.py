@@ -142,6 +142,8 @@ def main():
     print(f"Permuter directory: {work}")
     if args.setup_only:
         return
+    if "--algorithm" not in extra:
+        extra = ["--algorithm", "levenshtein", *extra]
     os.execv(str(VENV / "bin" / "python3"), [str(VENV / "bin" / "python3"), str(script), str(work), *extra])
 
 
