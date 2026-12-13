@@ -38,7 +38,7 @@ typedef struct STREAM_INFO {
   u32 bytes;
   u32 last;
   SNDADPCMinfo adpcmInfo;
-  volatile SND_VOICEID voice;
+  SND_VOICEID voice;
   u32 user;
   u32 frq;
   u8 prio;

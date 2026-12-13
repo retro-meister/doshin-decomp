@@ -114,7 +114,7 @@ typedef struct SEQ_EVENT {
 
 typedef struct MTRACK_DATA {
   // total size: 0x8
-  volatile u32 time; // offset 0x0, size 0x4
+  u32 time; // offset 0x0, size 0x4
   u32 bpm;           // offset 0x4, size 0x4
 } MTRACK_DATA;
 
