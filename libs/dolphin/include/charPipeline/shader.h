@@ -15,7 +15,7 @@ typedef struct {
 	TexCoordExp *expressions;
 	u8 count;
 	MtxPtr matrices[8];
-	u32 reserved[2];
+	u8 matrixUsed[8];
 } TexCoordState;
 
 typedef struct {
@@ -34,16 +34,17 @@ typedef struct {
 typedef struct {
 	s32 colorRegisters[4];
 	s32 alphaRegisters[4];
-	u32 reserved;
+	u8 constantUsed[4];
 	GXColor colors[4];
 	u8 textureUsed[8];
 	GXTexObj *textures[8];
 	u8 rasUsed[4];
-	GXChannelID rasChannels[4];
-	u32 extra[8];
+	GXChannelID rasChannels[2];
+	u8 complexUsed[8];
+	struct Shader *complex[8];
 } ShaderResources;
 
-typedef struct {
+typedef struct Shader {
 	ShaderTEVStage *colorStages;
 	ShaderTEVStage *alphaStages;
 	u8 stageCount;

@@ -8,7 +8,7 @@ static ShaderTEVStage ModulateAlphaTEVStage = {
 	{ 201, 9, 11, 201 }, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, 0, 4, 0, 0, 0,
 };
 static ShaderResources ModulateResources = {
-	{ 4, 4, 4, 4 }, { 4, 4, 4, 4 }, 0, { 0 },
+	{ 4, 4, 4, 4 }, { 4, 4, 4, 4 }, { 0 }, { 0 },
 	{ 1 }, { NULL }, { 1 }, { GX_COLOR_NULL, GX_COLOR_NULL },
 };
 static TexCoordExp ModulateTexCoord = { GX_TG_TEX0, 99, GX_TG_MTX2x4, 8 };
@@ -24,7 +24,7 @@ static ShaderTEVStage ReplaceAlphaTEVStage = {
 	{ 9, 201, 201, 201 }, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, 0, 4, 2, 0, 0,
 };
 static ShaderResources ReplaceResources = {
-	{ 4, 4, 4, 4 }, { 4, 4, 4, 4 }, 0, { 0 },
+	{ 4, 4, 4, 4 }, { 4, 4, 4, 4 }, { 0 }, { 0 },
 	{ 1 }, { NULL }, { 0 }, { GX_COLOR_NULL, GX_COLOR_NULL },
 };
 static TexCoordExp ReplaceTexCoord = { GX_TG_TEX0, 99, GX_TG_MTX2x4, 8 };
@@ -40,7 +40,7 @@ static ShaderTEVStage PassThruAlphaTEVStage = {
 	{ 11, 201, 201, 201 }, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, 0, 4, 0, 0, 8,
 };
 static ShaderResources PassThruResources = {
-	{ 4, 4, 4, 4 }, { 4, 4, 4, 4 }, 0, { 0 },
+	{ 4, 4, 4, 4 }, { 4, 4, 4, 4 }, { 0 }, { 0 },
 	{ 0 }, { NULL }, { 1 }, { GX_COLOR_NULL, GX_COLOR_NULL },
 };
 static TexCoordState PassThruTexCoordExp = { NULL, 0 };

@@ -14,9 +14,10 @@ SKNStat SKNStatistics[6];
 
 void SKNPrintStats(void)
 {
-	u32 i = 0;
+	u32 i;
 
 	OSReport("PMC counts\n");
+	i = 0;
 	do {
 		OSReport("%s (%9d hits)\n", StatNames[i], SKNStatistics[i].hits);
 		OSReport("   cycles\t%9d\t avg %9d\t frame pct %2.2f\n",

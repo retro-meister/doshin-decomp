@@ -14,7 +14,7 @@ static inline void AllocAnimation(ANIMState **animation)
 void ACTSetBoneTrack(Bone *bone, ANIMTrack *track, f32 time)
 {
 	u8 type;
-	f32 w, z, y, x;
+	Quaternion values;
 
 	if (track != NULL) {
 		if (bone->animation == NULL) {
@@ -23,19 +23,19 @@ void ACTSetBoneTrack(Bone *bone, ANIMTrack *track, f32 time)
 		ANIMBind(bone->animation, &bone->animControl, track, time);
 		type = bone->restControl.type;
 		if ((type & CTRL_TRANSLATION) && !(track->type & ANIM_TRANSLATION)) {
-			CTRLGetTranslation(&bone->restControl, &x, &y, &z);
-			CTRLSetTranslation(&bone->animControl, x, y, z);
+			CTRLGetTranslation(&bone->restControl, &values.x, &values.y, &values.z);
+			CTRLSetTranslation(&bone->animControl, values.x, values.y, values.z);
 		}
 		if ((type & CTRL_SCALE) && !(track->type & ANIM_SCALE)) {
-			CTRLGetScale(&bone->restControl, &x, &y, &z);
-			CTRLSetScale(&bone->animControl, x, y, z);
+			CTRLGetScale(&bone->restControl, &values.x, &values.y, &values.z);
+			CTRLSetScale(&bone->animControl, values.x, values.y, values.z);
 		}
 		if ((type & CTRL_ROTATION) && !(track->type & ANIM_ROTATION)) {
-			CTRLGetRotation(&bone->restControl, &x, &y, &z);
-			CTRLSetRotation(&bone->animControl, x, y, z);
+			CTRLGetRotation(&bone->restControl, &values.x, &values.y, &values.z);
+			CTRLSetRotation(&bone->animControl, values.x, values.y, values.z);
 		} else if ((type & CTRL_QUAT) && !(track->type & ANIM_QUAT)) {
-			CTRLGetQuat(&bone->restControl, &x, &y, &z, &w);
-			CTRLSetQuat(&bone->animControl, x, y, z, w);
+			CTRLGetQuat(&bone->restControl, &values.x, &values.y, &values.z, &values.w);
+			CTRLSetQuat(&bone->animControl, values.x, values.y, values.z, values.w);
 		}
 	}
 }
