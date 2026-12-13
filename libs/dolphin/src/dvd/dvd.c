@@ -24,6 +24,7 @@ static volatile u32 CancelLastError;
 static volatile u32 LastError;
 static volatile s32 NumInternalRetry = 0;
 static volatile BOOL ResetRequired;
+static volatile BOOL CancelAllSyncComplete = FALSE;
 static volatile BOOL FirstTimeInBootrom = FALSE;
 
 static DVDCommandBlock DummyCommandBlock;
@@ -61,6 +62,7 @@ static void cbForStateMotorStopped(u32 intType);
 static void cbForStateBusy(u32 intType);
 static void cbForCancelStreamSync(s32 result, DVDCommandBlock* block);
 static void cbForCancelSync(s32 result, DVDCommandBlock* block);
+static void cbForCancelAllSync(s32 result, DVDCommandBlock* block);
 
 void DVDInit()
 {
@@ -1226,6 +1228,39 @@ inline BOOL DVDCancelAllAsync(DVDCBCallback callback)
 	DVDResume();
 	OSRestoreInterrupts(enabled);
 	return retVal;
+}
+
+s32 DVDCancelAll(void)
+{
+	BOOL result;
+	BOOL enabled;
+
+	enabled               = OSDisableInterrupts();
+	CancelAllSyncComplete = FALSE;
+
+	result = DVDCancelAllAsync(cbForCancelAllSync);
+
+	if (result == FALSE) {
+		OSRestoreInterrupts(enabled);
+		return -1;
+	}
+
+	for (;;) {
+		if (!CancelAllSyncComplete) {
+			OSSleepThread(&__DVDThreadQueue);
+		} else {
+			break;
+		}
+	}
+
+	OSRestoreInterrupts(enabled);
+	return 0;
+}
+
+static void cbForCancelAllSync(s32 result, DVDCommandBlock* block)
+{
+	CancelAllSyncComplete = TRUE;
+	OSWakeupThread(&__DVDThreadQueue);
 }
 
 DVDDiskID* DVDGetCurrentDiskID(void)
