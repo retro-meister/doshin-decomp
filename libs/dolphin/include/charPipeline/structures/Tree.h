@@ -29,4 +29,4 @@ void DSRemoveBranch(DSTreePtr tree, Ptr obj);
 }
 #endif
 
-#endif // _CHARPIPELINE_STRUCTURES_TREE_H_
+#endif

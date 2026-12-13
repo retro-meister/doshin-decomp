@@ -16,4 +16,4 @@ u32 Strlen(char* str);
 }
 #endif
 
-#endif // _CHARPIPELINE_STRUCTURES_DOLPHINSTRING_H_
+#endif

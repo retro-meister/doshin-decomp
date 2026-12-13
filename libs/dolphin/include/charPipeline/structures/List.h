@@ -28,4 +28,4 @@ void* DSNextListObj(DSListPtr list, Ptr obj);
 }
 #endif
 
-#endif // _CHARPIPELINE_STRUCTURES_LIST_H_
+#endif

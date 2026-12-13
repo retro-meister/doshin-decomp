@@ -43,7 +43,7 @@ u32 GXEndDisplayList(void)
 	BOOL enabled;
 	u32 cpenable;
 #if !DEBUG
-	u8 unused[4]; // Preserve the SDK stack frame size.
+	u8 unused[4];
 #endif
 
 	CHECK_GXBEGIN(0xB5, "GXEndDisplayList");

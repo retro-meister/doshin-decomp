@@ -17,4 +17,4 @@ BOOL HIOReadAsync(u32 addr, void* buffer, s32 size, HIOCallback callback);
 BOOL HIOWriteAsync(u32 addr, void* buffer, s32 size, HIOCallback callback);
 BOOL HIOReadStatus(u32* status);
 
-#endif // _DOLPHIN_HIO_H_
+#endif

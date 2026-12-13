@@ -332,7 +332,7 @@ static void __GXWriteFifoIntReset(u8 hiWatermarkClr, u8 loWatermarkClr)
 void __GXCleanGPFifo(void)
 {
 	GXFifoObj dummyFifo;
-	u8 unused[12]; // Preserve the SDK stack offset of dummyFifo.
+	u8 unused[12];
 	GXFifoObj* gpFifo = GXGetGPFifo();
 	GXFifoObj* cpuFifo = GXGetCPUFifo();
 	void* base = ((struct __GXFifoObj*)gpFifo)->base;
