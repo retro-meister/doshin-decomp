@@ -16,8 +16,8 @@ BORDER = "#30363d"
 # (category id, region label, matched color, unmatched color)
 REGIONS = [
     ("game", "Game (Kyojin)", "#3fb950", "#da3633"),
-    ("sdk", "Dolphin SDK · MSL · Runtime · TRK", "#388bfd", "#3d4450"),
-    ("lib", "MusyX · libjpeg · charPipeline", "#388bfd", "#3d4450"),
+    ("sdk", "Dolphin SDK · MSL · Runtime · TRK", "#3fb950", "#da3633"),
+    ("lib", "MusyX · libjpeg · charPipeline", "#3fb950", "#da3633"),
 ]
 
 
@@ -135,7 +135,7 @@ def render(funcs, title):
         f'<text x="{stats_x}" y="62" fill="{MUTED}" font-size="14">{g_done:,} / {g_total:,} bytes · {g_fdone:,} / {g_fn:,} functions</text>',
         f'<text x="{pad}" y="88" fill="{MUTED}" font-size="14">Libraries {l_pct:.2f}% · whole DOL {a_pct:.2f}% ({a_done:,} / {a_total:,} bytes · {a_fdone:,} / {a_fn:,} functions)</text>',
     ]
-    legend = [("game matched", "#3fb950"), ("game asm", "#da3633"), ("lib matched", "#388bfd"), ("lib asm", "#3d4450")]
+    legend = [("matched", "#3fb950"), ("asm", "#da3633")]
     lx = width - pad - 4
     for name, _ in reversed(legend):
         lx -= 20 + len(name) * 7.9 + 16
