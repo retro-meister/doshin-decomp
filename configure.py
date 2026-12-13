@@ -495,7 +495,7 @@ config.libs = [
             LibObject(Matching, "musyx/runtime/synth_vsamples.c", "musyx", "runtime/synth_vsamples.c"),
             LibObject(NonMatching, "musyx/runtime/s_data.c", "musyx", "runtime/s_data.c"),
             LibObject(NonMatching, "musyx/runtime/hw_dspctrl.c", "musyx", "runtime/hw_dspctrl.c"),
-            LibObject(NonMatching, "musyx/runtime/hw_volconv.c", "musyx", "runtime/hw_volconv.c"),
+            LibObject(Matching, "musyx/runtime/hw_volconv.c", "musyx", "runtime/hw_volconv.c"),
             LibObject(Matching, "musyx/runtime/snd3d.c", "musyx", "runtime/snd3d.c"),
             LibObject(NonMatching, "musyx/runtime/snd_init.c", "musyx", "runtime/snd_init.c"),
             LibObject(Matching, "musyx/runtime/snd_math.c", "musyx", "runtime/snd_math.c"),
