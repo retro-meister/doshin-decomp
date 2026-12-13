@@ -414,7 +414,7 @@ config.libs = [
             LibObject(Matching, "Runtime.PPCEABI.H/NewMore.cp", "PowerPC_EABI_Support", "Runtime/NewMore.cp", extra_cflags=["-RTTI on", "-str nopool"]),
             LibObject(Matching, "Runtime.PPCEABI.H/NMWException.cp", "PowerPC_EABI_Support", "Runtime/NMWException.cp"),
             LibObject(Matching, "Runtime.PPCEABI.H/ptmf.c", "PowerPC_EABI_Support", "Runtime/ptmf.c"),
-            LibObject(NonMatching, "Runtime.PPCEABI.H/ExceptionPPC.cp", "PowerPC_EABI_Support", "Runtime/ExceptionPPC.cp", extra_cflags=["-RTTI on", "-str nopool"]),
+            LibObject(Matching, "Runtime.PPCEABI.H/ExceptionPPC.cp", "PowerPC_EABI_Support", "Runtime/ExceptionPPC.cp", extra_cflags=["-RTTI on", "-str nopool"], extab_padding=[0x01, 0x05]),
             LibObject(Matching, "Runtime.PPCEABI.H/setjmp.c", "PowerPC_EABI_Support", "Runtime/setjmp.c"),
             LibObject(Matching, "Runtime.PPCEABI.H/runtime.c", "PowerPC_EABI_Support", "Runtime/runtime.c"),
             LibObject(Matching, "Runtime.PPCEABI.H/__init_cpp_exceptions.cpp", "PowerPC_EABI_Support", "Runtime/__init_cpp_exceptions.cpp"),
