@@ -640,9 +640,9 @@ config.libs = [
         ],
     },
     DolphinLib("support", [
-        Object(NonMatching, "dolphin/support/List.c"),
-        LibObject(NonMatching, "dolphin/support/string.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/string.c"),
-        Object(NonMatching, "dolphin/support/Tree.c"),
+        LibObject(Matching, "dolphin/support/List.c", "dolphin", "support/List.c"),
+        LibObject(Matching, "dolphin/support/string.c", "dolphin", "support/string.c"),
+        LibObject(Matching, "dolphin/support/Tree.c", "dolphin", "support/Tree.c"),
     ]),
     {
         "lib": "libjpeg",
