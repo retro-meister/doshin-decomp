@@ -1,3 +1,5 @@
+#include <stddef.h>
+
 #include "musyx/assert.h"
 #include "musyx/hardware.h"
 #include "musyx/s3d.h"
@@ -58,23 +60,22 @@ ARAMInfo* dataARAMGetInfo() { return &gsCurrent->aramInfo; }
 ARAMInfo* dataARAMDefaultGetInfo() { return &gsDefault.aramInfo; }
 #endif
 
-#define FIND_POOL_ENTRY(entry, pool, offset, lookupId) \
-  do { \
-    if ((pool) == NULL) { \
-      (entry) = NULL; \
-    } else { \
-      (entry) = (MEM_DATA*)((u8*)(pool) + ((POOL_DATA*)(pool))->offset); \
-      while ((entry)->nextOff != 0xFFFFFFFF) { \
-        if ((entry)->id != (lookupId)) { \
-          (entry) = (MEM_DATA*)((u8*)(entry) + (entry)->nextOff); \
-        } else { \
-          goto found_##offset; \
-        } \
-      } \
-      (entry) = NULL; \
-    } \
-  found_##offset:; \
-  } while (0)
+static inline MEM_DATA* FindPoolEntry(void* pool, u32 offset, u16 id) {
+  MEM_DATA* entry;
+
+  if (pool == NULL) {
+    return NULL;
+  }
+
+  entry = (MEM_DATA*)((u8*)pool + *(u32*)((u8*)pool + offset));
+  while (entry->nextOff != 0xFFFFFFFF) {
+    if (entry->id == id) {
+      return entry;
+    }
+    entry = (MEM_DATA*)((u8*)entry + entry->nextOff);
+  }
+  return NULL;
+}
 
 static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   MEM_DATA* m; // r30
@@ -82,7 +83,7 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   switch (dataType) {
   case 0:
     if (!remove) {
-      FIND_POOL_ENTRY(m, data, macroOff, id);
+      m = FindPoolEntry(data, offsetof(POOL_DATA, macroOff), id);
       if (m != NULL) {
         dataInsertMacro(id, &m->data.cmd);
 
@@ -96,7 +97,7 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   case 2: {
     id |= 0x4000;
     if (!remove) {
-      FIND_POOL_ENTRY(m, data, keymapOff, id);
+      m = FindPoolEntry(data, offsetof(POOL_DATA, keymapOff), id);
       if (m != NULL) {
         dataInsertKeymap(id, &m->data.map);
       } else {
@@ -109,7 +110,7 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   case 3: {
     id |= 0x8000;
     if (!remove) {
-      FIND_POOL_ENTRY(m, data, layerOff, id);
+      m = FindPoolEntry(data, offsetof(POOL_DATA, layerOff), id);
       if (m != NULL) {
         dataInsertLayer(id, &m->data.layer.entry, m->data.layer.num);
       } else {
@@ -121,7 +122,7 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   } break;
   case 4:
     if (!remove) {
-      FIND_POOL_ENTRY(m, data, curveOff, id);
+      m = FindPoolEntry(data, offsetof(POOL_DATA, curveOff), id);
       if (m != NULL) {
         dataInsertCurve(id, &m->data.tab);
       } else {

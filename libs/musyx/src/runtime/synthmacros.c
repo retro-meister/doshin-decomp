@@ -139,8 +139,8 @@ static u32 mcmdWait(SYNTH_VOICE* svoice, MSTEP* cstep) {
   return 0;
 }
 
-static u32 mcmdWaitMs(SYNTH_VOICE* svoice, MSTEP* cstep) {
-  *((u8*)cstep->para + 6) = 1;
+static u32 mcmdWaitMs(SYNTH_VOICE* svoice, MSTEP* cstep, u8* milliseconds) {
+  *milliseconds = 1;
   return mcmdWait(svoice, cstep);
 }
 
@@ -591,7 +591,7 @@ static void DoSetPitch(SYNTH_VOICE* svoice) {
   u32 ofrq; // r27
   u32 no;   // r30
   s32 key;  // r25
-  u8 oKey;  // r24
+  s32 oKey;  // r24
   static u16 kf[13] = {
       4096, 4339, 4597, 4871, 5160, 5467, 5792, 6137, 6502, 6888, 7298, 7732, 8192,
   };
@@ -641,8 +641,7 @@ static void DoSetPitch(SYNTH_VOICE* svoice) {
     }
 
     key = i + (no * 12);
-    oKey = (svoice->sInfo >> 24);
-    if (key > oKey) {
+    if (key > (oKey = svoice->sInfo >> 24)) {
       svoice->curNote = svoice->curDetune = 0;
     } else {
       svoice->curNote = oKey - key;
@@ -787,9 +786,10 @@ static void mcmdSetPitchADSR(SYNTH_VOICE* svoice, MSTEP* cstep) {
   svoice->pitchADSR.data.dls.aMode = 0;
   svoice->pitchADSR.data.dls.aTime = adsrConvertTimeCents(adsr.data.dls.atime);
   svoice->pitchADSR.data.dls.dTime = adsrConvertTimeCents(adsr.data.dls.dtime);
-  sl = (adsr.data.dls.slevel >> 2);
-
-  svoice->pitchADSR.data.dls.sLevel = 193 - dspScale2IndexTab[MIN(sl, 0x3ffull)];
+  if ((sl = adsr.data.dls.slevel >> 2) > 0x3ff) {
+    sl = 0x3ff;
+  }
+  svoice->pitchADSR.data.dls.sLevel = 193 - dspScale2IndexTab[sl];
   svoice->pitchADSR.data.dls.rTime = adsr.data.dls.rtime;
   adsrSetup(&svoice->pitchADSR);
   svoice->cFlags |= 0x20000000000;
@@ -814,15 +814,16 @@ static u32 mcmdPitchSweep(SYNTH_VOICE* svoice, MSTEP* cstep, int num) {
 static void DoPanningSetup(SYNTH_VOICE* svoice, MSTEP* cstep, u8 pi) {
   s32 width;  // r29
   u32 mstime; // r27
-  svoice->panTime[pi] = width = (u16)(cstep->para[0] >> 16);
+  width = (u16)(cstep->para[0] >> 16);
+  svoice->panTime[pi] = width;
   sndConvertMs(&svoice->panTime[pi]);
-  mstime = (s8)(cstep->para[1]);
+  mstime = (s8)(cstep->para[1]) * 0x10000;
   svoice->panning[pi] = ((u8)(cstep->para[0] >> 8)) << 16;
-  svoice->panTarget[pi] = svoice->panning[pi] + mstime * 0x10000;
+  svoice->panTarget[pi] = svoice->panning[pi] + mstime;
   if (svoice->panTime[pi] != 0) {
-    svoice->panDelta[pi] = (s32)(mstime << 16) / width;
+    svoice->panDelta[pi] = (s32)mstime / width;
   } else {
-    svoice->panDelta[pi] = (s32)(mstime << 16);
+    svoice->panDelta[pi] = (s32)mstime;
   }
 
   svoice->cFlags |= 0x200000000000;
@@ -1323,6 +1324,7 @@ static void macHandleActive(SYNTH_VOICE* svoice) {
   u32 ex;                            // r30
   CHANNEL_DEFAULTS* channelDefaults; // r28
   static MSTEP cstep;
+  u32* word1;
 
   if (svoice->cFlags & 3) {
     if (svoice->cFlags & 1) {
@@ -1404,6 +1406,7 @@ static void macHandleActive(SYNTH_VOICE* svoice) {
   }
 
   DebugMacroSteps = 0;
+  word1 = &cstep.para[1];
 
   do {
     if (++DebugMacroSteps > 32) {
@@ -1411,7 +1414,7 @@ static void macHandleActive(SYNTH_VOICE* svoice) {
     }
 
     cstep.para[0] = svoice->curAddr->para[0];
-    cstep.para[1] = svoice->curAddr->para[1];
+    *word1 = svoice->curAddr->para[1];
     ++svoice->curAddr;
     ex = 0;
     switch (cstep.para[0] & 0x7f) {
@@ -1437,7 +1440,7 @@ static void macHandleActive(SYNTH_VOICE* svoice) {
       ex = mcmdGoto(svoice, &cstep);
       break;
     case 0x7:
-      ex = mcmdWaitMs(svoice, &cstep);
+      ex = mcmdWaitMs(svoice, &cstep, (u8*)word1 + 2);
       break;
     case 0x8:
       mcmdPlayMacro(svoice, &cstep);

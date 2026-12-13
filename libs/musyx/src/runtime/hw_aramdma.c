@@ -69,7 +69,8 @@ static void aramQueueCallback(unsigned long ptr) {
   arq = (ARQRequest*)ptr;
   aramQueue = arq->priority == 1 ? &aramQueueHi : &aramQueueLo;
 
-  for (i = 0, job = aramQueue->queue; i < 16; ++i, ++job) {
+  for (i = 0; i < 16; ++i) {
+    job = &aramQueue->queue[i];
     if (arq == &job->arq && job->callback) {
       job->callback(aramQueue->queue[i].user);
     }

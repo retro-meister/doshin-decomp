@@ -3,6 +3,16 @@
 
 #include <math.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+float floorf(float x);
+
+#ifdef __cplusplus
+}
+#endif
+
 static inline float salSqrt(float x) {
   volatile float rounded;
   if (x > 0.0f) {

@@ -2,6 +2,7 @@
 
 #include "musyx/assert.h"
 #include "musyx/sal.h"
+#include "musyx/snd_math.h"
 #include "musyx/synth.h"
 
 #include <stdint.h>
@@ -10,11 +11,11 @@ static NOTE seqNote[256];
 SEQ_INSTANCE seqInstance[8];
 u16 seqMIDIPriority[8][16];
 
-static u32 seq_next_id = 0;
-static bool8 curFadeOutState = 0;
-static u32 curSeqId = 0;
-static NOTE* noteFree = NULL;
 static SEQ_INSTANCE* cseq = NULL;
+static NOTE* noteFree = NULL;
+static u32 curSeqId = 0;
+static bool8 curFadeOutState = 0;
+static u32 seq_next_id = 0;
 SEQ_INSTANCE* seqFreeRoot = NULL;
 SEQ_INSTANCE* seqPausedRoot = NULL;
 SEQ_INSTANCE* seqActiveRoot = NULL;
@@ -39,8 +40,7 @@ static void ResetNotes(SEQ_INSTANCE* seq) {
   NOTE* n; // r31
   u32 i;   // r30
   for (i = 0; i < 2; ++i) {
-    n = seq->noteUsed[i];
-    if (n != NULL) {
+    if ((n = seq->noteUsed[i]) != NULL) {
       for (; n->next != NULL; n = n->next) {
       }
 
@@ -151,8 +151,7 @@ static u32 HandleNotes() {
   u32 i;      // r30
 
   for (i = 0; i < 2; ++i) {
-    note = cseq->noteUsed[i];
-    if (note != NULL) {
+    if ((note = cseq->noteUsed[i]) != NULL) {
       while (note->endTime <= cseq->section[note->section].time[i].high) {
         synthSendKeyOff(note->id);
 
@@ -164,9 +163,7 @@ static u32 HandleNotes() {
           cseq->noteKeyOff->prev = note;
         }
         cseq->noteKeyOff = note;
-        note = cseq->noteUsed[i];
-
-        if (note == NULL) {
+        if ((note = cseq->noteUsed[i]) == NULL) {
           break;
         }
       }
@@ -280,7 +277,7 @@ u32 seqGetPrivateId(u32 seqId) {
   return SND_ID_ERROR;
 }
 
-static void DoPrgChange(SEQ_INSTANCE* seq, u8 prg, u8 midi) {
+static inline void DoPrgChange(SEQ_INSTANCE* seq, u8 prg, u8 midi) {
   seqMIDIPriority[curSeqId][midi] = 0xFFFF;
   if (midi != 9) {
     prg = seq->normTrans[prg];
@@ -500,7 +497,7 @@ static void SetTickDelta(SEQ_SECTION* section, u32 deltaTime) {
   float tickDelta = (float)section->bpm * (float)deltaTime * (1.f / (40960000.f));
   tickDelta *= section->speed * (1.f / 256.f);
 
-  section->tickDelta[section->timeIndex].low = fmodf(tickDelta * 65536.f, 65536.f);
+  section->tickDelta[section->timeIndex].low = salFmod(tickDelta * 65536.f, 65536.f);
   section->tickDelta[section->timeIndex].high = floorf(tickDelta);
 }
 
@@ -510,7 +507,7 @@ static void HandleMasterTrack(u8 secIndex) {
   section = &cseq->section[secIndex];
   if (section->mTrack.base != NULL) {
     while (section->mTrack.addr->time != -1) {
-      if (section->mTrack.addr->time > section->time[section->timeIndex].high) {
+      if (*(u32*)section->mTrack.addr > section->time[section->timeIndex].high) {
         break;
       }
 
@@ -1250,6 +1247,7 @@ static void InitTrackEventsSection(u8 secIndex) {
 static bool HandleTrackEvents(u8 secIndex, u32 deltaTime) {
   SEQ_EVENT* ev;        // r29
   bool loopFlag;        // r1+0x10
+  u8 padding[1];
   SEQ_SECTION* section; // r31
 
   section = &cseq->section[secIndex];
@@ -1287,6 +1285,8 @@ void seqHandle(u32 deltaTime) {
   u32 notesActive;      // r24
   SEQ_INSTANCE* si;     // r30
   SEQ_INSTANCE* nextSi; // r27
+
+  u8 padding[20];
 
   if (deltaTime == 0) {
     return;
