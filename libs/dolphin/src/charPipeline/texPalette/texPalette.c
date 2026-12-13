@@ -4,19 +4,15 @@
 #include <dolphin/gx/GXTexture.h>
 #include <dolphin/os/OSAlloc.h>
 
-inline TEXDescriptorPtr TEXGet(TEXPalettePtr pal, u32 id)
-{
-	return &pal->descriptorArray[id];
-}
-
 void TEXGetGXTexObjFromPalette(TEXPalettePtr pal, GXTexObj *to, u32 id)
 {
-	TEXDescriptorPtr desc = TEXGet(pal, id);
-	GXBool mipmap = desc->textureHeader->minLOD == desc->textureHeader->maxLOD ? GX_FALSE : GX_TRUE;
+	TEXDescriptorPtr desc = &pal->descriptorArray[id];
+	TEXHeaderPtr header = desc->textureHeader;
 
 	GXInitTexObj(to, desc->textureHeader->data, desc->textureHeader->width,
 	             desc->textureHeader->height, desc->textureHeader->format,
-	             desc->textureHeader->wrapS, desc->textureHeader->wrapT, mipmap);
+	             desc->textureHeader->wrapS, desc->textureHeader->wrapT,
+	             header->minLOD == header->maxLOD ? GX_FALSE : GX_TRUE);
 	GXInitTexObjLOD(to, desc->textureHeader->minFilter, desc->textureHeader->magFilter,
 	                desc->textureHeader->minLOD, desc->textureHeader->maxLOD,
 	                desc->textureHeader->LODBias, GX_FALSE, desc->textureHeader->edgeLODEnable, GX_ANISO_1);
@@ -37,6 +33,11 @@ static void TexFreeFunc(Ptr *data)
 	OSFree(*data);
 }
 
+TEXDescriptorPtr TEXGet(TEXPalettePtr pal, u32 id)
+{
+	return &pal->descriptorArray[id];
+}
+
 static void UnpackTexPalette(TEXPalettePtr pal)
 {
 	u16 i;
@@ -44,7 +45,7 @@ static void UnpackTexPalette(TEXPalettePtr pal)
 	if (pal->versionNumber != 0x20AF30) {
 		_error("invalid version number for texture palette");
 	}
-	pal->descriptorArray = (TEXDescriptorPtr)((u32)pal->descriptorArray + (Ptr)pal);
+	pal->descriptorArray = (TEXDescriptorPtr)((u32)pal->descriptorArray + (u32)pal);
 	for (i = 0; i < pal->numDescriptors; ++i) {
 		if (pal->descriptorArray[i].textureHeader != NULL) {
 			pal->descriptorArray[i].textureHeader = (TEXHeaderPtr)((Ptr)pal + (u32)pal->descriptorArray[i].textureHeader);
