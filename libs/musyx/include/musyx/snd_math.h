@@ -11,7 +11,6 @@ static inline float salSqrt(float x) {
     estimate = 0.5 * estimate * (3.0 - estimate * estimate * x);
     estimate = 0.5 * estimate * (3.0 - estimate * estimate * x);
 
-    /* Round the estimate to single precision before using it. */
     rounded = (float)(x * estimate);
     return rounded;
   }
