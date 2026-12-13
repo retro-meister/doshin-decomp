@@ -163,6 +163,9 @@ config.objdiff_tag = "v3.8.3"
 config.sjiswrap_tag = "v1.2.2"
 config.wibo_tag = "1.0.3"
 
+LIB_DIRS = ["dolphin", "PowerPC_EABI_Support", "TRK_MINNOW_DOLPHIN", "OdemuExi2"]
+MSL_INCLUDE = "libs/PowerPC_EABI_Support/include/PowerPC_EABI_Support/Msl"
+
 # Project
 config.config_path = Path("config") / config.version / "config.yml"
 config.check_sha_path = Path("config") / config.version / "build.sha1"
@@ -170,8 +173,12 @@ config.asflags = [
     "-mgekko",
     "--strip-local-absolute",
     "-I include",
+    *[f"-I libs/{lib}/include" for lib in LIB_DIRS],
+    f"-I {MSL_INCLUDE}/MSL_C/MSL_Common",
+    f"-I {MSL_INCLUDE}/MSL_C++/MSL_Common",
     f"-I build/{config.version}/include",
     f"--defsym BUILD_VERSION={version_num}",
+    f"--defsym VERSION_{config.version}=1",
 ]
 config.ldflags = [
     "-fp hardware",
@@ -204,15 +211,19 @@ cflags_base = [
     "-maxerrors 1",
     "-nosyspath",
     "-RTTI off",
-    "-fp_contract on",
     "-str reuse",
     "-multibyte",  # For Wii compilers, replace with `-enc SJIS`
+    "-cwd source",
     "-i include",
-    "-i include/PowerPC_EABI_Support/Msl/MSL_C/MSL_Common",
-    "-i include/PowerPC_EABI_Support/Msl/MSL_C++/MSL_Common",
+    *[f"-i libs/{lib}/include" for lib in LIB_DIRS],
+    f"-i {MSL_INCLUDE}/MSL_C/MSL_Common",
+    f"-i {MSL_INCLUDE}/MSL_C++/MSL_Common",
     f"-i build/{config.version}/include",
     f"-DBUILD_VERSION={version_num}",
+    "-Dnullptr=0",
+    "-Dalignof=__builtin_align",
     f"-DVERSION_{config.version}",
+    "-DGEKKO",
 ]
 
 # Debug flags
@@ -235,8 +246,19 @@ cflags_runtime = [
     *cflags_base,
     "-O4,p",
     "-inline auto",
+    "-fp_contract on",
     "-str reuse,pool,readonly",
     "-inline deferred,auto",
+]
+
+# MetroTRK
+cflags_trk = [
+    *cflags_base,
+    "-O4,p",
+    "-pool off",
+    "-str readonly",
+    "-enum min",
+    "-sdatathreshold 0",
 ]
 
 # Dolphin SDK (December 2001, same as Super Mario Sunshine)
@@ -248,26 +270,20 @@ cflags_dolphin = [
 ]
 
 # Game code
-cflags_doshin = [
+cflags_game = [
     *cflags_base,
     "-lang=c++",
     "-O4,p",
     "-inline deferred",
     "-RTTI on",
+    "-fp_contract on",
     "-str reuse,readonly",
-]
-
-# REL flags
-cflags_rel = [
-    *cflags_base,
-    "-sdata 0",
-    "-sdata2 0",
 ]
 
 config.linker_version = "GC/1.2.5"
 
 
-# Helper function for Dolphin libraries
+# Most of the SDK was built with the 1.2.5n patch
 def DolphinLib(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
     return {
         "lib": lib_name,
@@ -278,24 +294,13 @@ def DolphinLib(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
     }
 
 
-# mtx was built with 1.2.5 rather than 1.2.5n (same as SMS)
-def DolphinLibNP(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
+# mtx and thp were not
+def DolphinLibUnpatched(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
     return {
         "lib": lib_name,
         "mw_version": "GC/1.2.5",
         "cflags": cflags_dolphin,
         "progress_category": "sdk",
-        "objects": objects,
-    }
-
-
-# Helper function for REL script objects
-def Rel(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
-    return {
-        "lib": lib_name,
-        "mw_version": "GC/1.3.2",
-        "cflags": cflags_rel,
-        "progress_category": "game",
         "objects": objects,
     }
 
@@ -310,13 +315,18 @@ def MatchingFor(*versions):
     return config.version in versions
 
 
+# Object whose source lives under libs/<lib>/src instead of src/
+def LibObject(completed: bool, name: str, lib: str, source: str, **options: Any) -> Object:
+    return Object(completed, name, src_dir=f"libs/{lib}/src", source=source, **options)
+
+
 config.warn_missing_config = True
 config.warn_missing_source = False
 config.libs = [
     {
         "lib": "Kyojin",
         "mw_version": config.linker_version,
-        "cflags": cflags_doshin,
+        "cflags": cflags_game,
         "progress_category": "game",
         "objects": [
             Object(NonMatching, "Kyojin/main.cpp"),
@@ -366,96 +376,96 @@ config.libs = [
     },
     {
         "lib": "TRK_MINNOW_DOLPHIN",
-        "mw_version": config.linker_version,
-        "cflags": cflags_runtime,
+        "mw_version": "GC/1.1p1",
+        "cflags": cflags_trk,
         "progress_category": "sdk",
         "objects": [
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/mainloop.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/nubevent.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/nubinit.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/msg.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/msgbuf.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/serpoll.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/usr_put.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/dispatch.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/msghndlr.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/support.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/mutex_TRK.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/notify.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/flush_cache.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/mem_TRK.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/targimpl.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/dolphin_trk.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/mpc_7xx_603e.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/main_TRK.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/dolphin_trk_glue.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/targcont.c"),
-            Object(NonMatching, "TRK_MINNOW_DOLPHIN/__exception.s"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/mainloop.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/mainloop.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/nubevent.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/nubevent.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/nubinit.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/nubinit.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/msg.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/msg.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/msgbuf.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/msgbuf.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/serpoll.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/serpoll.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/usr_put.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Os/dolphin/usr_put.c"),
+            LibObject(NonMatching, "TRK_MINNOW_DOLPHIN/dispatch.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/dispatch.c"),
+            LibObject(NonMatching, "TRK_MINNOW_DOLPHIN/msghndlr.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/msghndlr.c"),
+            LibObject(NonMatching, "TRK_MINNOW_DOLPHIN/support.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/support.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/mutex_TRK.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/mutex_TRK.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/notify.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/notify.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/flush_cache.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Processor/ppc/Generic/flush_cache.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/mem_TRK.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/mem_TRK.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/targimpl.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Processor/ppc/Generic/targimpl.c"),
+            LibObject(NonMatching, "TRK_MINNOW_DOLPHIN/dolphin_trk.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Os/dolphin/dolphin_trk.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/mpc_7xx_603e.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Processor/ppc/Generic/mpc_7xx_603e.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/main_TRK.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/main_TRK.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/dolphin_trk_glue.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Os/dolphin/dolphin_trk_glue.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/targcont.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Os/dolphin/targcont.c"),
+            LibObject(NonMatching, "TRK_MINNOW_DOLPHIN/__exception.s", "TRK_MINNOW_DOLPHIN", "__exception.s"),
         ],
     },
     {
         "lib": "Runtime.PPCEABI.H",
-        "mw_version": config.linker_version,
+        "mw_version": "GC/1.2.5",
         "cflags": cflags_runtime,
         "progress_category": "sdk",
         "objects": [
-            Object(NonMatching, "Runtime.PPCEABI.H/__va_arg.c"),
-            Object(NonMatching, "Runtime.PPCEABI.H/global_destructor_chain.c"),
+            LibObject(Matching, "Runtime.PPCEABI.H/__va_arg.c", "PowerPC_EABI_Support", "Runtime/__va_arg.c"),
+            LibObject(Matching, "Runtime.PPCEABI.H/global_destructor_chain.c", "PowerPC_EABI_Support", "Runtime/global_destructor_chain.c"),
             Object(NonMatching, "Runtime.PPCEABI.H/NewMore.cp"),
-            Object(NonMatching, "Runtime.PPCEABI.H/NMWException.cp"),
-            Object(NonMatching, "Runtime.PPCEABI.H/ptmf.c"),
-            Object(NonMatching, "Runtime.PPCEABI.H/ExceptionPPC.cp"),
+            LibObject(NonMatching, "Runtime.PPCEABI.H/NMWException.cp", "PowerPC_EABI_Support", "Runtime/NMWException.cp"),
+            LibObject(Matching, "Runtime.PPCEABI.H/ptmf.c", "PowerPC_EABI_Support", "Runtime/ptmf.c"),
+            LibObject(NonMatching, "Runtime.PPCEABI.H/ExceptionPPC.cp", "PowerPC_EABI_Support", "Runtime/ExceptionPPC.cp"),
             Object(NonMatching, "Runtime.PPCEABI.H/setjmp.c"),
-            Object(NonMatching, "Runtime.PPCEABI.H/runtime.c"),
-            Object(NonMatching, "Runtime.PPCEABI.H/__init_cpp_exceptions.cpp"),
-            Object(NonMatching, "Runtime.PPCEABI.H/__mem.c"),
+            LibObject(NonMatching, "Runtime.PPCEABI.H/runtime.c", "PowerPC_EABI_Support", "Runtime/runtime.c"),
+            LibObject(Matching, "Runtime.PPCEABI.H/__init_cpp_exceptions.cpp", "PowerPC_EABI_Support", "Runtime/__init_cpp_exceptions.cpp"),
+            LibObject(Matching, "Runtime.PPCEABI.H/__mem.c", "PowerPC_EABI_Support", "Runtime/__mem.c"),
         ],
     },
     {
         "lib": "MSL_C",
-        "mw_version": config.linker_version,
+        "mw_version": "GC/1.2.5",
         "cflags": cflags_runtime,
         "progress_category": "sdk",
         "objects": [
-            Object(NonMatching, "MSL_C/ansi_files.c"),
+            LibObject(Matching, "MSL_C/ansi_files.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/ansi_files.c"),
             Object(NonMatching, "MSL_C/locale.c"),
-            Object(NonMatching, "MSL_C/abort_exit.c"),
-            Object(NonMatching, "MSL_C/errno.c"),
-            Object(NonMatching, "MSL_C/ansi_fp.c"),
+            LibObject(NonMatching, "MSL_C/abort_exit.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/abort_exit.c"),
+            LibObject(Matching, "MSL_C/errno.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/errno.c"),
+            LibObject(NonMatching, "MSL_C/ansi_fp.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/ansi_fp.c"),
             Object(NonMatching, "MSL_C/arith.c"),
-            Object(NonMatching, "MSL_C/buffer_io.c"),
-            Object(NonMatching, "MSL_C/critical_regions.ppc_eabi.c"),
-            Object(NonMatching, "MSL_C/ctype.c"),
-            Object(NonMatching, "MSL_C/direct_io.c"),
-            Object(NonMatching, "MSL_C/mbstring.c"),
-            Object(NonMatching, "MSL_C/mem.c"),
-            Object(NonMatching, "MSL_C/mem_funcs.c"),
-            Object(NonMatching, "MSL_C/misc_io.c"),
-            Object(NonMatching, "MSL_C/printf.c"),
-            Object(NonMatching, "MSL_C/rand.c"),
-            Object(NonMatching, "MSL_C/scanf.c"),
+            LibObject(Matching, "MSL_C/buffer_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/buffer_io.c"),
+            LibObject(Matching, "MSL_C/critical_regions.ppc_eabi.c", "PowerPC_EABI_Support", "Msl/MSL_C/PPC_EABI/critical_regions.ppc_eabi.c"),
+            LibObject(Matching, "MSL_C/ctype.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/ctype.c"),
+            LibObject(Matching, "MSL_C/direct_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/direct_io.c"),
+            LibObject(NonMatching, "MSL_C/mbstring.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mbstring.c"),
+            LibObject(Matching, "MSL_C/mem.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem.c"),
+            LibObject(Matching, "MSL_C/mem_funcs.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem_funcs.c"),
+            LibObject(Matching, "MSL_C/misc_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/misc_io.c"),
+            LibObject(NonMatching, "MSL_C/printf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/printf.c"),
+            LibObject(Matching, "MSL_C/rand.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/rand.c"),
+            LibObject(NonMatching, "MSL_C/scanf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/scanf.c"),
             Object(NonMatching, "MSL_C/signal.c"),
-            Object(NonMatching, "MSL_C/string.c"),
+            LibObject(NonMatching, "MSL_C/string.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/string.c"),
             Object(NonMatching, "MSL_C/strtold.c"),
-            Object(NonMatching, "MSL_C/strtoul.c"),
-            Object(NonMatching, "MSL_C/float.c"),
+            LibObject(NonMatching, "MSL_C/strtoul.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/strtoul.c"),
+            LibObject(NonMatching, "MSL_C/float.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/float.c"),
             Object(NonMatching, "MSL_C/sysenv.c"),
-            Object(NonMatching, "MSL_C/uart_console_io.c"),
-            Object(NonMatching, "MSL_C/wchar_io.c"),
-            Object(NonMatching, "MSL_C/e_asin.c"),
+            LibObject(Matching, "MSL_C/uart_console_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/uart_console_io.c"),
+            LibObject(Matching, "MSL_C/wchar_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/wchar_io.c"),
+            LibObject(Matching, "MSL_C/e_asin.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Double_precision/e_asin.c"),
             Object(NonMatching, "MSL_C/e_pow.c"),
             Object(NonMatching, "MSL_C/fminmaxdim.c"),
             Object(NonMatching, "MSL_C/s_copysign.c"),
-            Object(NonMatching, "MSL_C/s_frexp.c"),
+            LibObject(NonMatching, "MSL_C/s_frexp.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Double_precision/s_frexp.c"),
             Object(NonMatching, "MSL_C/s_ldexp.c"),
             Object(NonMatching, "MSL_C/w_pow.c"),
-            Object(NonMatching, "MSL_C/hyperbolicsf.c"),
-            Object(NonMatching, "MSL_C/inverse_trig.c"),
+            LibObject(Matching, "MSL_C/hyperbolicsf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Single_precision/hyperbolicsf.c"),
+            LibObject(Matching, "MSL_C/inverse_trig.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Single_precision/inverse_trig.c"),
             Object(NonMatching, "MSL_C/roundingf.c"),
-            Object(NonMatching, "MSL_C/trigf.c"),
-            Object(NonMatching, "MSL_C/common_float_tables.c"),
+            LibObject(NonMatching, "MSL_C/trigf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Single_precision/trigf.c"),
+            LibObject(Matching, "MSL_C/common_float_tables.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Single_precision/common_float_tables.c"),
             Object(NonMatching, "MSL_C/math_inlines.c"),
-            Object(NonMatching, "MSL_C/exponentialsf.c"),
+            LibObject(Matching, "MSL_C/exponentialsf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/Math/Single_precision/exponentialsf.c"),
         ],
     },
     {
@@ -491,114 +501,114 @@ config.libs = [
             Object(NonMatching, "musyx/runtime/hw_memory.c"),
         ],
     },
-    DolphinLib("thp", [
-        Object(NonMatching, "dolphin/thp/THPDec.c"),
-        Object(NonMatching, "dolphin/thp/THPAudio.c"),
+    DolphinLibUnpatched("thp", [
+        LibObject(Matching, "dolphin/thp/THPDec.c", "dolphin", "thp/THPDec.c"),
+        LibObject(Matching, "dolphin/thp/THPAudio.c", "dolphin", "thp/THPAudio.c"),
     ]),
     DolphinLib("vi", [
-        Object(NonMatching, "dolphin/vi/vi.c"),
+        LibObject(NonMatching, "dolphin/vi/vi.c", "dolphin", "vi/vi.c"),
     ]),
     DolphinLib("ai", [
-        Object(NonMatching, "dolphin/ai/ai.c"),
+        LibObject(NonMatching, "dolphin/ai/ai.c", "dolphin", "ai/ai.c"),
     ]),
     DolphinLib("ar", [
-        Object(NonMatching, "dolphin/ar/ar.c"),
-        Object(NonMatching, "dolphin/ar/arq.c"),
+        LibObject(Matching, "dolphin/ar/ar.c", "dolphin", "ar/ar.c"),
+        LibObject(Matching, "dolphin/ar/arq.c", "dolphin", "ar/arq.c"),
     ]),
     DolphinLib("base", [
-        Object(NonMatching, "dolphin/base/PPCArch.c"),
+        LibObject(NonMatching, "dolphin/base/PPCArch.c", "dolphin", "base/PPCArch.c"),
     ]),
     DolphinLib("card", [
-        Object(NonMatching, "dolphin/card/CARDBios.c"),
-        Object(NonMatching, "dolphin/card/CARDUnlock.c"),
-        Object(NonMatching, "dolphin/card/CARDRdwr.c"),
-        Object(NonMatching, "dolphin/card/CARDBlock.c"),
-        Object(NonMatching, "dolphin/card/CARDDir.c"),
-        Object(NonMatching, "dolphin/card/CARDCheck.c"),
-        Object(NonMatching, "dolphin/card/CARDMount.c"),
-        Object(NonMatching, "dolphin/card/CARDFormat.c"),
-        Object(NonMatching, "dolphin/card/CARDOpen.c"),
-        Object(NonMatching, "dolphin/card/CARDCreate.c"),
-        Object(NonMatching, "dolphin/card/CARDRead.c"),
-        Object(NonMatching, "dolphin/card/CARDWrite.c"),
+        LibObject(NonMatching, "dolphin/card/CARDBios.c", "dolphin", "card/CARDBios.c"),
+        LibObject(Matching, "dolphin/card/CARDUnlock.c", "dolphin", "card/CARDUnlock.c"),
+        LibObject(Matching, "dolphin/card/CARDRdwr.c", "dolphin", "card/CARDRdwr.c"),
+        LibObject(NonMatching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
+        LibObject(NonMatching, "dolphin/card/CARDDir.c", "dolphin", "card/CARDDir.c"),
+        LibObject(Matching, "dolphin/card/CARDCheck.c", "dolphin", "card/CARDCheck.c"),
+        LibObject(NonMatching, "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
+        LibObject(Matching, "dolphin/card/CARDFormat.c", "dolphin", "card/CARDFormat.c"),
+        LibObject(NonMatching, "dolphin/card/CARDOpen.c", "dolphin", "card/CARDOpen.c"),
+        LibObject(Matching, "dolphin/card/CARDCreate.c", "dolphin", "card/CARDCreate.c"),
+        LibObject(Matching, "dolphin/card/CARDRead.c", "dolphin", "card/CARDRead.c"),
+        LibObject(Matching, "dolphin/card/CARDWrite.c", "dolphin", "card/CARDWrite.c"),
         Object(NonMatching, "dolphin/card/CARDDelete.c"),
-        Object(NonMatching, "dolphin/card/CARDStat.c"),
+        LibObject(Matching, "dolphin/card/CARDStat.c", "dolphin", "card/CARDStat.c"),
         Object(NonMatching, "dolphin/card/CARDRename.c"),
-        Object(NonMatching, "dolphin/card/CARDNet.c"),
+        LibObject(NonMatching, "dolphin/card/CARDNet.c", "dolphin", "card/CARDNet.c"),
     ]),
     DolphinLib("db", [
-        Object(NonMatching, "dolphin/db/db.c"),
+        LibObject(Matching, "dolphin/db/db.c", "dolphin", "db/db.c"),
     ]),
     DolphinLib("dsp", [
-        Object(NonMatching, "dolphin/dsp/dsp.c"),
-        Object(NonMatching, "dolphin/dsp/dsp_debug.c"),
-        Object(NonMatching, "dolphin/dsp/dsp_task.c"),
+        LibObject(NonMatching, "dolphin/dsp/dsp.c", "dolphin", "dsp/dsp.c"),
+        LibObject(Matching, "dolphin/dsp/dsp_debug.c", "dolphin", "dsp/dsp_debug.c"),
+        LibObject(NonMatching, "dolphin/dsp/dsp_task.c", "dolphin", "dsp/dsp_task.c"),
     ]),
     DolphinLib("dvd", [
-        Object(NonMatching, "dolphin/dvd/dvdlow.c"),
-        Object(NonMatching, "dolphin/dvd/dvdfs.c"),
-        Object(NonMatching, "dolphin/dvd/dvd.c"),
-        Object(NonMatching, "dolphin/dvd/dvdqueue.c"),
-        Object(NonMatching, "dolphin/dvd/dvderror.c"),
-        Object(NonMatching, "dolphin/dvd/fstload.c"),
+        LibObject(NonMatching, "dolphin/dvd/dvdlow.c", "dolphin", "dvd/dvdlow.c"),
+        LibObject(Matching, "dolphin/dvd/dvdfs.c", "dolphin", "dvd/dvdfs.c"),
+        LibObject(NonMatching, "dolphin/dvd/dvd.c", "dolphin", "dvd/dvd.c"),
+        LibObject(Matching, "dolphin/dvd/dvdqueue.c", "dolphin", "dvd/dvdqueue.c"),
+        LibObject(Matching, "dolphin/dvd/dvderror.c", "dolphin", "dvd/dvderror.c"),
+        LibObject(Matching, "dolphin/dvd/fstload.c", "dolphin", "dvd/fstload.c"),
     ]),
     DolphinLib("gx", [
-        Object(NonMatching, "dolphin/gx/GXInit.c"),
-        Object(NonMatching, "dolphin/gx/GXFifo.c"),
-        Object(NonMatching, "dolphin/gx/GXAttr.c"),
-        Object(NonMatching, "dolphin/gx/GXMisc.c"),
-        Object(NonMatching, "dolphin/gx/GXGeometry.c"),
-        Object(NonMatching, "dolphin/gx/GXFrameBuf.c"),
-        Object(NonMatching, "dolphin/gx/GXLight.c"),
-        Object(NonMatching, "dolphin/gx/GXTexture.c"),
-        Object(NonMatching, "dolphin/gx/GXBump.c"),
-        Object(NonMatching, "dolphin/gx/GXTev.c"),
-        Object(NonMatching, "dolphin/gx/GXPixel.c"),
-        Object(NonMatching, "dolphin/gx/GXDraw.c"),
-        Object(NonMatching, "dolphin/gx/GXStubs.c"),
-        Object(NonMatching, "dolphin/gx/GXDisplayList.c"),
-        Object(NonMatching, "dolphin/gx/GXTransform.c"),
-        Object(NonMatching, "dolphin/gx/GXPerf.c"),
+        LibObject(NonMatching, "dolphin/gx/GXInit.c", "dolphin", "gx/GXInit.c"),
+        LibObject(NonMatching, "dolphin/gx/GXFifo.c", "dolphin", "gx/GXFifo.c"),
+        LibObject(NonMatching, "dolphin/gx/GXAttr.c", "dolphin", "gx/GXAttr.c"),
+        LibObject(NonMatching, "dolphin/gx/GXMisc.c", "dolphin", "gx/GXMisc.c"),
+        LibObject(NonMatching, "dolphin/gx/GXGeometry.c", "dolphin", "gx/GXGeometry.c"),
+        LibObject(NonMatching, "dolphin/gx/GXFrameBuf.c", "dolphin", "gx/GXFrameBuf.c"),
+        LibObject(NonMatching, "dolphin/gx/GXLight.c", "dolphin", "gx/GXLight.c"),
+        LibObject(NonMatching, "dolphin/gx/GXTexture.c", "dolphin", "gx/GXTexture.c"),
+        LibObject(Matching, "dolphin/gx/GXBump.c", "dolphin", "gx/GXBump.c"),
+        LibObject(Matching, "dolphin/gx/GXTev.c", "dolphin", "gx/GXTev.c"),
+        LibObject(Matching, "dolphin/gx/GXPixel.c", "dolphin", "gx/GXPixel.c"),
+        LibObject(Matching, "dolphin/gx/GXDraw.c", "dolphin", "gx/GXDraw.c"),
+        LibObject(Matching, "dolphin/gx/GXStubs.c", "dolphin", "gx/GXStubs.c"),
+        LibObject(NonMatching, "dolphin/gx/GXDisplayList.c", "dolphin", "gx/GXDisplayList.c"),
+        LibObject(Matching, "dolphin/gx/GXTransform.c", "dolphin", "gx/GXTransform.c"),
+        LibObject(NonMatching, "dolphin/gx/GXPerf.c", "dolphin", "gx/GXPerf.c"),
     ]),
     DolphinLib("hio", [
         Object(NonMatching, "dolphin/hio/hio.c"),
     ]),
-    DolphinLibNP("mtx", [
-        Object(Matching, "dolphin/mtx/mtx.c"),
-        Object(Matching, "dolphin/mtx/mtxvec.c"),
-        Object(Matching, "dolphin/mtx/mtx44.c"),
-        Object(Matching, "dolphin/mtx/vec.c"),
-        Object(Matching, "dolphin/mtx/quat.c"),
-        Object(Matching, "dolphin/mtx/psmtx.c"),
+    DolphinLibUnpatched("mtx", [
+        LibObject(Matching, "dolphin/mtx/mtx.c", "dolphin", "mtx/mtx.c"),
+        LibObject(Matching, "dolphin/mtx/mtxvec.c", "dolphin", "mtx/mtxvec.c"),
+        LibObject(Matching, "dolphin/mtx/mtx44.c", "dolphin", "mtx/mtx44.c"),
+        LibObject(Matching, "dolphin/mtx/vec.c", "dolphin", "mtx/vec.c"),
+        LibObject(Matching, "dolphin/mtx/quat.c", "dolphin", "mtx/quat.c"),
+        LibObject(Matching, "dolphin/mtx/psmtx.c", "dolphin", "mtx/psmtx.c"),
     ]),
     DolphinLib("os", [
-        Object(NonMatching, "dolphin/os/OS.c"),
-        Object(NonMatching, "dolphin/os/OSAlarm.c"),
-        Object(NonMatching, "dolphin/os/OSAlloc.c"),
-        Object(NonMatching, "dolphin/os/OSArena.c"),
-        Object(NonMatching, "dolphin/os/OSAudioSystem.c"),
-        Object(NonMatching, "dolphin/os/OSCache.c"),
-        Object(NonMatching, "dolphin/os/OSContext.c"),
-        Object(NonMatching, "dolphin/os/OSError.c"),
-        Object(NonMatching, "dolphin/os/OSFont.c"),
-        Object(NonMatching, "dolphin/os/OSInterrupt.c"),
-        Object(NonMatching, "dolphin/os/OSLink.c"),
-        Object(NonMatching, "dolphin/os/OSMemory.c"),
-        Object(NonMatching, "dolphin/os/OSMutex.c"),
-        Object(NonMatching, "dolphin/os/OSReboot.c"),
-        Object(NonMatching, "dolphin/os/OSReset.c"),
-        Object(NonMatching, "dolphin/os/OSResetSW.c"),
-        Object(NonMatching, "dolphin/os/OSRtc.c"),
-        Object(NonMatching, "dolphin/os/OSStopwatch.c"),
-        Object(NonMatching, "dolphin/os/OSSync.c"),
-        Object(NonMatching, "dolphin/os/OSThread.c"),
-        Object(NonMatching, "dolphin/os/OSTime.c"),
-        Object(NonMatching, "dolphin/os/__start.c"),
-        Object(NonMatching, "dolphin/os/__ppc_eabi_init.cpp"),
+        LibObject(NonMatching, "dolphin/os/OS.c", "dolphin", "os/OS.c"),
+        LibObject(NonMatching, "dolphin/os/OSAlarm.c", "dolphin", "os/OSAlarm.c"),
+        LibObject(NonMatching, "dolphin/os/OSAlloc.c", "dolphin", "os/OSAlloc.c"),
+        LibObject(Matching, "dolphin/os/OSArena.c", "dolphin", "os/OSArena.c"),
+        LibObject(Matching, "dolphin/os/OSAudioSystem.c", "dolphin", "os/OSAudioSystem.c"),
+        LibObject(Matching, "dolphin/os/OSCache.c", "dolphin", "os/OSCache.c"),
+        LibObject(Matching, "dolphin/os/OSContext.c", "dolphin", "os/OSContext.c"),
+        LibObject(NonMatching, "dolphin/os/OSError.c", "dolphin", "os/OSError.c"),
+        LibObject(Matching, "dolphin/os/OSFont.c", "dolphin", "os/OSFont.c"),
+        LibObject(NonMatching, "dolphin/os/OSInterrupt.c", "dolphin", "os/OSInterrupt.c"),
+        LibObject(Matching, "dolphin/os/OSLink.c", "dolphin", "os/OSLink.c"),
+        LibObject(Matching, "dolphin/os/OSMemory.c", "dolphin", "os/OSMemory.c"),
+        LibObject(Matching, "dolphin/os/OSMutex.c", "dolphin", "os/OSMutex.c"),
+        LibObject(Matching, "dolphin/os/OSReboot.c", "dolphin", "os/OSReboot.c"),
+        LibObject(Matching, "dolphin/os/OSReset.c", "dolphin", "os/OSReset.c"),
+        LibObject(Matching, "dolphin/os/OSResetSW.c", "dolphin", "os/OSResetSW.c"),
+        LibObject(Matching, "dolphin/os/OSRtc.c", "dolphin", "os/OSRtc.c"),
+        LibObject(Matching, "dolphin/os/OSStopwatch.c", "dolphin", "os/OSStopwatch.c"),
+        LibObject(Matching, "dolphin/os/OSSync.c", "dolphin", "os/OSSync.c"),
+        LibObject(NonMatching, "dolphin/os/OSThread.c", "dolphin", "os/OSThread.c"),
+        LibObject(Matching, "dolphin/os/OSTime.c", "dolphin", "os/OSTime.c"),
+        LibObject(NonMatching, "dolphin/os/__start.c", "dolphin", "os/__start.c"),
+        LibObject(NonMatching, "dolphin/os/__ppc_eabi_init.cpp", "dolphin", "os/__ppc_eabi_init.cpp"),
     ]),
     DolphinLib("pad", [
-        Object(NonMatching, "dolphin/pad/Padclamp.c"),
-        Object(NonMatching, "dolphin/pad/Pad.c"),
+        LibObject(Matching, "dolphin/pad/Padclamp.c", "dolphin", "pad/Padclamp.c"),
+        LibObject(Matching, "dolphin/pad/Pad.c", "dolphin", "pad/Pad.c"),
     ]),
     {
         "lib": "charPipeline",
@@ -631,7 +641,7 @@ config.libs = [
     },
     DolphinLib("support", [
         Object(NonMatching, "dolphin/support/List.c"),
-        Object(NonMatching, "dolphin/support/string.c"),
+        LibObject(NonMatching, "dolphin/support/string.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/string.c"),
         Object(NonMatching, "dolphin/support/Tree.c"),
     ]),
     {
@@ -688,25 +698,25 @@ config.libs = [
     {
         "lib": "OdemuExi2",
         "mw_version": "GC/1.2.5n",
-        "cflags": cflags_dolphin,
+        "cflags": [*cflags_dolphin, "-inline auto,deferred"],
         "progress_category": "sdk",
         "objects": [
-            Object(NonMatching, "OdemuExi2/DebuggerDriver.c"),
+            LibObject(NonMatching, "OdemuExi2/DebuggerDriver.c", "OdemuExi2", "DebuggerDriver.c"),
         ],
     },
     DolphinLib("amcstubs", [
-        Object(NonMatching, "dolphin/amcstubs/AmcExi2Stubs.c"),
+        LibObject(Matching, "dolphin/amcstubs/AmcExi2Stubs.c", "dolphin", "amcstubs/AmcExi2Stubs.c"),
     ]),
     DolphinLib("odenotstub", [
-        Object(NonMatching, "dolphin/odenotstub/odenotstub.c"),
+        LibObject(Matching, "dolphin/odenotstub/odenotstub.c", "dolphin", "odenotstub/odenotstub.c"),
     ]),
     DolphinLib("exi", [
-        Object(NonMatching, "dolphin/exi/EXIBios.c"),
-        Object(NonMatching, "dolphin/exi/EXIUart.c"),
+        LibObject(Matching, "dolphin/exi/EXIBios.c", "dolphin", "exi/EXIBios.c"),
+        LibObject(Matching, "dolphin/exi/EXIUart.c", "dolphin", "exi/EXIUart.c"),
     ]),
     DolphinLib("si", [
-        Object(NonMatching, "dolphin/si/SIBios.c"),
-        Object(NonMatching, "dolphin/si/SISamplingRate.c"),
+        LibObject(Matching, "dolphin/si/SIBios.c", "dolphin", "si/SIBios.c"),
+        LibObject(Matching, "dolphin/si/SISamplingRate.c", "dolphin", "si/SISamplingRate.c"),
     ]),
 ]
 
