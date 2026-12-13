@@ -10,15 +10,12 @@
 
 // TODO: Platform specific audio memory handling
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
-static s32 DoInit(u32 mixFrq, u32 aramSize, u32 numVoices, u32 flags)
+static inline void DoInit(u32 mixFrq, u32 aramSize, u32 numVoices, u32 flags)
 #else
 long DoInit(u32 mixFrq, u32 numVoices, u32 flags, u32 aramBase, u32 aramSize)
 #endif
 {
-  bool ret;
-
   MUSY_DEBUG("\nMusyX software initialization...\nBuild Date: %s %s\n\n", __DATE__, __TIME__);
-  ret = FALSE;
 
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
   dataInitStack();
@@ -45,15 +42,17 @@ long DoInit(u32 mixFrq, u32 numVoices, u32 flags, u32 aramBase, u32 aramSize)
 
   MUSY_DEBUG("MusyX logic is initialized.\n\n");
 
-  return ret;
+#if MUSY_VERSION > MUSY_VERSION_CHECK(2, 0, 0)
+  return FALSE;
+#endif
 }
 
 s32 sndInit(u8 voices, u8 music, u8 sfx, u8 studios, u32 flags, u32 aramSize) {
   s32 ret; // r31
   u32 frq;
+  u8 padding[12];
 
   MUSY_DEBUG("Entering sndInit()\n\n");
-  ret = 0;
   sndActive = 0;
   if (voices <= 64) {
     synthInfo.voiceNum = voices;
@@ -71,7 +70,8 @@ s32 sndInit(u8 voices, u8 music, u8 sfx, u8 studios, u32 flags, u32 aramSize) {
   frq = 32000;
   if ((ret = hwInit(&frq, synthInfo.voiceNum, synthInfo.studioNum, flags)) == 0) {
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
-    ret = DoInit(32000, aramSize, synthInfo.voiceNum, flags);
+    DoInit(32000, aramSize, synthInfo.voiceNum, flags);
+    ret = 0;
 #else
     ret = DoInit(32000, synthInfo.voiceNum, flags, aramGetFirstUserAddress(), aramSize);
 #endif
