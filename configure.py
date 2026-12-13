@@ -503,7 +503,7 @@ config.libs = [
             LibObject(Matching, "musyx/runtime/snd_service.c", "musyx", "runtime/snd_service.c"),
             LibObject(Matching, "musyx/runtime/hardware.c", "musyx", "runtime/hardware.c"),
             LibObject(Matching, "musyx/runtime/dsp_import.c", "musyx", "runtime/dsp_import.c"),
-            LibObject(NonMatching, "musyx/runtime/hw_aramdma.c", "musyx", "runtime/hw_aramdma.c"),
+            LibObject(Matching, "musyx/runtime/hw_aramdma.c", "musyx", "runtime/hw_aramdma.c"),
             LibObject(Matching, "musyx/runtime/hw_dolphin.c", "musyx", "runtime/hw_dolphin.c"),
             LibObject(Matching, "musyx/runtime/hw_memory.c", "musyx", "runtime/hw_memory.c"),
         ],
