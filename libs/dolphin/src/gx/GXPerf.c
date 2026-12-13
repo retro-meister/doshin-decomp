@@ -355,6 +355,28 @@ void GXClearGPMetric(void)
 	__cpReg[2] = reg;
 }
 
+void GXReadXfRasMetric(u32* xf_wait_in, u32* xf_wait_out, u32* ras_busy,
+                        u32* clocks)
+{
+	u32 ctrl, ctrh;
+
+	ctrl      = __cpReg[32];
+	ctrh      = __cpReg[33];
+	*ras_busy = (ctrh << 16) | ctrl;
+
+	ctrl    = __cpReg[34];
+	ctrh    = __cpReg[35];
+	*clocks = (ctrh << 16) | ctrl;
+
+	ctrl        = __cpReg[36];
+	ctrh        = __cpReg[37];
+	*xf_wait_in = (ctrh << 16) | ctrl;
+
+	ctrl         = __cpReg[38];
+	ctrh         = __cpReg[39];
+	*xf_wait_out = (ctrh << 16) | ctrl;
+}
+
 void GXReadPixMetric(u32* top_pixels_in, u32* top_pixels_out,
                      u32* bot_pixels_in, u32* bot_pixels_out,
                      u32* clr_pixels_in, u32* copy_clks)

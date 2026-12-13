@@ -63,6 +63,11 @@ void AIInitDMA(u32 start_addr, u32 length)
 
 void AIStartDMA(void) { __DSPRegs[27] = __DSPRegs[27] | 0x8000; }
 
+u32 AIGetDMAStartAddr(void)
+{
+	return (u32)((__DSPRegs[24] & 0x03ff) << 16) | (__DSPRegs[25] & 0xffe0);
+}
+
 void AIResetStreamSampleCount(void)
 {
 	__AIRegs[0] = (__AIRegs[0] & ~0x20) | 0x20;

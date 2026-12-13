@@ -139,53 +139,44 @@ void GXSetVtxDescv(const GXVtxDescList* attrPtr)
 
 void __GXSetVCD(void)
 {
-	GX_WRITE_SOME_REG4(GX_LOAD_CP_REG, 0x50, gx->vcdLo, -12);
-	GX_WRITE_SOME_REG4(GX_LOAD_CP_REG, 0x60, gx->vcdHi, -12);
-	__GXXfVtxSpecs();
-}
-
-void __GXCalculateVLim(void)
-{
 	static u8 tbl1[] = { 0, 4, 1, 2 };
 	static u8 tbl2[] = { 0, 8, 1, 2 };
 	static u8 tbl3[] = { 0, 12, 1, 2 };
 	u32 vlm;
+	u32 b;
 	u32 vl;
 	u32 vh;
-	s32 compCnt;
 
-	if (gx->unk04 == 0)
-		return;
-
-	vl = gx->vcdLo;
-	vh = gx->vcdHi;
-
-	// NOTE: our GET_REG_FIELD macro doesn't work for this =(
-	compCnt = (gx->vatA[GX_VTXFMT0] & 0x200) >> 9;
-
-	vlm = GET_REG_FIELD(vl, 1, 0);
-
-	vlm += (u8)GET_REG_FIELD(vl, 1, 1);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 2);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 3);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 4);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 5);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 6);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 7);
-	vlm += (u8)GET_REG_FIELD(vl, 1, 8);
-	vlm += tbl3[(u8)GET_REG_FIELD(vl, 2, 9)];
-	vlm += tbl3[(u8)GET_REG_FIELD(vl, 2, 11)] * (compCnt == GX_NRM_NBT ? 3 : 1);
-	vlm += tbl1[(u8)GET_REG_FIELD(vl, 2, 13)];
-	vlm += tbl1[(u8)GET_REG_FIELD(vl, 2, 15)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 0)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 2)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 4)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 6)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 8)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 10)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 12)];
-	vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 14)];
-	gx->vLim = vlm;
+	GX_WRITE_SOME_REG4(GX_LOAD_CP_REG, 0x50, gx->vcdLo, -12);
+	GX_WRITE_SOME_REG4(GX_LOAD_CP_REG, 0x60, gx->vcdHi, -12);
+	__GXXfVtxSpecs();
+	if (gx->unk04 != 0) {
+		vl  = gx->vcdLo;
+		vh  = gx->vcdHi;
+		vlm = GET_REG_FIELD(vl, 1, 0);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 1);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 2);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 3);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 4);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 5);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 6);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 7);
+		vlm += (u8)GET_REG_FIELD(vl, 1, 8);
+		vlm += tbl3[(u8)GET_REG_FIELD(vl, 2, 9)];
+		b = (gx->hasBiNrms << 1) + 1;
+		vlm += tbl3[(u8)GET_REG_FIELD(vl, 2, 11)] * b;
+		vlm += tbl1[(u8)GET_REG_FIELD(vl, 2, 13)];
+		vlm += tbl1[(u8)GET_REG_FIELD(vl, 2, 15)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 0)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 2)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 4)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 6)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 8)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 10)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 12)];
+		vlm += tbl2[(u8)GET_REG_FIELD(vh, 2, 14)];
+		gx->vLim = vlm;
+	}
 }
 
 void GXGetVtxDesc(GXAttr attr, GXAttrType* type)

@@ -212,6 +212,18 @@ static void __VIRetraceHandler(__OSInterrupt unused, OSContext* context)
 	OSSetCurrentContext(context);
 }
 
+VIRetraceCallback VISetPreRetraceCallback(VIRetraceCallback cb)
+{
+	BOOL enabled;
+	VIRetraceCallback oldcb;
+
+	oldcb   = PreCB;
+	enabled = OSDisableInterrupts();
+	PreCB   = cb;
+	OSRestoreInterrupts(enabled);
+	return oldcb;
+}
+
 VIRetraceCallback VISetPostRetraceCallback(VIRetraceCallback cb)
 {
 	BOOL enabled;

@@ -119,3 +119,5 @@ s32 CARDClose(CARDFileInfo* fileInfo)
 	fileInfo->chan = -1;
 	return __CARDPutControlBlock(card, CARD_RESULT_READY);
 }
+
+BOOL __CARDIsOpened(CARDControl* card, s32 fileNo) { return FALSE; }

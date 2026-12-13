@@ -506,10 +506,10 @@ config.libs = [
         LibObject(Matching, "dolphin/thp/THPAudio.c", "dolphin", "thp/THPAudio.c"),
     ]),
     DolphinLib("vi", [
-        LibObject(NonMatching, "dolphin/vi/vi.c", "dolphin", "vi/vi.c"),
+        LibObject(Matching, "dolphin/vi/vi.c", "dolphin", "vi/vi.c"),
     ]),
     DolphinLib("ai", [
-        LibObject(NonMatching, "dolphin/ai/ai.c", "dolphin", "ai/ai.c"),
+        LibObject(Matching, "dolphin/ai/ai.c", "dolphin", "ai/ai.c"),
     ]),
     DolphinLib("ar", [
         LibObject(Matching, "dolphin/ar/ar.c", "dolphin", "ar/ar.c"),
@@ -525,9 +525,9 @@ config.libs = [
         LibObject(NonMatching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
         LibObject(Matching, "dolphin/card/CARDDir.c", "dolphin", "card/CARDDir.c"),
         LibObject(Matching, "dolphin/card/CARDCheck.c", "dolphin", "card/CARDCheck.c"),
-        LibObject(NonMatching, "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
+        LibObject(Matching, "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
         LibObject(Matching, "dolphin/card/CARDFormat.c", "dolphin", "card/CARDFormat.c"),
-        LibObject(NonMatching, "dolphin/card/CARDOpen.c", "dolphin", "card/CARDOpen.c"),
+        LibObject(Matching, "dolphin/card/CARDOpen.c", "dolphin", "card/CARDOpen.c"),
         LibObject(Matching, "dolphin/card/CARDCreate.c", "dolphin", "card/CARDCreate.c"),
         LibObject(Matching, "dolphin/card/CARDRead.c", "dolphin", "card/CARDRead.c"),
         LibObject(Matching, "dolphin/card/CARDWrite.c", "dolphin", "card/CARDWrite.c"),
@@ -553,11 +553,11 @@ config.libs = [
         LibObject(Matching, "dolphin/dvd/fstload.c", "dolphin", "dvd/fstload.c"),
     ]),
     DolphinLib("gx", [
-        LibObject(NonMatching, "dolphin/gx/GXInit.c", "dolphin", "gx/GXInit.c"),
+        LibObject(Matching, "dolphin/gx/GXInit.c", "dolphin", "gx/GXInit.c"),
         LibObject(NonMatching, "dolphin/gx/GXFifo.c", "dolphin", "gx/GXFifo.c"),
-        LibObject(NonMatching, "dolphin/gx/GXAttr.c", "dolphin", "gx/GXAttr.c"),
+        LibObject(Matching, "dolphin/gx/GXAttr.c", "dolphin", "gx/GXAttr.c"),
         LibObject(NonMatching, "dolphin/gx/GXMisc.c", "dolphin", "gx/GXMisc.c"),
-        LibObject(NonMatching, "dolphin/gx/GXGeometry.c", "dolphin", "gx/GXGeometry.c"),
+        LibObject(Matching, "dolphin/gx/GXGeometry.c", "dolphin", "gx/GXGeometry.c"),
         LibObject(NonMatching, "dolphin/gx/GXFrameBuf.c", "dolphin", "gx/GXFrameBuf.c"),
         LibObject(NonMatching, "dolphin/gx/GXLight.c", "dolphin", "gx/GXLight.c"),
         LibObject(NonMatching, "dolphin/gx/GXTexture.c", "dolphin", "gx/GXTexture.c"),
@@ -568,7 +568,7 @@ config.libs = [
         LibObject(Matching, "dolphin/gx/GXStubs.c", "dolphin", "gx/GXStubs.c"),
         LibObject(NonMatching, "dolphin/gx/GXDisplayList.c", "dolphin", "gx/GXDisplayList.c"),
         LibObject(Matching, "dolphin/gx/GXTransform.c", "dolphin", "gx/GXTransform.c"),
-        LibObject(NonMatching, "dolphin/gx/GXPerf.c", "dolphin", "gx/GXPerf.c"),
+        LibObject(Matching, "dolphin/gx/GXPerf.c", "dolphin", "gx/GXPerf.c"),
     ]),
     DolphinLib("hio", [
         Object(NonMatching, "dolphin/hio/hio.c"),
@@ -582,8 +582,8 @@ config.libs = [
         LibObject(Matching, "dolphin/mtx/psmtx.c", "dolphin", "mtx/psmtx.c"),
     ]),
     DolphinLib("os", [
-        LibObject(NonMatching, "dolphin/os/OS.c", "dolphin", "os/OS.c"),
-        LibObject(NonMatching, "dolphin/os/OSAlarm.c", "dolphin", "os/OSAlarm.c"),
+        LibObject(Matching, "dolphin/os/OS.c", "dolphin", "os/OS.c"),
+        LibObject(Matching, "dolphin/os/OSAlarm.c", "dolphin", "os/OSAlarm.c"),
         LibObject(Matching, "dolphin/os/OSAlloc.c", "dolphin", "os/OSAlloc.c"),
         LibObject(Matching, "dolphin/os/OSArena.c", "dolphin", "os/OSArena.c"),
         LibObject(Matching, "dolphin/os/OSAudioSystem.c", "dolphin", "os/OSAudioSystem.c"),
@@ -591,7 +591,7 @@ config.libs = [
         LibObject(Matching, "dolphin/os/OSContext.c", "dolphin", "os/OSContext.c"),
         LibObject(Matching, "dolphin/os/OSError.c", "dolphin", "os/OSError.c"),
         LibObject(Matching, "dolphin/os/OSFont.c", "dolphin", "os/OSFont.c"),
-        LibObject(NonMatching, "dolphin/os/OSInterrupt.c", "dolphin", "os/OSInterrupt.c"),
+        LibObject(Matching, "dolphin/os/OSInterrupt.c", "dolphin", "os/OSInterrupt.c"),
         LibObject(Matching, "dolphin/os/OSLink.c", "dolphin", "os/OSLink.c"),
         LibObject(Matching, "dolphin/os/OSMemory.c", "dolphin", "os/OSMemory.c"),
         LibObject(Matching, "dolphin/os/OSMutex.c", "dolphin", "os/OSMutex.c"),
@@ -697,11 +697,11 @@ config.libs = [
     },
     {
         "lib": "OdemuExi2",
-        "mw_version": "GC/1.2.5n",
-        "cflags": [*cflags_dolphin, "-inline auto,deferred"],
+        "mw_version": "GC/1.2.5",
+        "cflags": cflags_dolphin,
         "progress_category": "sdk",
         "objects": [
-            LibObject(NonMatching, "OdemuExi2/DebuggerDriver.c", "OdemuExi2", "DebuggerDriver.c"),
+            LibObject(Matching, "OdemuExi2/DebuggerDriver.c", "OdemuExi2", "DebuggerDriver.c"),
         ],
     },
     DolphinLib("amcstubs", [

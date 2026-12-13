@@ -84,7 +84,6 @@
 
 /* GXAttr.c */
 
-void __GXCalculateVLim(void);
 void __GXSetVCD(void);
 void __GXSetVAT(void);
 

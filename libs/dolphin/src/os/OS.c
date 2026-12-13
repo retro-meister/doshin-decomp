@@ -65,7 +65,6 @@ static volatile u32* BI2DebugFlag;
 static u32* BI2DebugFlagHolder;
 static f64 ZeroPS;
 static f64 ZeroF;
-static BOOL __OSIsGcam;
 static BOOL AreWeInitialized;
 
 typedef void (*OSExceptionHandler)(u8, struct OSContext*);
@@ -85,7 +84,7 @@ static void OSExceptionInit(void);
 static void OSDefaultExceptionHandler(u8 exception /* r3 */,
                                       OSContext* context /* r4 */);
 
-// NOTE: this is unused, but stuff won't align properly without it
+// Unused (dead-stripped), but its presence affects codegen of the rest of the file
 static asm void __OSInitFPRs(void)
 {
 #ifdef __MWERKS__ // clang-format off
@@ -288,8 +287,8 @@ void OSInit()
 		__OSInitMemoryProtection();
 	}
 
-	OSReport("\nDolphin OS $Revision: 54 $.\n");
-	OSReport("Kernel built : %s %s\n", "Jun  5 2002", "02:09:12");
+	OSReport("\nDolphin OS $Revision: 52 $.\n");
+	OSReport("Kernel built : %s %s\n", "Apr 16 2002", "02:09:06");
 
 	OSReport("Console Type : ");
 
@@ -330,12 +329,6 @@ void OSInit()
 	OSEnableInterrupts();
 	if (__OSInIPL == 0) {
 		DVDInit();
-
-		if (__OSIsGcam) {
-			__OSDeviceCode = 0x9000;
-			return;
-		}
-
 		DCInvalidateRange(&DriveInfo, 0x20);
 		DVDInquiryAsync(&DriveBlock, &DriveInfo, InquiryCallback);
 	}
@@ -373,11 +366,11 @@ static void OSExceptionInit(void)
 	{
 		DBPrintf("Installing OSDBIntegrator\n");
 		memcpy(destAddr, (void*)__OSDBINTSTART,
-		       (u32)__OSDBJUMPSTART - (u32)__OSDBINTSTART);
+		       (u32)__OSDBINTEND - (u32)__OSDBINTSTART);
 		DCFlushRangeNoSync(destAddr,
-		                   (u32)__OSDBJUMPSTART - (u32)__OSDBINTSTART);
+		                   (u32)__OSDBINTEND - (u32)__OSDBINTSTART);
 		__sync();
-		ICInvalidateRange(destAddr, (u32)__OSDBJUMPSTART - (u32)__OSDBINTSTART);
+		ICInvalidateRange(destAddr, (u32)__OSDBINTEND - (u32)__OSDBINTSTART);
 	}
 
 	// Copy the right vector into the table
@@ -571,7 +564,6 @@ asm void OSDefaultExceptionHandler(register __OSException exception,
 	OS_EXCEPTION_SAVE_GPRS(context)
 	mfdsisr r5
 	mfdar   r6
-	stwu r1, -0x8(r1)
 	b	   __OSUnhandledException
 #endif // clang-format on
 }

@@ -73,7 +73,7 @@ GXFifoObj* GXInit(void* base, u32 size)
 
 	gx->tcsManEnab = FALSE;
 	gx->pad0       = 0;
-	GXSetMisc(GX_MT_XF_FLUSH, 0);
+	gx->unk04      = 0;
 	__piReg  = OSPhysicalToUncached(0xC003000);
 	__cpReg  = OSPhysicalToUncached(0xC000000);
 	__peReg  = OSPhysicalToUncached(0xC001000);
