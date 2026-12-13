@@ -518,9 +518,6 @@ Runtime.PPCEABI.H/ExceptionPPC.cp:
 MSL_C/ansi_files.c:
 	.data       start:0x800FD488 end:0x800FD560
 
-MSL_C/locale.c:
-	.data       start:0x800FD560 end:0x800FD590
-
 Runtime.PPCEABI.H/setjmp.c:
 	.text       start:0x8006D820 end:0x8006D914
 
@@ -561,6 +558,10 @@ MSL_C/ctype.c:
 	.text       start:0x8006E9CC end:0x8006EA1C
 	.rodata     start:0x800E9CF8 end:0x800E9FF8
 
+MSL_C/locale.c:
+	.rodata     start:0x800E9FF8 end:0x800EA000
+	.data       start:0x800FD560 end:0x800FD590
+
 MSL_C/direct_io.c:
 	.text       start:0x8006EA1C end:0x8006ECF8
 
@@ -578,7 +579,7 @@ MSL_C/misc_io.c:
 
 MSL_C/printf.c:
 	.text       start:0x8006F1B0 end:0x80070C74
-	.rodata     start:0x800E9FF8 end:0x800EA010
+	.rodata     start:0x800EA000 end:0x800EA010
 	.data       start:0x800FD590 end:0x800FD7B0
 	.sdata      start:0x8017A020 end:0x8017A028
 	.sdata2     start:0x8017C9B0 end:0x8017C9B8

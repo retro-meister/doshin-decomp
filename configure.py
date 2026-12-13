@@ -428,7 +428,6 @@ config.libs = [
         "progress_category": "sdk",
         "objects": [
             LibObject(Matching, "MSL_C/ansi_files.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/ansi_files.c"),
-            Object(NonMatching, "MSL_C/locale.c"),
             LibObject(NonMatching, "MSL_C/abort_exit.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/abort_exit.c"),
             LibObject(Matching, "MSL_C/errno.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/errno.c"),
             LibObject(Matching, "MSL_C/ansi_fp.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common_Embedded/ansi_fp.c"),
@@ -441,7 +440,8 @@ config.libs = [
             LibObject(Matching, "MSL_C/mem.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem.c"),
             LibObject(Matching, "MSL_C/mem_funcs.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem_funcs.c"),
             LibObject(Matching, "MSL_C/misc_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/misc_io.c"),
-            LibObject(NonMatching, "MSL_C/printf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/printf.c"),
+            Object(NonMatching, "MSL_C/locale.c"),
+            LibObject(Matching, "MSL_C/printf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/printf.c"),
             LibObject(Matching, "MSL_C/rand.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/rand.c"),
             LibObject(Matching, "MSL_C/scanf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/scanf.c"),
             Object(NonMatching, "MSL_C/signal.c"),
