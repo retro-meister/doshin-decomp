@@ -511,7 +511,7 @@ bool dataInsertMacro(u16 mid, void* macroaddr) {
 
   hwDisableIrq();
 
-  main = MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2) ? (mid >> 6) : ((mid >> 6) & 0x3ff);
+  main = (mid >> 6);
 
   if (dataMacMainTab[main].num == 0) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)

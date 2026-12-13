@@ -486,7 +486,7 @@ config.libs = [
             LibObject(Matching, "musyx/runtime/seq_api.c", "musyx", "runtime/seq_api.c"),
             LibObject(Matching, "musyx/runtime/snd_synthapi.c", "musyx", "runtime/snd_synthapi.c"),
             LibObject(NonMatching, "musyx/runtime/stream.c", "musyx", "runtime/stream.c"),
-            LibObject(NonMatching, "musyx/runtime/synthdata.c", "musyx", "runtime/synthdata.c"),
+            LibObject(Matching, "musyx/runtime/synthdata.c", "musyx", "runtime/synthdata.c"),
             LibObject(NonMatching, "musyx/runtime/synthmacros.c", "musyx", "runtime/synthmacros.c"),
             LibObject(Matching, "musyx/runtime/synthvoice.c", "musyx", "runtime/synthvoice.c"),
             LibObject(Matching, "musyx/runtime/synth_ac.c", "musyx", "runtime/synth_ac.c"),
