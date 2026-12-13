@@ -516,13 +516,13 @@ config.libs = [
         LibObject(Matching, "dolphin/ar/arq.c", "dolphin", "ar/arq.c"),
     ]),
     DolphinLib("base", [
-        LibObject(NonMatching, "dolphin/base/PPCArch.c", "dolphin", "base/PPCArch.c"),
+        LibObject(Matching, "dolphin/base/PPCArch.c", "dolphin", "base/PPCArch.c"),
     ]),
     DolphinLib("card", [
         LibObject(Matching, "dolphin/card/CARDBios.c", "dolphin", "card/CARDBios.c"),
         LibObject(Matching, "dolphin/card/CARDUnlock.c", "dolphin", "card/CARDUnlock.c"),
         LibObject(Matching, "dolphin/card/CARDRdwr.c", "dolphin", "card/CARDRdwr.c"),
-        LibObject(NonMatching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
+        LibObject(Matching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
         LibObject(Matching, "dolphin/card/CARDDir.c", "dolphin", "card/CARDDir.c"),
         LibObject(Matching, "dolphin/card/CARDCheck.c", "dolphin", "card/CARDCheck.c"),
         LibObject(Matching, "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
@@ -531,9 +531,9 @@ config.libs = [
         LibObject(Matching, "dolphin/card/CARDCreate.c", "dolphin", "card/CARDCreate.c"),
         LibObject(Matching, "dolphin/card/CARDRead.c", "dolphin", "card/CARDRead.c"),
         LibObject(Matching, "dolphin/card/CARDWrite.c", "dolphin", "card/CARDWrite.c"),
-        Object(NonMatching, "dolphin/card/CARDDelete.c"),
+        LibObject(Matching, "dolphin/card/CARDDelete.c", "dolphin", "card/CARDDelete.c"),
         LibObject(Matching, "dolphin/card/CARDStat.c", "dolphin", "card/CARDStat.c"),
-        Object(NonMatching, "dolphin/card/CARDRename.c"),
+        LibObject(Matching, "dolphin/card/CARDRename.c", "dolphin", "card/CARDRename.c"),
         LibObject(Matching, "dolphin/card/CARDNet.c", "dolphin", "card/CARDNet.c"),
     ]),
     DolphinLib("db", [
