@@ -20,8 +20,8 @@ GXRenderModeObj GXNtsc480IntDf = {
 	{ 8, 8, 10, 12, 10, 8, 8 },
 };
 
-GXRenderModeObj GXNtsc480Int = {
-	0,
+GXRenderModeObj GXNtsc480Prog = {
+	VI_TVMODE_NTSC_PROG,
 	640,
 	480,
 	480,
@@ -29,7 +29,7 @@ GXRenderModeObj GXNtsc480Int = {
 	0,
 	640,
 	480,
-	1,
+	VI_XFBMODE_SF,
 	0,
 	0,
 	{ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 },
@@ -83,6 +83,30 @@ GXRenderModeObj GXEurgb60Hz480IntDf = {
 	{ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 },
 	{ 8, 8, 10, 12, 10, 8, 8 },
 };
+
+void GXAdjustForOverscan(GXRenderModeObj* rmin, GXRenderModeObj* rmout, u16 hor, u16 ver)
+{
+	u16 hor2 = hor * 2;
+	u16 ver2 = ver * 2;
+	u32 verf;
+
+	if (rmin != rmout) {
+		*rmout = *rmin;
+	}
+
+	rmout->fbWidth = rmin->fbWidth - hor2;
+	verf = (ver2 * rmin->efbHeight) / (u32)rmin->xfbHeight;
+	rmout->efbHeight = rmin->efbHeight - verf;
+	if (rmin->xFBmode == VI_XFBMODE_SF && (rmin->viTVmode & 2) != 2) {
+		rmout->xfbHeight = rmin->xfbHeight - ver;
+	} else {
+		rmout->xfbHeight = rmin->xfbHeight - ver2;
+	}
+	rmout->viWidth = rmin->viWidth - hor2;
+	rmout->viHeight = rmin->viHeight - ver2;
+	rmout->viXOrigin = rmin->viXOrigin + hor;
+	rmout->viYOrigin = rmin->viYOrigin + ver;
+}
 
 void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht)
 {
@@ -226,38 +250,6 @@ u16 GXGetNumXfbLines(u16 efbHeight, float yScale)
 	u32 scale = (u32)(256.0f / yScale) & 0x1FF;
 
 	return __GXGetNumXfbLines(efbHeight, scale);
-}
-
-f32 GXGetYScaleFactor(u16 efbHeight, u16 xfbHeight)
-{
-	u32 scale;
-	u32 height1;
-	u32 height2;
-	f32 scale2;
-	f32 scale1;
-
-	height1 = xfbHeight;
-	scale1  = (f32)xfbHeight / (f32)efbHeight;
-	scale   = (u32)(256.0f / scale1) & 0x1FF;
-	height2 = __GXGetNumXfbLines(efbHeight, scale);
-
-	while (height2 > xfbHeight) {
-		height1--;
-		scale1  = (f32)height1 / (f32)efbHeight;
-		scale   = (u32)(256.0f / scale1) & 0x1FF;
-		height2 = __GXGetNumXfbLines(efbHeight, scale);
-	}
-
-	scale2 = scale1;
-	while (height2 < xfbHeight) {
-		scale2 = scale1;
-		height1++;
-		scale1  = (f32)height1 / (f32)efbHeight;
-		scale   = (u32)(256.0f / scale1) & 0x1FF;
-		height2 = __GXGetNumXfbLines(efbHeight, scale);
-	}
-
-	return scale2;
 }
 
 u32 GXSetDispCopyYScale(f32 vertScale)

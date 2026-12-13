@@ -202,6 +202,42 @@ void GXSetGPFifo(GXFifoObj* fifo)
 		fifo->count = temp;                                                    \
 	} while (0)
 
+void GXSaveCPUFifo(GXFifoObj* fifo)
+{
+	struct __GXFifoObj* realFifo = (struct __GXFifoObj*)fifo;
+	ASSERTMSGLINE(0x321, realFifo == CPUFifo, "GXSaveCPUFifo: fifo is not attached to CPU");
+	__GXSaveCPUFifoAux(realFifo);
+}
+
+void __GXSaveCPUFifoAux(struct __GXFifoObj* realFifo)
+{
+	BOOL enabled = OSDisableInterrupts();
+
+	GXFlush();
+	realFifo->base = OSPhysicalToCached(__piReg[3]);
+	realFifo->top = OSPhysicalToCached(__piReg[4]);
+	realFifo->wrPtr = OSPhysicalToCached(__piReg[5] & 0xFBFFFFFF);
+	if (CPGPLinked) {
+		SOME_MACRO1(realFifo);
+		SOME_MACRO2(realFifo);
+	} else {
+		realFifo->count = (u8*)realFifo->wrPtr - (u8*)realFifo->rdPtr;
+		if (realFifo->count < 0)
+			realFifo->count += realFifo->size;
+	}
+	OSRestoreInterrupts(enabled);
+}
+
+void GXGetGPStatus(GXBool* overhi, GXBool* underlow, GXBool* readIdle, GXBool* cmdIdle, GXBool* brkpt)
+{
+	gx->cpStatus = __cpReg[0];
+	*overhi   = GET_REG_FIELD(gx->cpStatus, 1, 0);
+	*underlow = (int)GET_REG_FIELD(gx->cpStatus, 1, 1);
+	*readIdle = (int)GET_REG_FIELD(gx->cpStatus, 1, 2);
+	*cmdIdle  = (int)GET_REG_FIELD(gx->cpStatus, 1, 3);
+	*brkpt    = (int)GET_REG_FIELD(gx->cpStatus, 1, 4);
+}
+
 void GXGetFifoPtrs(GXFifoObj* fifo, void** readPtr, void** writePtr)
 {
 	struct __GXFifoObj* realFifo = (struct __GXFifoObj*)fifo;
@@ -293,4 +329,30 @@ static void __GXWriteFifoIntReset(u8 hiWatermarkClr, u8 loWatermarkClr)
 	__cpReg[2] = gx->cpClr;
 }
 
+void __GXCleanGPFifo(void)
+{
+	GXFifoObj dummyFifo;
+	u8 unused[12]; // Preserve the SDK stack offset of dummyFifo.
+	GXFifoObj* gpFifo = GXGetGPFifo();
+	GXFifoObj* cpuFifo = GXGetCPUFifo();
+	void* base = ((struct __GXFifoObj*)gpFifo)->base;
+
+	dummyFifo = *gpFifo;
+	GXInitFifoPtrs(&dummyFifo, base, base);
+	GXSetGPFifo(&dummyFifo);
+	if (cpuFifo == gpFifo) {
+		GXSetCPUFifo(&dummyFifo);
+	}
+	GXInitFifoPtrs(gpFifo, base, base);
+	GXSetGPFifo(gpFifo);
+	if (cpuFifo == gpFifo) {
+		GXSetCPUFifo(cpuFifo);
+	}
+}
+
 GXFifoObj* GXGetCPUFifo(void) { return (GXFifoObj*)CPUFifo; }
+
+GXFifoObj* GXGetGPFifo(void)
+{
+	return (GXFifoObj*)GPFifo;
+}

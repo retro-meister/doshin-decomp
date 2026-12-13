@@ -1,6 +1,6 @@
 #include <dolphin/gx.h>
 #include <dolphin/os.h>
-#include <fake_tgmath.h>
+#include <math.h>
 #include <macros.h>
 
 #include "__gx.h"
@@ -47,6 +47,69 @@ void GXInitLightAttnK(GXLightObj* lt_obj, f32 k0, f32 k1, f32 k2)
 	obj->k[0] = k0;
 	obj->k[1] = k1;
 	obj->k[2] = k2;
+}
+
+void GXInitLightSpot(GXLightObj* lt_obj, f32 cutoff, GXSpotFn spot_func)
+{
+	float a0, a1, a2;
+	float r;
+	float d;
+	float cr;
+	struct __GXLightObjInt_struct* obj;
+
+	ASSERTMSGLINE(0xA7, lt_obj != NULL, "Light Object Pointer is null");
+	obj = (struct __GXLightObjInt_struct*)lt_obj;
+	CHECK_GXBEGIN(0xA9, "GXInitLightSpot");
+
+	if (cutoff <= 0.0f || cutoff > 90.0f)
+		spot_func = GX_SP_OFF;
+
+	r = (3.1415927f * cutoff) / 180.0f;
+	cr = cosf(r);
+	switch (spot_func) {
+	case GX_SP_FLAT:
+		a0 = -1000.0f * cr;
+		a1 = 1000.0f;
+		a2 = 0.0f;
+		break;
+	case GX_SP_COS:
+		a0 = -cr / (1.0f - cr);
+		a1 = 1.0f / (1.0f - cr);
+		a2 = 0.0f;
+		break;
+	case GX_SP_COS2:
+		a0 = 0.0f;
+		a1 = -cr / (1.0f - cr);
+		a2 = 1.0f / (1.0f - cr);
+		break;
+	case GX_SP_SHARP:
+		d = (1.0f - cr) * (1.0f - cr);
+		a0 = (cr * (cr - 2.0f)) / d;
+		a1 = 2.0f / d;
+		a2 = -1.0f / d;
+		break;
+	case GX_SP_RING1:
+		d = (1.0f - cr) * (1.0f - cr);
+		a0 = (-4.0f * cr) / d;
+		a1 = (4.0f * (1.0f + cr)) / d;
+		a2 = -4.0f / d;
+		break;
+	case GX_SP_RING2:
+		d = (1.0f - cr) * (1.0f - cr);
+		a0 = 1.0f - ((2.0f * cr * cr) / d);
+		a1 = (4.0f * cr) / d;
+		a2 = -2.0f / d;
+		break;
+	case GX_SP_OFF:
+	default:
+		a0 = 1.0f;
+		a1 = 0.0f;
+		a2 = 0.0f;
+		break;
+	}
+	obj->a[0] = a0;
+	obj->a[1] = a1;
+	obj->a[2] = a2;
 }
 
 void GXInitLightDistAttn(GXLightObj* lt_obj, f32 ref_dist, f32 ref_br,
@@ -102,26 +165,16 @@ void GXInitLightPos(GXLightObj* lt_obj, f32 x, f32 y, f32 z)
 	obj->lpos[2] = z;
 }
 
-void GXInitSpecularDir(GXLightObj* lt_obj, f32 nx, f32 ny, f32 nz)
+void GXInitLightDir(GXLightObj* lt_obj, f32 nx, f32 ny, f32 nz)
 {
-	float mag;
-	float vx;
-	float vy;
-	float vz;
 	struct __GXLightObjInt_struct* obj;
 
+	ASSERTMSGLINE(0x149, lt_obj != NULL, "Light Object Pointer is null");
 	obj = (struct __GXLightObjInt_struct*)lt_obj;
 
-	vx           = -nx;
-	vy           = -ny;
-	vz           = -nz + 1.0f;
-	mag          = 1.0f / sqrtf((vx * vx) + (vy * vy) + (vz * vz));
-	obj->ldir[0] = vx * mag;
-	obj->ldir[1] = vy * mag;
-	obj->ldir[2] = vz * mag;
-	obj->lpos[0] = -nx * 1048576.0f;
-	obj->lpos[1] = -ny * 1048576.0f;
-	obj->lpos[2] = -nz * 1048576.0f;
+	obj->ldir[0] = -nx;
+	obj->ldir[1] = -ny;
+	obj->ldir[2] = -nz;
 }
 
 void GXInitLightColor(GXLightObj* lt_obj, GXColor color)

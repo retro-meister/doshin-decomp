@@ -56,6 +56,15 @@ static inline void __GXAbortWait(u32 clocks)
 	} while (time1 - time0 <= (clocks / 4));
 }
 
+void GXAbortFrame(void)
+{
+	__piReg[6] = 1;
+	__GXAbortWait(0xC8U);
+	__piReg[6] = 0;
+	__GXAbortWait(0x14U);
+	__GXCleanGPFifo();
+}
+
 void GXSetDrawSync(u16 token)
 {
 	BOOL enabled;
@@ -199,6 +208,16 @@ void GXPeekARGB(u16 x, u16 y, u32* color)
 	*color = *(u32*)addr;
 }
 
+void GXPokeARGB(u16 x, u16 y, u32 color)
+{
+	u32 addr = (u32)OSPhysicalToUncached(0x08000000);
+
+	SET_REG_FIELD(0x2E6, addr, 10, 2, x);
+	SET_REG_FIELD(0x2E7, addr, 10, 12, y);
+	SET_REG_FIELD(0x2E8, addr, 2, 22, 0);
+	*(u32*)addr = color;
+}
+
 void GXPeekZ(u16 x, u16 y, u32* z)
 {
 	u32 addr = (u32)OSPhysicalToUncached(0x08000000);
@@ -238,6 +257,18 @@ static void GXTokenInterruptHandler(__OSInterrupt interrupt, OSContext* context)
 	reg = __peReg[5];
 	SET_REG_FIELD(0, reg, 1, 2, 1);
 	__peReg[5] = reg;
+}
+
+GXDrawDoneCallback GXSetDrawDoneCallback(GXDrawDoneCallback cb)
+{
+	GXDrawDoneCallback oldcb;
+	BOOL enabled;
+
+	oldcb = DrawDoneCB;
+	enabled = OSDisableInterrupts();
+	DrawDoneCB = cb;
+	OSRestoreInterrupts(enabled);
+	return oldcb;
 }
 
 static void GXFinishInterruptHandler(__OSInterrupt interrupt,
