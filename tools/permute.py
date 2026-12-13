@@ -114,12 +114,24 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
 
+    target = BUILD / "obj" / f"{args.unit}.o"
+    subprocess.run(["ninja", str(target.relative_to(ROOT))], cwd=ROOT, check=True)
+    shutil.copy(target, work / "target.o")
+    dis = subprocess.run([str(OBJDUMP), "-dr", f"--disassemble={args.function}", str(target)], capture_output=True, text=True).stdout
+    called = set(re.findall(r"R_PPC_REL24\s+(\S+)", dis))
+
     pre = subprocess.run(prefix + flags + ["-E", src], cwd=ROOT, capture_output=True, text=True)
     if pre.returncode != 0:
         sys.exit(pre.stderr)
     lines = [l for l in pre.stdout.splitlines() if not re.match(r"\s*(#line|/\* #line)", l)]
     text = drop_asm_bodies("\n".join(lines), args.function)
     text = re.sub(r"^static\s+(?![^;{]*\()", "", text, flags=re.M)
+    text = re.sub(
+        r"^static\s+(?!inline)(?=[^;{]*?\b(\w+)\s*\([^;{]*\)\s*\{)",
+        lambda m: m.group(0) if m.group(1) in called or m.group(1) == args.function else "static inline ",
+        text,
+        flags=re.M,
+    )
     (work / "base.c").write_text(text)
 
     compile_sh = work / "compile.sh"
@@ -129,10 +141,6 @@ def main():
         f"exec {' '.join(shlex.quote(a) for a in prefix + flags)} -c \"$1\" -o \"$3\"\n"
     )
     compile_sh.chmod(0o755)
-
-    target = BUILD / "obj" / f"{args.unit}.o"
-    subprocess.run(["ninja", str(target.relative_to(ROOT))], cwd=ROOT, check=True)
-    shutil.copy(target, work / "target.o")
 
     (work / "settings.toml").write_text(
         f'func_name = "{args.function}"\n'
