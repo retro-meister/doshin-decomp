@@ -66,8 +66,10 @@ void ANIMRelease(ANIMBank **bank)
 	*bank = NULL;
 }
 
-static inline void UnpackAnimBank(ANIMBank *loaded)
+void ANIMGet(ANIMBank **bank, char *name)
 {
+	ANIMBank *loaded = (ANIMBank *)_readFile(name);
+
 	ANIMSequence *sequences;
 	ANIMTrack *tracks;
 	Ptr record;
@@ -80,11 +82,13 @@ static inline void UnpackAnimBank(ANIMBank *loaded)
 	if (loaded->userDataSize != 0 && loaded->userData != NULL) {
 		loaded->userData = (Ptr)((u32)loaded->userData + (u32)loaded);
 	}
+	i = 0;
 	sequences = (ANIMSequence *)(loaded + 1);
+	record = (Ptr)sequences;
 	tracks = (ANIMTrack *)(sequences + loaded->sequenceCount);
 	frames = (ANIMKeyFrame *)(tracks + loaded->trackCount);
 	loaded->sequences = (ANIMSequence *)((u32)loaded->sequences + (u32)loaded);
-	for (record = (Ptr)sequences, i = 0; i < loaded->sequenceCount; ++i, record += sizeof(ANIMSequence)) {
+	for (; i < loaded->sequenceCount; ++i, record += sizeof(ANIMSequence)) {
 		((ANIMSequence *)record)->name = (Ptr)loaded + (u32)((ANIMSequence *)record)->name;
 		((ANIMSequence *)record)->tracks = (ANIMTrack *)((Ptr)loaded + (u32)((ANIMSequence *)record)->tracks);
 	}
@@ -95,12 +99,6 @@ static inline void UnpackAnimBank(ANIMBank *loaded)
 		((ANIMKeyFrame *)record)->value = (Ptr)loaded + (u32)((ANIMKeyFrame *)record)->value;
 		((ANIMKeyFrame *)record)->tangent = (Ptr)loaded + (u32)((ANIMKeyFrame *)record)->tangent;
 	}
-}
 
-void ANIMGet(ANIMBank **bank, char *name)
-{
-	ANIMBank *loaded = (ANIMBank *)_readFile(name);
-
-	UnpackAnimBank(loaded);
 	*bank = loaded;
 }

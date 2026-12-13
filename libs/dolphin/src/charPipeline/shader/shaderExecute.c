@@ -16,6 +16,8 @@ static void RemapComplexReferences(Shader *shader, s32 output[2][4])
 {
 	u8 input, i, j;
 	s32 index;
+	ShaderTEVStage *alpha = CompiledTEVAlphaPool;
+	ShaderTEVStage *color = CompiledTEVColorPool;
 
 	for (input = 0; input < 8; ++input) {
 		if (CurrentShaderResources.complex[input] == shader) {
@@ -28,13 +30,13 @@ static void RemapComplexReferences(Shader *shader, s32 output[2][4])
 	}
 	for (i = 0; i < CompiledTEVCounter; ++i) {
 		for (j = 0; j < 4; ++j) {
-			if (CompiledTEVColorPool[i].args[j] == index + 25) {
-				CompiledTEVColorPool[i].args[j] = output[0][0];
-			} else if (CompiledTEVColorPool[i].args[j] == index + 35) {
-				CompiledTEVColorPool[i].args[j] = output[1][0];
+			if (color[i].args[j] == index + 25) {
+				color[i].args[j] = output[0][0];
+			} else if (color[i].args[j] == index + 35) {
+				color[i].args[j] = output[1][0];
 			}
-			if (CompiledTEVAlphaPool[i].args[j] == index + 35) {
-				CompiledTEVAlphaPool[i].args[j] = output[1][0];
+			if (alpha[i].args[j] == index + 35) {
+				alpha[i].args[j] = output[1][0];
 			}
 		}
 	}

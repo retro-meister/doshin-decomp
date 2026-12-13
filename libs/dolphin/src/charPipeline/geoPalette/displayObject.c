@@ -190,8 +190,8 @@ static GXCompCnt TranslateCmpCount(GXAttr attr, u8 count)
 static void LoadLights(u8 lightCount, va_list lights, GXColorSrc materialSource, f32 ambient)
 {
 	GXColor color;
-	GXLightID mask = GX_LIGHT_NULL;
 	u32 i;
+	GXLightID mask = GX_LIGHT_NULL;
 
 	color.r = color.g = color.b = (u8)(255.0f * ambient);
 	color.a = 255;
@@ -268,10 +268,11 @@ static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
 	switch (state->id) {
 	case 1: {
 		u32 value = state->value;
-		u8 map = (value >> 13) & 7;
+		u32 map = (value >> 13) & 7;
 		TEXPalettePtr palette = object->textures[(value >> 13) & 7].palette;
 		TEXDescriptorPtr descriptor = TEXGet(palette, value & 0x1FFF);
 		TEXHeaderPtr texture;
+		CLUTHeaderPtr clut;
 		GXTexWrapMode wrapS;
 		GXTexWrapMode wrapT;
 		GXTexFilter minFilter;
@@ -283,9 +284,21 @@ static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
 		GXBool biasClamp;
 		GXBool edgeLOD;
 		GXAnisotropy anisotropy;
+		u32 wrapSOverride;
+		u32 wrapTOverride;
+		u32 minFilterOverride;
+		u32 magFilterOverride;
+		u32 mipmapOverride;
+		u32 minLODOverride;
+		u32 maxLODOverride;
+		u32 biasOverride;
+		u32 biasClampOverride;
+		u32 edgeLODOverride;
+		u32 anisotropyOverride;
 
-		if (TextureStateOverrides.wrapS != 0xFFFFFFFFu) {
-			wrapS = TextureStateOverrides.wrapS;
+		wrapSOverride = TextureStateOverrides.wrapS;
+		if (wrapSOverride != 0xFFFFFFFFu) {
+			wrapS = wrapSOverride;
 		} else {
 			s32 mode = (state->value >> 16) & 15;
 
@@ -297,8 +310,9 @@ static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
 			}
 		}
 
-		if (TextureStateOverrides.wrapT != 0xFFFFFFFFu) {
-			wrapT = TextureStateOverrides.wrapT;
+		wrapTOverride = TextureStateOverrides.wrapT;
+		if (wrapTOverride != 0xFFFFFFFFu) {
+			wrapT = wrapTOverride;
 		} else {
 			s32 mode = (state->value >> 20) & 15;
 
@@ -310,8 +324,9 @@ static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
 			}
 		}
 
-		if (TextureStateOverrides.minFilter != 0xFFFFFFFFu) {
-			minFilter = TextureStateOverrides.minFilter;
+		minFilterOverride = TextureStateOverrides.minFilter;
+		if (minFilterOverride != 0xFFFFFFFFu) {
+			minFilter = minFilterOverride;
 		} else {
 			s32 mode = (state->value >> 24) & 15;
 
@@ -326,8 +341,9 @@ static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
 			}
 		}
 
-		if (TextureStateOverrides.magFilter != 0xFFFFFFFFu) {
-			magFilter = TextureStateOverrides.magFilter;
+		magFilterOverride = TextureStateOverrides.magFilter;
+		if (magFilterOverride != 0xFFFFFFFFu) {
+			magFilter = magFilterOverride;
 		} else {
 			s32 mode = state->value >> 28;
 
@@ -342,56 +358,68 @@ static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
 			}
 		}
 
-		if (TextureStateOverrides.mipmap != 0xFFFFFFFFu) {
-			mipmap = TextureStateOverrides.mipmap;
+		mipmapOverride = TextureStateOverrides.mipmap;
+		if (mipmapOverride != 0xFFFFFFFFu) {
+			mipmap = mipmapOverride;
 		} else {
-			mipmap = descriptor->textureHeader->minLOD == descriptor->textureHeader->maxLOD ? GX_FALSE : GX_TRUE;
+			if (descriptor->textureHeader->minLOD == descriptor->textureHeader->maxLOD) {
+				mipmap = GX_FALSE;
+			} else {
+				mipmap = GX_TRUE;
+			}
 		}
 
-		if (TextureStateOverrides.minLOD != 0xFFFFFFFFu) {
+		minLODOverride = TextureStateOverrides.minLOD;
+		if (minLODOverride != 0xFFFFFFFFu) {
 			minLOD = OverrideMinLOD;
 		} else {
 			minLOD = descriptor->textureHeader->minLOD;
 		}
 
-		if (TextureStateOverrides.maxLOD != 0xFFFFFFFFu) {
+		maxLODOverride = TextureStateOverrides.maxLOD;
+		if (maxLODOverride != 0xFFFFFFFFu) {
 			maxLOD = OverrideMaxLOD;
 		} else {
 			maxLOD = descriptor->textureHeader->maxLOD;
 		}
 
-		if (TextureStateOverrides.bias != 0xFFFFFFFFu) {
+		biasOverride = TextureStateOverrides.bias;
+		if (biasOverride != 0xFFFFFFFFu) {
 			bias = OverrideLODBias;
 		} else {
 			bias = descriptor->textureHeader->LODBias;
 		}
 
-		if (TextureStateOverrides.biasClamp != 0xFFFFFFFFu) {
-			biasClamp = TextureStateOverrides.bias;
+		biasClampOverride = TextureStateOverrides.biasClamp;
+		if (biasClampOverride != 0xFFFFFFFFu) {
+			biasClamp = biasOverride;
 		} else {
 			biasClamp = GX_FALSE;
 		}
 
-		if (TextureStateOverrides.edgeLOD != 0xFFFFFFFFu) {
-			edgeLOD = TextureStateOverrides.edgeLOD;
+		edgeLODOverride = TextureStateOverrides.edgeLOD;
+		if (edgeLODOverride != 0xFFFFFFFFu) {
+			edgeLOD = edgeLODOverride;
 		} else {
 			edgeLOD = descriptor->textureHeader->edgeLODEnable;
 		}
 
-		if (TextureStateOverrides.anisotropy != 0xFFFFFFFFu) {
-			anisotropy = TextureStateOverrides.anisotropy;
+		anisotropyOverride = TextureStateOverrides.anisotropy;
+		if (anisotropyOverride != 0xFFFFFFFFu) {
+			anisotropy = anisotropyOverride;
 		} else {
 			anisotropy = GX_ANISO_1;
 		}
 
-		texture = descriptor->textureHeader;
 		if (descriptor->CLUTHeader != NULL) {
-			CLUTHeaderPtr clut = descriptor->CLUTHeader;
+			texture = descriptor->textureHeader;
 			GXInitTexObjCI(&DOTexObj[map], texture->data, texture->width, texture->height, texture->format,
 			               wrapS, wrapT, mipmap, 0);
+			clut = descriptor->CLUTHeader;
 			GXInitTlutObj(&DOTlut[map], clut->data, clut->format, clut->numEntries);
 			GXLoadTlut(&DOTlut[map], 0);
 		} else {
+			texture = descriptor->textureHeader;
 			GXInitTexObj(&DOTexObj[map], texture->data, texture->width, texture->height, texture->format,
 			             wrapS, wrapT, mipmap);
 		}

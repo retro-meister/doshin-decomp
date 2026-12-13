@@ -13,11 +13,16 @@ u32 MtxIDArray[8] = {
 void SetTCGenState(Shader *shader)
 {
 	u8 i;
-	GXTexCoordID *coords = TCResources;
-	TexCoordState *state = shader->texCoord;
-	u32 offset = 0;
+	u32 coordOffset;
+	TexCoordState *state;
+	u32 offset;
 
-	for (i = 0; i < state->count; ++i, ++coords, offset += sizeof(TexCoordExp)) {
+	coordOffset = 0;
+	state = shader->texCoord;
+	offset = 0;
+	i = 0;
+
+	for (; i < state->count; offset += sizeof(TexCoordExp), coordOffset += sizeof(GXTexCoordID), ++i) {
 		TexCoordExp *exp = (TexCoordExp *)((Ptr)state->expressions + offset);
 		u32 matrixID;
 
@@ -44,11 +49,11 @@ void SetTCGenState(Shader *shader)
 		if (exp->previous != 99) {
 			GXTexGenSrc previous = exp->previous + GX_TG_TEXCOORD0;
 			GXTexGenType type = exp->type;
-			GXSetTexCoordGen2(*coords, type, previous, matrixID, GX_FALSE, GX_PTIDENTITY);
+			GXSetTexCoordGen2(*(GXTexCoordID *)((Ptr)TCResources + coordOffset), type, previous, matrixID, GX_FALSE, GX_PTIDENTITY);
 		} else {
 			GXTexGenSrc source = exp->source;
 			GXTexGenType type = exp->type;
-			GXSetTexCoordGen2(*coords, type, source, matrixID, GX_FALSE, GX_PTIDENTITY);
+			GXSetTexCoordGen2(*(GXTexCoordID *)((Ptr)TCResources + coordOffset), type, source, matrixID, GX_FALSE, GX_PTIDENTITY);
 		}
 	}
 	GXSetNumTexGens(state->count);

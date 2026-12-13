@@ -173,11 +173,29 @@ static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyF
 {
 	u8 type = state->track->quantization >> 4;
 	f32 scale = 1.0f / (1 << (state->track->quantization & 15));
-	u32 size = VectorSize(type);
+	u32 size;
+	u32 elementSize;
 	f32 from[3], to[3], outgoing[3], incoming[3];
 	f32 t, easeIn, easeOut;
 	u32 i;
 
+	switch (type) {
+	case 0:
+	case 1:
+		elementSize = 1;
+		break;
+	case 2:
+	case 3:
+		elementSize = 2;
+		break;
+	case 4:
+		elementSize = 4;
+		break;
+	default:
+		elementSize = 0;
+		break;
+	}
+	size = 3 * elementSize;
 	GetData(type, first->value + valueOffset, from, 3, scale);
 	GetData(type, second->value + valueOffset, to, 3, scale);
 	t = FrameFraction(state, first, second);
@@ -218,9 +236,9 @@ static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyF
 		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
 		GetData(EaseType, second->tangent + tangentOffset + 2 * size, &easeOut, 1, EaseShift);
 		t = Ease(t, easeIn, easeOut);
-		for (i = 0; i < 3; ++i) {
-			value[i] = Hermite(from[i], to[i], outgoing[i], incoming[i], t);
-		}
+		value[0] = Hermite(from[0], to[0], outgoing[0], incoming[0], t);
+		value[1] = Hermite(from[1], to[1], outgoing[1], incoming[1], t);
+		value[2] = Hermite(from[2], to[2], outgoing[2], incoming[2], t);
 		break;
 	default:
 		_error("Unknown interpolation setting!");
@@ -231,33 +249,141 @@ static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyF
 static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
-	u32 size = VectorSize(track->quantization >> 4);
+	u8 quantization = track->quantization;
+	f32 scale = 1.0f / (1 << (quantization & 15));
+	u8 type = quantization >> 4;
+	u32 elementSize;
+	u32 size;
 	u32 valueOffset = 0;
-	u32 tangentOffset = ScaleTangentSize(track, size);
-	u8 rotationMode = (track->interpolation >> 4) & 7;
-	f32 value[3];
+	u32 tangentOffset;
+	f32 incoming[3], outgoing[3], value[3], to[3], from[3];
+	f32 easeIn, easeOut;
+	f32 elapsed, t;
 
+	switch (type) {
+	case 0:
+	case 1:
+		elementSize = 1;
+		break;
+	case 2:
+	case 3:
+		elementSize = 2;
+		break;
+	case 4:
+		elementSize = 4;
+		break;
+	default:
+		elementSize = 0;
+		break;
+	}
+	size = 3 * elementSize;
 	if (track->type & ANIM_SCALE) {
-		valueOffset += size;
+		valueOffset = size;
 	}
 	if (track->type & ANIM_ROTATION) {
 		valueOffset += size;
 	}
 	if (track->type & ANIM_QUAT) {
 		valueOffset += 8;
-		if (rotationMode == 4) {
+	}
+	GetData(type, first->value + valueOffset, from, 3, scale);
+	GetData(type, second->value + valueOffset, to, 3, scale);
+
+	elapsed = state->time - first->time;
+	t = 0.0f;
+	if (elapsed != 0.0f) {
+		if (second->time > first->time) {
+			t = elapsed / (second->time - first->time);
+		} else {
+			t = elapsed / (state->track->duration - first->time);
+		}
+	}
+	track = state->track;
+	tangentOffset = 0;
+	if (track->type & ANIM_SCALE) {
+		u32 mode = (track->interpolation >> 2) & 3;
+
+		if (mode == 2) {
+			tangentOffset = 2 * size;
+		}
+		if (mode == 3) {
+			tangentOffset = 2 * size + 4;
+		}
+	}
+	if (track->type & ANIM_QUAT) {
+		u32 mode = (track->interpolation >> 4) & 7;
+
+		if (mode == 4) {
 			tangentOffset += 16;
-		} else if (rotationMode == 5) {
+		}
+		if (mode == 5) {
 			tangentOffset += 20;
 		}
 	} else if (track->type & ANIM_ROTATION) {
-		if (rotationMode == 2) {
+		u32 mode = (track->interpolation >> 4) & 7;
+
+		if (mode == 2) {
 			tangentOffset += 2 * size;
-		} else if (rotationMode == 3) {
-			tangentOffset += 2 * size + 4;
+		}
+		if (mode == 3) {
+			tangentOffset += 2 * size;
+			tangentOffset += 4;
 		}
 	}
-	AnimateVector(state, first, second, valueOffset, tangentOffset, track->interpolation & 3, FALSE, value);
+	switch (track->interpolation & 3) {
+	case 0:
+		value[0] = from[0];
+		value[1] = from[1];
+		value[2] = from[2];
+		break;
+	case 1: {
+		f32 u = 1.0f - t;
+
+		value[0] = u * from[0] + t * to[0];
+		value[1] = u * from[1] + t * to[1];
+		value[2] = u * from[2] + t * to[2];
+		break;
+	}
+	case 2: {
+		f32 u, square, cube, firstWeight, secondWeight;
+
+		GetData(type, first->tangent + (tangentOffset + size), outgoing, 3, scale);
+		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		u = 1.0f - t;
+		square = t * t;
+		cube = t * square;
+		firstWeight = 3.0f * t;
+		secondWeight = 3.0f * square;
+		value[0] = u * (u * (u * from[0] + firstWeight * (outgoing[0] + from[0])) + secondWeight * (incoming[0] + to[0])) + cube * to[0];
+		value[1] = u * (u * (u * from[1] + firstWeight * (outgoing[1] + from[1])) + secondWeight * (incoming[1] + to[1])) + cube * to[1];
+		value[2] = u * (u * (u * from[2] + firstWeight * (outgoing[2] + from[2])) + secondWeight * (incoming[2] + to[2])) + cube * to[2];
+		break;
+	}
+	case 3: {
+		Ptr tangent = first->tangent + (tangentOffset + size);
+		f32 square, cube, endpoint, fromWeight, toWeight, outWeight, inWeight;
+
+		GetData(type, tangent, outgoing, 3, scale);
+		GetData(EaseType, tangent + (size + 2), &easeIn, 1, EaseShift);
+		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		GetData(EaseType, second->tangent + (tangentOffset + 2 * size), &easeOut, 1, EaseShift);
+		t = Ease(t, easeIn, easeOut);
+		square = t * t;
+		cube = square * t;
+		endpoint = 2.0f * cube - 3.0f * square;
+		fromWeight = 1.0f + endpoint;
+		toWeight = -endpoint;
+		outWeight = cube + (t - 2.0f * square);
+		inWeight = -square + cube;
+		value[0] = toWeight * to[0] + fromWeight * from[0] + outWeight * outgoing[0] + inWeight * incoming[0];
+		value[1] = toWeight * to[1] + fromWeight * from[1] + outWeight * outgoing[1] + inWeight * incoming[1];
+		value[2] = toWeight * to[2] + fromWeight * from[2] + outWeight * outgoing[2] + inWeight * incoming[2];
+		break;
+	}
+	default:
+		_error("Unknown interpolation setting!");
+		break;
+	}
 	CTRLSetTranslation(state->control, value[0], value[1], value[2]);
 }
 
