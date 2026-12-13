@@ -20,6 +20,7 @@ void ACTSetEffectsShader(Actor *actor, DOEffectsShader shader, Ptr data)
 	}
 }
 
+#pragma dont_inline on
 void ACTSort(Actor *actor)
 {
 	u16 i;
@@ -30,13 +31,18 @@ void ACTSort(Actor *actor)
 	for (i = 0; i < actor->boneCount; ++i) {
 		if (actor->bones[i]->display != NULL) {
 			cursor = (Bone *)actor->drawList.Head;
-			while (cursor != NULL && cursor->drawOrder <= actor->bones[i]->drawOrder) {
+			while (cursor != NULL) {
+				if (cursor->drawOrder > actor->bones[i]->drawOrder) {
+					break;
+				}
 				cursor = (Bone *)cursor->drawLink.Next;
 			}
 			DSInsertListObject(&actor->drawList, (Ptr)cursor, (Ptr)actor->bones[i]);
 		}
 	}
 }
+
+#pragma dont_inline reset
 
 static void FreeActorLayout(Ptr *layout)
 {
@@ -104,18 +110,21 @@ static void BuildBoneSkinOrientationMatrix(Bone *bone, Mtx parent)
 		} else {
 			CTRLBuildInverseMatrix(&bone->restControl, bone->bindInverse);
 		}
-		for (child = (Bone *)bone->branch.Children; child != NULL; child = (Bone *)child->branch.Next) {
-			Mtx childLocal, childWorld;
+		if ((child = (Bone *)bone->branch.Children) != NULL) {
+			while (child != NULL) {
+				Mtx childWorld, childLocal;
 
-			if (child->inheritsTransform == 1) {
-				CTRLBuildMatrix(&child->restControl, childLocal);
-				MTXConcat(world, childLocal, childWorld);
-				MTXInverse(childWorld, child->bindInverse);
-			} else {
-				CTRLBuildInverseMatrix(&child->restControl, child->bindInverse);
-			}
-			if (child->branch.Children != NULL) {
-				BuildBoneSkinOrientationMatrix((Bone *)child->branch.Children, childWorld);
+				if (child->inheritsTransform == 1) {
+					CTRLBuildMatrix(&child->restControl, childLocal);
+					MTXConcat(world, childLocal, childWorld);
+					MTXInverse(childWorld, child->bindInverse);
+				} else {
+					CTRLBuildInverseMatrix(&child->restControl, child->bindInverse);
+				}
+				if (child->branch.Children != NULL) {
+					BuildBoneSkinOrientationMatrix((Bone *)child->branch.Children, childWorld);
+				}
+				child = (Bone *)child->branch.Next;
 			}
 		}
 		bone = (Bone *)bone->branch.Next;
@@ -210,6 +219,7 @@ static void LoadActorLayout(ActorLayout **layout, char *name)
 	ActorLayout *loaded = (ActorLayout *)_readFile(name);
 	BoneLayout *bone;
 	u32 i;
+	f32 pad[2];
 
 	if (loaded->version != 0x7B7960) {
 		_error("LoadActorLayout: Incompatible version number");
@@ -225,7 +235,7 @@ static void LoadActorLayout(ActorLayout **layout, char *name)
 	}
 
 	bone = (BoneLayout *)(loaded + 1);
-	for (i = 0; i < loaded->boneCount; ++i, ++bone) {
+	for (i = 0; i < loaded->boneCount; ++bone, ++i) {
 		if (bone->control != NULL) {
 			bone->control = (Control *)((u32)loaded + (u32)bone->control);
 		}
@@ -294,8 +304,8 @@ static void InitBone(Bone *parent, BoneLayout *layout, Actor *actor, u16 *index)
 
 static void InitActorWithLayout(Actor *actor, ActorLayout *layout)
 {
-	Mtx identity;
 	u16 index = 0;
+	Mtx identity;
 	Bone *bone;
 
 	actor->skinData = NULL;
@@ -336,7 +346,7 @@ static void InitActorWithLayout(Actor *actor, ActorLayout *layout)
 	}
 	if (actor->skin != NULL) {
 		for (bone = (Bone *)actor->skeleton.Root; bone != NULL; bone = (Bone *)bone->branch.Next) {
-			Mtx local, world;
+			Mtx world, local;
 
 			if (bone->inheritsTransform == 1) {
 				CTRLBuildMatrix(&bone->restControl, local);
