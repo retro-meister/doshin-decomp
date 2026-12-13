@@ -494,14 +494,15 @@ Runtime.PPCEABI.H/NewMore.cp:
 	extab       start:0x80007EF8 end:0x80007F20
 	extabindex  start:0x8000B3F4 end:0x8000B400
 	.text       start:0x8006BCE4 end:0x8006BD5C
+	.rodata     start:0x800E9B50 end:0x800E9BB0
 	.data       start:0x800FD380 end:0x800FD390
+	.sdata      start:0x80179FF0 end:0x80179FF8
 
 Runtime.PPCEABI.H/NMWException.cp:
 	extab       start:0x80007F20 end:0x80007F80
 	extabindex  start:0x8000B400 end:0x8000B460
 	.text       start:0x8006BD5C end:0x8006C358
-	.rodata     start:0x800E9B50 end:0x800E9BB0
-	.sdata      start:0x80179FF0 end:0x8017A010
+	.sdata      start:0x80179FF8 end:0x8017A000
 
 Runtime.PPCEABI.H/ptmf.c:
 	.text       start:0x8006C358 end:0x8006C3B0
@@ -514,6 +515,7 @@ Runtime.PPCEABI.H/ExceptionPPC.cp:
 	.rodata     start:0x800E9BC0 end:0x800E9C58
 	.data       start:0x800FD390 end:0x800FD488
 	.bss        start:0x8014F968 end:0x8014F978
+	.sdata      start:0x8017A000 end:0x8017A010
 
 MSL_C/ansi_files.c:
 	.data       start:0x800FD488 end:0x800FD560
