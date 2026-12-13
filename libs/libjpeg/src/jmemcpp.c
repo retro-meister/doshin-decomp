@@ -1,19 +1,8 @@
-/*
- * jmemcpp.c
- *
- * Dolphin OS heap memory manager for libjpeg (based on jmemnobs.c).
- */
-
 #define JPEG_INTERNALS
 #include "jinclude.h"
 #include "jpeglib.h"
-#include "jmemsys.h"		/* import the system-dependent declarations */
+#include "jmemsys.h"
 #include <dolphin/os.h>
-
-
-/*
- * Memory allocation and freeing are controlled by the Dolphin OS heap.
- */
 
 GLOBAL(void *)
 jpeg_get_small (j_common_ptr cinfo, size_t sizeofobject)
@@ -30,11 +19,6 @@ jpeg_free_small (j_common_ptr cinfo, void * object, size_t sizeofobject)
 {
   OSFree(object);
 }
-
-
-/*
- * "Large" objects are treated the same as "small" ones.
- */
 
 GLOBAL(void FAR *)
 jpeg_get_large (j_common_ptr cinfo, size_t sizeofobject)

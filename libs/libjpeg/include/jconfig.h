@@ -1,5 +1,3 @@
-/* jconfig.h --- configuration for GameCube / CodeWarrior */
-
 #define HAVE_PROTOTYPES
 #define HAVE_UNSIGNED_CHAR
 #define HAVE_UNSIGNED_SHORT
@@ -16,4 +14,4 @@
 
 #undef RIGHT_SHIFT_IS_UNSIGNED
 
-#endif /* JPEG_INTERNALS */
+#endif
