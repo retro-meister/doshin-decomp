@@ -440,7 +440,7 @@ config.libs = [
             LibObject(Matching, "MSL_C/mem.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem.c"),
             LibObject(Matching, "MSL_C/mem_funcs.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem_funcs.c"),
             LibObject(Matching, "MSL_C/misc_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/misc_io.c"),
-            Object(NonMatching, "MSL_C/locale.c"),
+            LibObject(Matching, "MSL_C/locale.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/locale.c"),
             LibObject(Matching, "MSL_C/printf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/printf.c"),
             LibObject(Matching, "MSL_C/rand.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/rand.c"),
             LibObject(Matching, "MSL_C/scanf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/scanf.c"),
