@@ -540,9 +540,9 @@ config.libs = [
         LibObject(Matching, "dolphin/db/db.c", "dolphin", "db/db.c"),
     ]),
     DolphinLib("dsp", [
-        LibObject(NonMatching, "dolphin/dsp/dsp.c", "dolphin", "dsp/dsp.c"),
+        LibObject(Matching, "dolphin/dsp/dsp.c", "dolphin", "dsp/dsp.c"),
         LibObject(Matching, "dolphin/dsp/dsp_debug.c", "dolphin", "dsp/dsp_debug.c"),
-        LibObject(NonMatching, "dolphin/dsp/dsp_task.c", "dolphin", "dsp/dsp_task.c"),
+        LibObject(Matching, "dolphin/dsp/dsp_task.c", "dolphin", "dsp/dsp_task.c"),
     ]),
     DolphinLib("dvd", [
         LibObject(Matching, "dolphin/dvd/dvdlow.c", "dolphin", "dvd/dvdlow.c"),
