@@ -15,9 +15,9 @@ SYNTH_VOICELIST voiceList[64];
 SYNTH_ROOTLIST voicePrioSortRootList[256];
 u8 voicePrioSortVoicesRoot[256];
 SYNTH_VOICELIST voicePrioSortVoices[64];
-static VID_LIST* vidFree = NULL;
-static VID_LIST* vidRoot = NULL;
 static u32 vidCurrentId = 0;
+static VID_LIST* vidRoot = NULL;
+static VID_LIST* vidFree = NULL;
 u16 voicePrioSortRootListRoot = 0;
 u8 voiceMusicRunning = 0;
 u8 voiceFxRunning = 0;
@@ -263,10 +263,10 @@ void voiceRemovePriority(SYNTH_VOICE* svoice) {
 }
 
 void voiceSetPriority(SYNTH_VOICE* svoice, u8 prio) {
-  u16 li;               // r25
-  SYNTH_VOICELIST* vps; // r27
-  u16 i;                // r29
-  u32 v;                // r26
+  SYNTH_VOICELIST* vps;
+  u16 i;
+  u8 v;
+  u16 li;
   v = (u8)svoice->id;
   vps = &voicePrioSortVoices[v];
   if (vps->user == 1) {

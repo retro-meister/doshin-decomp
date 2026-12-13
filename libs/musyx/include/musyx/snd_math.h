@@ -19,4 +19,12 @@ static inline float salSqrt(float x) {
   return x;
 }
 
+static inline float salFmod(float x, float y) {
+  if (fabsf(y) > fabsf(x)) {
+    return x;
+  }
+
+  return x - (long long)(x / y) * y;
+}
+
 #endif

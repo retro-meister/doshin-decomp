@@ -1,7 +1,7 @@
 #include "musyx/sal.h"
 #include "musyx/synth_dbtab.h"
 
-#include <math.h>
+#include "musyx/snd_math.h"
 
 static float musyx_vol_tab[129] = {
     0.f,           3.0518499e-05f, 0.000152593f,  0.000396741f,  0.00070192601f,
@@ -106,9 +106,9 @@ void salCalcVolume(u8 voltab_index, SAL_VOLINFO* vi, float vol, u32 pan, u32 spa
   sp = span * 2.4220301e-07f;
 
   if (dpl2 != FALSE) {
-    pi.rpan_f = fmodf(p, 1.f);
+    pi.rpan_f = salFmod(p, 1.f);
     pi.rpan_i = p;
-    pi.rpan_fm = fmodf(2.f - p, 1.f);
+    pi.rpan_fm = salFmod(2.f - p, 1.f);
     pi.rpan_im = 2.f - p;
   }
 
@@ -116,15 +116,15 @@ void salCalcVolume(u8 voltab_index, SAL_VOLINFO* vi, float vol, u32 pan, u32 spa
     p = (p - 1.f) * 0.76604f + 1.f;
   }
 
-  pi.pan_f = fmodf(p, 1.f);
+  pi.pan_f = salFmod(p, 1.f);
   pi.pan_i = p;
-  pi.span_f = fmodf(sp, 1.f);
+  pi.span_f = salFmod(sp, 1.f);
   pi.span_i = sp;
   p = 2.f - p;
   sp = 2.f - sp;
-  pi.pan_fm = fmodf(p, 1.f);
+  pi.pan_fm = salFmod(p, 1.f);
   pi.pan_im = p;
-  pi.span_fm = fmodf(sp, 1.f);
+  pi.span_fm = salFmod(sp, 1.f);
   pi.span_im = sp;
 
   if (!dpl2) {

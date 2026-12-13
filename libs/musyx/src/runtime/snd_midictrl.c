@@ -58,7 +58,7 @@ void inpSetGlobalMIDIDirtyFlag(u8 chan, u8 midiSet, s32 flag) {
   inpGlobalMIDIDirtyFlags[midiSet][chan] |= flag;
 }
 
-void inpSetRPNHi(u8 set, u8 channel, u8 value) {
+static inline void inpSetRPNHi(u8 set, u8 channel, u8 value) {
   u16 rpn;  // r28
   u32 i;    // r31
   u8 range; // r29
@@ -104,7 +104,7 @@ void inpSetRPNHi(u8 set, u8 channel, u8 value) {
   }
 }
 
-void inpSetRPNLo(u8 set, u8 channel, u8 value) {
+static inline void inpSetRPNLo(u8 set, u8 channel, u8 value) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)
   u16 rpn; // r28
   u32 i;   // r31
@@ -136,7 +136,7 @@ void inpSetRPNLo(u8 set, u8 channel, u8 value) {
 #endif
 }
 
-void inpSetRPNDec(u8 set, u8 channel) {
+static inline void inpSetRPNDec(u8 set, u8 channel) {
   u16 rpn;  // r28
   u32 i;    // r31
   u8 range; // r30
@@ -186,7 +186,7 @@ void inpSetRPNDec(u8 set, u8 channel) {
   }
 }
 
-void inpSetRPNInc(u8 set, u8 channel) {
+static inline void inpSetRPNInc(u8 set, u8 channel) {
   u16 rpn;  // r28
   u32 i;    // r31
   u8 range; // r30

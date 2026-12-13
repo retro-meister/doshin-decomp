@@ -386,6 +386,7 @@ typedef struct START_GROUP {
   unsigned short numRunning; // offset 0xC, size 0x2
 } START_GROUP;
 
+static SND_EMITTER tmp_em;
 static START_GROUP startGroup[64]; // size: 0x400
 
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0) //
@@ -736,7 +737,6 @@ bool sndCheckEmitter(SND_EMITTER* em) {
 static SND_VOICEID AddEmitter(SND_EMITTER* em_buffer, SND_FVECTOR* pos, SND_FVECTOR* dir,
                               f32 maxDis, f32 comp, u32 flags, u16 fxid, u32 groupid, u8 maxVol,
                               u8 minVol, SND_ROOM* room, SND_PARAMETER_INFO* para, u8 studio) {
-  static SND_EMITTER tmp_em;
   SND_EMITTER* em; // r31
   f32 xPan;        // r1+0x3C
   f32 yPan;        // r1+0x38
@@ -1125,10 +1125,11 @@ void AddRunningEmitter(SND_EMITTER* em, f32 vol) {
   }
 
   if (i == startGroupNum) {
-    startGroup[i].list = NULL;
-    startGroup[i].running = NULL;
-    startGroup[i].numRunning = 0;
-    startGroup[i].id = em->group;
+    START_GROUP* group = &startGroup[i];
+    group->list = NULL;
+    group->running = NULL;
+    group->numRunning = 0;
+    group->id = em->group;
     ++startGroupNum;
   }
 
@@ -1169,14 +1170,16 @@ bool AddStartingEmitter(SND_EMITTER* em, f32 vol, f32 xPan, f32 yPan, f32 zPan, 
   }
 
   if (i == startGroupNum) {
+    START_GROUP* group;
     if (startGroupNum == 64) {
       return FALSE;
     }
 
-    startGroup[i].list = NULL;
-    startGroup[i].running = NULL;
-    startGroup[i].numRunning = 0;
-    startGroup[i].id = em->group;
+    group = &startGroup[i];
+    group->list = NULL;
+    group->running = NULL;
+    group->numRunning = 0;
+    group->id = em->group;
     ++startGroupNum;
   }
 
@@ -1184,9 +1187,7 @@ bool AddStartingEmitter(SND_EMITTER* em, f32 vol, f32 xPan, f32 yPan, f32 zPan, 
     return FALSE;
   }
 
-  sl = startGroup[i].list;
-
-  if (sl != NULL) {
+  if ((sl = startGroup[i].list) != NULL) {
     for (; sl->next != NULL; sl = sl->next) {
       if (sl->vol < vol) {
         break;

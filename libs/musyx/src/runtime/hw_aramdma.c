@@ -64,6 +64,7 @@ static void aramQueueCallback(unsigned long ptr) {
   u32 i;                        // r31
   ARQRequest* arq;              // r29
   ARAMTransferQueue* aramQueue; // r30
+  ARAMTransferJob* job;
 
   arq = (ARQRequest*)ptr;
   if (arq->priority == 1) {
@@ -72,9 +73,9 @@ static void aramQueueCallback(unsigned long ptr) {
     aramQueue = &aramQueueLo;
   }
 
-  for (i = 0; i < 16; ++i) {
-    if (arq == &aramQueue->queue[i].arq && aramQueue->queue[i].callback) {
-      aramQueue->queue[i].callback(aramQueue->queue[i].user);
+  for (i = 0, job = aramQueue->queue; i < 16; ++i, ++job) {
+    if (arq == &job->arq && job->callback) {
+      job->callback(aramQueue->queue[i].user);
     }
   }
 

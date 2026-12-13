@@ -58,30 +58,23 @@ ARAMInfo* dataARAMGetInfo() { return &gsCurrent->aramInfo; }
 ARAMInfo* dataARAMDefaultGetInfo() { return &gsDefault.aramInfo; }
 #endif
 
-static MEM_DATA* GetPoolAddr(u16 id, MEM_DATA* m) {
-  while (m->nextOff != 0xFFFFFFFF) {
-    if (m->id == id) {
-      return m;
-    }
-
-    m = (MEM_DATA*)((u8*)m + m->nextOff);
-  }
-  return NULL;
-}
-
-static MEM_DATA* GetMacroAddr(u16 id, POOL_DATA* pool) {
-  return pool == NULL ? NULL : GetPoolAddr(id, (MEM_DATA*)((u8*)pool + pool->macroOff));
-}
-
-static MEM_DATA* GetCurveAddr(u16 id, POOL_DATA* pool) {
-  return pool == NULL ? NULL : GetPoolAddr(id, (MEM_DATA*)((u8*)pool + pool->curveOff));
-}
-static MEM_DATA* GetKeymapAddr(u16 id, POOL_DATA* pool) {
-  return pool == NULL ? NULL : GetPoolAddr(id, (MEM_DATA*)((u8*)pool + pool->keymapOff));
-}
-static MEM_DATA* GetLayerAddr(u16 id, POOL_DATA* pool) {
-  return pool == NULL ? NULL : GetPoolAddr(id, (MEM_DATA*)((u8*)pool + pool->layerOff));
-}
+#define FIND_POOL_ENTRY(entry, pool, offset, lookupId) \
+  do { \
+    if ((pool) == NULL) { \
+      (entry) = NULL; \
+    } else { \
+      (entry) = (MEM_DATA*)((u8*)(pool) + ((POOL_DATA*)(pool))->offset); \
+      while ((entry)->nextOff != 0xFFFFFFFF) { \
+        if ((entry)->id != (lookupId)) { \
+          (entry) = (MEM_DATA*)((u8*)(entry) + (entry)->nextOff); \
+        } else { \
+          goto found_##offset; \
+        } \
+      } \
+      (entry) = NULL; \
+    } \
+  found_##offset:; \
+  } while (0)
 
 static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   MEM_DATA* m; // r30
@@ -89,7 +82,8 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   switch (dataType) {
   case 0:
     if (!remove) {
-      if ((m = GetMacroAddr(id, data)) != NULL) {
+      FIND_POOL_ENTRY(m, data, macroOff, id);
+      if (m != NULL) {
         dataInsertMacro(id, &m->data.cmd);
 
       } else {
@@ -102,7 +96,8 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   case 2: {
     id |= 0x4000;
     if (!remove) {
-      if ((m = GetKeymapAddr(id, data)) != NULL) {
+      FIND_POOL_ENTRY(m, data, keymapOff, id);
+      if (m != NULL) {
         dataInsertKeymap(id, &m->data.map);
       } else {
         dataInsertKeymap(id, NULL);
@@ -114,7 +109,8 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   case 3: {
     id |= 0x8000;
     if (!remove) {
-      if ((m = GetLayerAddr(id, data)) != NULL) {
+      FIND_POOL_ENTRY(m, data, layerOff, id);
+      if (m != NULL) {
         dataInsertLayer(id, &m->data.layer.entry, m->data.layer.num);
       } else {
         dataInsertLayer(id, NULL, 0);
@@ -125,7 +121,8 @@ static void InsertData(u16 id, void* data, u8 dataType, u32 remove) {
   } break;
   case 4:
     if (!remove) {
-      if ((m = GetCurveAddr(id, data)) != NULL) {
+      FIND_POOL_ENTRY(m, data, curveOff, id);
+      if (m != NULL) {
         dataInsertCurve(id, &m->data.tab);
       } else {
         dataInsertCurve(id, NULL);
