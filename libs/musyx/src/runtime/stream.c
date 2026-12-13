@@ -1,5 +1,7 @@
 #include "musyx/musyx.h"
 
+#include <stdint.h>
+
 #include "musyx/assert.h"
 #include "musyx/hardware.h"
 #include "musyx/snd.h"
@@ -511,14 +513,15 @@ SND_STREAMID sndStreamAllocEx(u8 prio, void* buffer, u32 samples, u32 frq, u8 vo
                                                     u32 len2, u32 user),
                               u32 user, SND_ADPCMSTREAM_INFO* adpcmInfo) {
   u32 stid;  // r29
+  STREAM_INFO* si;
   u32 i;     // r31
   u32 bytes; // r25
   u32 j;     // r28
   MUSY_ASSERT_MSG(sndActive, "Sound system is not initialized.");
   hwDisableIrq();
 
-  for (i = 0; i < 64; ++i) {
-    if (streamInfo[i].state == 0) {
+  for (i = 0, si = streamInfo; i < 64; ++si, ++i) {
+    if (si->state == 0) {
       break;
     }
   }
@@ -739,6 +742,7 @@ void sndStreamMixParameterVolume(u32 stid, u8 vol, u8 auxa, u8 auxb) {
 #endif
 
 void sndStreamFrq(u32 stid, u32 frq) {
+  u32* next;
   u32 i;     // r31
   u16 pitch; // r27
 
@@ -751,8 +755,9 @@ void sndStreamFrq(u32 stid, u32 frq) {
       hwSetPitch(streamInfo[i].voice, pitch);
     }
 
-    if (streamInfo[i].nextStreamHandle != -1) {
-      sndStreamFrq(streamInfo[i].nextStreamHandle, frq);
+    next = (u32*)((uintptr_t)&streamInfo[0].nextStreamHandle + i * sizeof(STREAM_INFO));
+    if (*next != -1) {
+      sndStreamFrq(*next, frq);
     }
   } else {
     MUSY_DEBUG("ID is invalid.\n");
@@ -854,6 +859,7 @@ bool sndStreamActivate(SND_STREAMID stid) {
 }
 
 void sndStreamDeactivate(u32 stid) {
+  u32* next;
   u32 i; // r31
   MUSY_ASSERT_MSG(sndActive, "Sound system is not initialized.");
   hwDisableIrq();
@@ -864,8 +870,9 @@ void sndStreamDeactivate(u32 stid) {
       streamInfo[i].state = 3;
     }
 
-    if (streamInfo[i].nextStreamHandle != -1) {
-      sndStreamDeactivate(streamInfo[i].nextStreamHandle);
+    next = (u32*)((uintptr_t)&streamInfo[0].nextStreamHandle + i * sizeof(STREAM_INFO));
+    if (*next != -1) {
+      sndStreamDeactivate(*next);
     }
   } else {
     MUSY_DEBUG("ID is invalid.\n");
