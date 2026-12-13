@@ -603,8 +603,8 @@ config.libs = [
         LibObject(Matching, "dolphin/os/OSSync.c", "dolphin", "os/OSSync.c"),
         LibObject(Matching, "dolphin/os/OSThread.c", "dolphin", "os/OSThread.c"),
         LibObject(Matching, "dolphin/os/OSTime.c", "dolphin", "os/OSTime.c"),
-        LibObject(NonMatching, "dolphin/os/__start.c", "dolphin", "os/__start.c"),
-        LibObject(NonMatching, "dolphin/os/__ppc_eabi_init.cpp", "dolphin", "os/__ppc_eabi_init.cpp"),
+        LibObject(Matching, "dolphin/os/__start.c", "dolphin", "os/__start.c"),
+        LibObject(Matching, "dolphin/os/__ppc_eabi_init.cpp", "dolphin", "os/__ppc_eabi_init.cpp"),
     ]),
     DolphinLib("pad", [
         LibObject(Matching, "dolphin/pad/Padclamp.c", "dolphin", "pad/Padclamp.c"),

@@ -1181,11 +1181,10 @@ Runtime.PPCEABI.H/__mem.c:
 
 dolphin/os/__start.c:
 	.init       start:0x800051EC end:0x8000541C
-	.text       start:0x800B6118 end:0x800B6138
 
 dolphin/os/__ppc_eabi_init.cpp:
 	.init       start:0x8000541C end:0x80005470
-	.text       start:0x800B6138 end:0x800B61AC
+	.text       start:0x800B6118 end:0x800B61AC
 
 dolphin/pad/Padclamp.c:
 	.text       start:0x800B61AC end:0x800B63E4

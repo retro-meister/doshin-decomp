@@ -88,19 +88,8 @@ __declspec(section ".init") __declspec(weak) asm void __start(void)
 
 _check_TRK:
 	cmplwi r6, 0
-	beq _idklol
-	lwz r7, OS_BI2_DEBUGFLAG_OFFSET(r6)
-	b _check_debug_flag
-
-_idklol:
-	lis r5, 0x8000
-	addi r5, r5, 0x34
-	lwz r5, 0x0(r5)
-	cmplwi r5, 0x0
 	beq _goto_main
-	lis r7, 0x8000
-	addi r7, r7, 0x30e8
-	lwz r7, 0x0(r7)
+	lwz r7, OS_BI2_DEBUGFLAG_OFFSET(r6)
 
 _check_debug_flag:
 	li r5, 0
