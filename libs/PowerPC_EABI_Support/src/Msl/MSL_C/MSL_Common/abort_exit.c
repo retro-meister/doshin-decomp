@@ -1,6 +1,7 @@
 #include "abort_exit.h"
 #include "critical_regions.h"
 #include "stddef.h"
+#include "signal.h"
 #include "PowerPC_EABI_Support/Runtime/NMWException.h"
 
 void _ExitProcess();
@@ -17,6 +18,16 @@ static int __atexit_curr_func = 0;
 
 void (*__stdio_exit)(void)   = 0;
 void (*__console_exit)(void) = 0;
+
+void __exit(int status);
+
+
+void abort(void)
+{
+	raise(1);
+	__aborting = 1;
+	__exit(1);
+}
 
 void exit(int status)
 {
@@ -41,6 +52,21 @@ void exit(int status)
 		}
 	}
 
+	while (__atexit_curr_func > 0)
+		__atexit_funcs[--__atexit_curr_func]();
+
+	__kill_critical_regions();
+
+	if (__console_exit != NULL) {
+		__console_exit();
+		__console_exit = NULL;
+	}
+
+	_ExitProcess();
+}
+
+void __exit(int status)
+{
 	while (__atexit_curr_func > 0)
 		__atexit_funcs[--__atexit_curr_func]();
 

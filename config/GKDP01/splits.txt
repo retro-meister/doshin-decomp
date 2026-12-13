@@ -494,14 +494,15 @@ Runtime.PPCEABI.H/NewMore.cp:
 	extab       start:0x80007EF8 end:0x80007F20
 	extabindex  start:0x8000B3F4 end:0x8000B400
 	.text       start:0x8006BCE4 end:0x8006BD5C
+	.rodata     start:0x800E9B50 end:0x800E9BB0
 	.data       start:0x800FD380 end:0x800FD390
+	.sdata      start:0x80179FF0 end:0x80179FF8
 
 Runtime.PPCEABI.H/NMWException.cp:
 	extab       start:0x80007F20 end:0x80007F80
 	extabindex  start:0x8000B400 end:0x8000B460
 	.text       start:0x8006BD5C end:0x8006C358
-	.rodata     start:0x800E9B50 end:0x800E9BB0
-	.sdata      start:0x80179FF0 end:0x8017A010
+	.sdata      start:0x80179FF8 end:0x8017A000
 
 Runtime.PPCEABI.H/ptmf.c:
 	.text       start:0x8006C358 end:0x8006C3B0
@@ -514,6 +515,7 @@ Runtime.PPCEABI.H/ExceptionPPC.cp:
 	.rodata     start:0x800E9BC0 end:0x800E9C58
 	.data       start:0x800FD390 end:0x800FD488
 	.bss        start:0x8014F968 end:0x8014F978
+	.sdata      start:0x8017A000 end:0x8017A010
 
 MSL_C/ansi_files.c:
 	.data       start:0x800FD488 end:0x800FD560
@@ -533,7 +535,7 @@ Runtime.PPCEABI.H/__init_cpp_exceptions.cpp:
 
 MSL_C/abort_exit.c:
 	.text       start:0x8006E0A0 end:0x8006E260
-	.bss        start:0x8014F978 end:0x8014FB90
+	.bss        start:0x8014F978 end:0x8014FB78
 	.sbss       start:0x8017A2A8 end:0x8017A2C0
 
 MSL_C/errno.c:
@@ -595,6 +597,7 @@ MSL_C/scanf.c:
 
 MSL_C/signal.c:
 	.text       start:0x80071CF4 end:0x80071DA8
+	.bss        start:0x8014FB78 end:0x8014FB90
 
 MSL_C/string.c:
 	.text       start:0x80071DA8 end:0x800720F4
@@ -1181,11 +1184,10 @@ Runtime.PPCEABI.H/__mem.c:
 
 dolphin/os/__start.c:
 	.init       start:0x800051EC end:0x8000541C
-	.text       start:0x800B6118 end:0x800B6138
 
 dolphin/os/__ppc_eabi_init.cpp:
 	.init       start:0x8000541C end:0x80005470
-	.text       start:0x800B6138 end:0x800B61AC
+	.text       start:0x800B6118 end:0x800B61AC
 
 dolphin/pad/Padclamp.c:
 	.text       start:0x800B61AC end:0x800B63E4

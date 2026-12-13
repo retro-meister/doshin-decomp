@@ -2,6 +2,21 @@
 #define _MSL_COMMON_NEW_
 
 #include <cstddef>
+#include <exception>
+
+namespace std {
+
+class bad_alloc : public exception {
+public:
+	bad_alloc() throw() { }
+	virtual ~bad_alloc() throw() { }
+	virtual const char* what() const throw() { return "bad_alloc"; }
+};
+
+struct nothrow_t { };
+extern const nothrow_t nothrow;
+
+}
 
 // placement new doesn't work unless such a definition exists
 inline void* operator new(std::size_t, void* ptr) { return ptr; }
