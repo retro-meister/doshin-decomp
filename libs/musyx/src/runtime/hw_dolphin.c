@@ -14,16 +14,16 @@
 static DSPTaskInfo dsp_task ATTRIBUTE_ALIGN(8);
 static u16 dram_image[4096] ATTRIBUTE_ALIGN(32);
 
-static volatile u32 oldState = 0;
-static volatile u16 hwIrqLevel = 0;
-static volatile u32 salDspInitIsDone = 0;
-static volatile OSTick salLastTick = 0;
-static volatile u32 salLogicActive = 0;
-static volatile u32 salLogicIsWaiting = 0;
-static volatile u32 salDspIsDone = 0;
-static void* salAIBufferBase = NULL;
-u8 salAIBufferIndex = 0;
 static SND_SOME_CALLBACK userCallback = NULL;
+static void* salAIBufferBase = NULL;
+static volatile u32 salDspIsDone = 0;
+static volatile u32 salLogicIsWaiting = 0;
+static volatile u32 salLogicActive = 0;
+static volatile OSTick salLastTick = 0;
+static volatile u32 salDspInitIsDone = 0;
+static volatile u16 hwIrqLevel = 0;
+static volatile u32 oldState = 0;
+u8 salAIBufferIndex = 0;
 
 #define DMA_BUFFER_LEN 0x280
 
@@ -62,6 +62,7 @@ static void dspInitCallback() {
 }
 
 static void dspResumeCallback() {
+  u8 padding[8];
   salDspIsDone = TRUE;
   if (salLogicIsWaiting) {
     salLogicIsWaiting = FALSE;
