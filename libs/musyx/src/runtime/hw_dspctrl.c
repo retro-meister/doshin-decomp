@@ -811,7 +811,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
         dspCmdPtr[0] = 13; // MORE
         dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
         dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-        size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+        size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
         if (dspCmdLastLoad) {
           dspCmdLastLoad[3] = size;
           DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -835,7 +835,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
           dspCmdPtr[0] = 0xD; // MORE
           dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
           dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
           if (dspCmdLastLoad) {
             dspCmdLastLoad[3] = size;
             DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1697,7 +1697,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
                 dspCmdPtr[0] = 13; // MORE
                 dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
                 dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-                size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+                size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
                 if (dspCmdLastLoad) {
                   dspCmdLastLoad[3] = size;
                   DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1737,7 +1737,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
           dspCmdPtr[0] = 13; // MORE
           dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
           dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
           if (dspCmdLastLoad) {
             dspCmdLastLoad[3] = size;
             DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1764,7 +1764,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
           dspCmdPtr[0] = 13; // MORE
           dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
           dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
           if (dspCmdLastLoad) {
             dspCmdLastLoad[3] = size;
             DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1791,7 +1791,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
             dspCmdPtr[0] = 13; // MORE
             dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
             dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-            size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+            size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
             if (dspCmdLastLoad) {
               dspCmdLastLoad[3] = size;
               DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1817,7 +1817,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
           dspCmdPtr[0] = 13; // MORE
           dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
           dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+          size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
           if (dspCmdLastLoad) {
             dspCmdLastLoad[3] = size;
             DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1842,7 +1842,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
         dspCmdPtr[0] = 13; // MORE
         dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
         dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-        size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+        size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
         if (dspCmdLastLoad) {
           dspCmdLastLoad[3] = size;
           DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1877,7 +1877,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
     dspCmdPtr[0] = 13; // MORE
     dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
     dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-    size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+    size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
     if (dspCmdLastLoad) {
       dspCmdLastLoad[3] = size;
       DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1901,7 +1901,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
         dspCmdPtr[0] = 13; // MORE
         dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
         dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-        size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+        size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
         if (dspCmdLastLoad) {
           dspCmdLastLoad[3] = size;
           DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1927,7 +1927,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
       dspCmdPtr[0] = 0xD;
       dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
       dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-      size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+      size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
       if (dspCmdLastLoad) {
         dspCmdLastLoad[3] = size;
         DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1953,7 +1953,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
     dspCmdPtr[0] = 13; // MORE
     dspCmdPtr[1] = (u32)dspCmdMaxPtr >> 16;
     dspCmdPtr[2] = (u32)dspCmdMaxPtr;
-    size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & ~3;
+    size = (((u32)(dspCmdPtr + 4) - (u32)dspCmdCurBase) + 3) & 0xfffc;
     if (dspCmdLastLoad) {
       dspCmdLastLoad[3] = size;
       DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);
@@ -1975,7 +1975,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
     dspCmdPtr[4] = (u32)dest;
     dspCmdPtr += 5;
     *dspCmdPtr++ = 15; // END
-    size = (((u32)dspCmdPtr - (u32)dspCmdCurBase) + 3) & ~3;
+    size = (((u32)dspCmdPtr - (u32)dspCmdCurBase) + 3) & 0xfffc;
     if (dspCmdLastLoad) {
       dspCmdLastLoad[3] = size;
       DCStoreRangeNoSync(dspCmdLastBase, dspCmdLastSize);

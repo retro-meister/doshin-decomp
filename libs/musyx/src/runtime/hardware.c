@@ -216,11 +216,9 @@ void hwSetADSR(u32 v, void* _adsr, u8 mode) {
     dspVoice[v].adsr.mode = 0;
     dspVoice[v].adsr.data.linear.aTime = adsr->data.linear.atime;
     dspVoice[v].adsr.data.linear.dTime = adsr->data.linear.dtime;
-    sl = adsr->data.linear.slevel << 3;
-    if (sl > 0x7fff) {
-      sl = 0x7fff;
+    if ((sl = adsr->data.linear.slevel * 8) > 32767) {
+      sl = 32767;
     }
-
     dspVoice[v].adsr.data.linear.sLevel = sl;
     dspVoice[v].adsr.data.linear.rTime = adsr->data.linear.rtime;
     break;
