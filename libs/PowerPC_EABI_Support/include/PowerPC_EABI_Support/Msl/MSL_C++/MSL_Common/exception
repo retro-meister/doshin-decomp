@@ -1,0 +1,30 @@
+#ifndef _MSL_COMMON_EXCEPTION_
+#define _MSL_COMMON_EXCEPTION_
+
+namespace std {
+
+class exception {
+public:
+	exception() throw() { }
+	virtual ~exception() throw() { }
+	virtual const char* what() const throw() { return "exception"; }
+};
+
+class bad_exception : public exception {
+public:
+	bad_exception() throw() { }
+	virtual ~bad_exception() throw() { }
+	virtual const char* what() const throw() { return "bad_exception"; }
+};
+
+typedef void (*unexpected_handler)();
+unexpected_handler set_unexpected(unexpected_handler handler);
+void unexpected();
+
+typedef void (*terminate_handler)();
+terminate_handler set_terminate(terminate_handler handler);
+void terminate();
+
+} // namespace std
+
+#endif
