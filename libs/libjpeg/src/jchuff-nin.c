@@ -398,12 +398,17 @@ encode_one_block (working_state * state, JCOEFPTR block, int last_dc_val,
     if ((temp = block[jpeg_natural_order[k]]) == 0) {
       r++;
     } else {
-      /* if run length > 15, must emit special run-length-16 codes (0xF0) */
-      while (r > 15) {
-	if (! emit_bits(state, actbl->ehufco[0xF0], actbl->ehufsi[0xF0]))
-	  return FALSE;
-	r -= 16;
+      temp2 = r;
+      nbits = 0;
+      while (r) {
+	nbits++;
+	r >>= 1;
       }
+      if (! emit_bits(state, dctbl->ehufco[nbits], dctbl->ehufsi[nbits]))
+	return FALSE;
+      if (nbits)
+	if (! emit_bits(state, (unsigned int) temp2, nbits))
+	  return FALSE;
 
       temp2 = temp;
       if (temp < 0) {
@@ -416,28 +421,35 @@ encode_one_block (working_state * state, JCOEFPTR block, int last_dc_val,
       nbits = 1;		/* there must be at least one 1 bit */
       while ((temp >>= 1))
 	nbits++;
-      /* Check for out-of-range coefficient values */
-      if (nbits > MAX_COEF_BITS)
-	ERREXIT(state->cinfo, JERR_BAD_DCT_COEF);
-      
-      /* Emit Huffman symbol for run length / number of bits */
-      i = (r << 4) + nbits;
-      if (! emit_bits(state, actbl->ehufco[i], actbl->ehufsi[i]))
+
+      if (! emit_bits(state, dctbl->ehufco[nbits], dctbl->ehufsi[nbits]))
 	return FALSE;
 
-      /* Emit that number of bits of the value, if positive, */
-      /* or the complement of its magnitude, if negative. */
-      if (! emit_bits(state, (unsigned int) temp2, nbits))
-	return FALSE;
+      if (nbits)
+	if (! emit_bits(state, (unsigned int) temp2, nbits))
+	  return FALSE;
       
       r = 0;
     }
   }
 
   /* If the last coef(s) were zero, emit an end-of-block code */
-  if (r > 0)
-    if (! emit_bits(state, actbl->ehufco[0], actbl->ehufsi[0]))
+  if (r > 0) {
+    r--;
+    temp2 = r;
+    nbits = 0;
+    while (r) {
+      nbits++;
+      r >>= 1;
+    }
+    if (! emit_bits(state, dctbl->ehufco[nbits], dctbl->ehufsi[nbits]))
       return FALSE;
+    if (nbits)
+      if (! emit_bits(state, (unsigned int) temp2, nbits))
+	return FALSE;
+    if (! emit_bits(state, dctbl->ehufco[0], dctbl->ehufsi[0]))
+      return FALSE;
+  }
 
   return TRUE;
 }
