@@ -10,6 +10,18 @@ u32 MtxIDArray[8] = {
 	GX_TEXMTX4, GX_TEXMTX5, GX_TEXMTX6, GX_TEXMTX7,
 };
 
+static inline u32 TranslateTexMtxType(GXTexGenType type)
+{
+	switch (type) {
+	case GX_TG_MTX3x4:
+		return GX_MTX3x4;
+	case GX_TG_MTX2x4:
+		return GX_MTX2x4;
+	default:
+		return GX_MTX3x4;
+	}
+}
+
 void SetTCGenState(Shader *shader)
 {
 	u32 coordOffset;
@@ -29,25 +41,8 @@ void SetTCGenState(Shader *shader)
 		if (exp->matrix == 8) {
 			matrixID = GX_IDENTITY;
 		} else {
-			s32 matrixType;
-			GXTexGenType type;
-			MtxPtr matrix;
-
 			matrixID = MtxIDArray[exp->matrix];
-			type = exp->type;
-			switch (type) {
-			case GX_TG_MTX3x4:
-				matrixType = GX_MTX3x4;
-				break;
-			case GX_TG_MTX2x4:
-				matrixType = GX_MTX2x4;
-				break;
-			default:
-				matrixType = GX_MTX3x4;
-				break;
-			}
-			matrix = state->matrices[exp->matrix];
-			GXLoadTexMtxImm(matrix, matrixID, matrixType);
+			GXLoadTexMtxImm(state->matrices[exp->matrix], matrixID, TranslateTexMtxType(exp->type));
 		}
 		if (exp->previous != 99) {
 			GXTexGenSrc previous = exp->previous + GX_TG_TEXCOORD0;

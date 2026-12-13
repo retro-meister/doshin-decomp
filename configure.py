@@ -627,7 +627,7 @@ config.libs = [
             LibObject(Matching, "charPipeline/shader/shaderResManage.c", "dolphin", "charPipeline/shader/shaderResManage.c"),
             LibObject(NonMatching, "charPipeline/shader/shaderExecute.c", "dolphin", "charPipeline/shader/shaderExecute.c"),
             LibObject(Matching, "charPipeline/shader/shaderSetTEV.c", "dolphin", "charPipeline/shader/shaderSetTEV.c", extra_cflags=["-opt nolifetimes"]),
-            LibObject(NonMatching, "charPipeline/shader/shaderTCInternals.c", "dolphin", "charPipeline/shader/shaderTCInternals.c", extra_cflags=["-opt level=3"]),
+            LibObject(Matching, "charPipeline/shader/shaderTCInternals.c", "dolphin", "charPipeline/shader/shaderTCInternals.c", extra_cflags=["-opt level=3"]),
             LibObject(Matching, "charPipeline/shader/shader.c", "dolphin", "charPipeline/shader/shader.c"),
             LibObject(Matching, "charPipeline/geoPalette/normalTable.c", "dolphin", "charPipeline/geoPalette/normalTable.c"),
             LibObject(Matching, "charPipeline/texPalette/texPalette.c", "dolphin", "charPipeline/texPalette/texPalette.c"),
