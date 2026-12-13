@@ -689,7 +689,7 @@ config.libs = [
             LibObject(Matching, "libjpeg/jquant1.c", "libjpeg", "jquant1.c"),
             LibObject(Matching, "libjpeg/jquant2.c", "libjpeg", "jquant2.c"),
             LibObject(Matching, "libjpeg/jutils.c", "libjpeg", "jutils.c"),
-            LibObject(NonMatching, "libjpeg/jmemcpp.c", "libjpeg", "jmemcpp.c"),
+            LibObject(Matching, "libjpeg/jmemcpp.c", "libjpeg", "jmemcpp.c"),
             LibObject(NonMatching, "libjpeg/example.c", "libjpeg", "example.c"),
             LibObject(NonMatching, "libjpeg/jdhuff-nin.c", "libjpeg", "jdhuff-nin.c"),
             LibObject(NonMatching, "libjpeg/jchuff-nin.c", "libjpeg", "jchuff-nin.c"),
