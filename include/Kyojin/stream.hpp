@@ -1,3 +1,6 @@
+#ifndef KYOJIN_STREAM_HPP
+#define KYOJIN_STREAM_HPP
+
 class Stream {
 public:
 	virtual char readByte()
@@ -67,3 +70,5 @@ public:
 	int _C;
 	long checksum;
 };
+
+#endif

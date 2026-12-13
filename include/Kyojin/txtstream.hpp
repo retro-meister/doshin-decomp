@@ -1,7 +1,9 @@
+#ifndef KYOJIN_TXTSTREAM_HPP
+#define KYOJIN_TXTSTREAM_HPP
+
 #include "Kyojin/stream.hpp"
 #include "stdarg.h"
 
-// TODO: Get rid of this when the proper headers exist.
 extern "C" int atoi(const char* str);
 extern "C" double atof(const char* str);
 extern "C" int vsprintf(char* s, const char* format, va_list arg);
@@ -25,7 +27,6 @@ public:
 		return (c == '\r' || c == '\n');
 	}
 
-	// Inline function with unofficial name
 	bool isWS(char c)
 	{
 		return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
@@ -36,3 +37,5 @@ public:
 	int _04;
 	Stream* src;
 };
+
+#endif
