@@ -30,9 +30,12 @@ void SetTCGenState(Shader *shader)
 			matrixID = GX_IDENTITY;
 		} else {
 			s32 matrixType;
+			GXTexGenType type;
+			MtxPtr matrix;
 
 			matrixID = MtxIDArray[exp->matrix];
-			switch (exp->type) {
+			type = exp->type;
+			switch (type) {
 			case GX_TG_MTX3x4:
 				matrixType = GX_MTX3x4;
 				break;
@@ -43,7 +46,8 @@ void SetTCGenState(Shader *shader)
 				matrixType = GX_MTX3x4;
 				break;
 			}
-			GXLoadTexMtxImm(state->matrices[exp->matrix], matrixID, matrixType);
+			matrix = state->matrices[exp->matrix];
+			GXLoadTexMtxImm(matrix, matrixID, matrixType);
 		}
 		if (exp->previous != 99) {
 			GXTexGenSrc previous = exp->previous + GX_TG_TEXCOORD0;
