@@ -571,7 +571,7 @@ config.libs = [
         LibObject(Matching, "dolphin/gx/GXPerf.c", "dolphin", "gx/GXPerf.c"),
     ]),
     DolphinLib("hio", [
-        Object(NonMatching, "dolphin/hio/hio.c"),
+        LibObject(Matching, "dolphin/hio/hio.c", "dolphin", "hio/hio.c"),
     ]),
     DolphinLibUnpatched("mtx", [
         LibObject(Matching, "dolphin/mtx/mtx.c", "dolphin", "mtx/mtx.c"),
