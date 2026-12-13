@@ -73,6 +73,19 @@ def compile_command(obj: Path):
     return prefix, flags, src
 
 
+def va_arg_class(t: str) -> int:
+    t = t.strip()
+    if "*" in t:
+        return 1
+    if re.search(r"\b(float|double|f32|f64)\b", t):
+        return 3
+    if re.search(r"\b(long\s+long|s64|u64)\b", t):
+        return 2
+    if re.search(r"\b(struct|union)\b", t):
+        return 0
+    return 1
+
+
 def drop_asm_bodies(text: str, keep: str) -> str:
     out, pos = [], 0
     header = re.compile(r"^[^\n;{}#]*?(\w+)\s*\([^;{}]*\)\s*\{", re.M)
@@ -125,6 +138,7 @@ def main():
         sys.exit(pre.stderr)
     lines = [l for l in pre.stdout.splitlines() if not re.match(r"\s*(#line|/\* #line)", l)]
     text = drop_asm_bodies("\n".join(lines), args.function)
+    text = re.sub(r"_var_arg_typeof\s*\(([^()]*)\)", lambda m: str(va_arg_class(m.group(1))), text)
     text = re.sub(r"^static\s+(?![^;{]*\()", "", text, flags=re.M)
     text = re.sub(
         r"^static\s+(?!inline)(?=[^;{]*?\b(\w+)\s*\([^;{]*\)\s*\{)",
