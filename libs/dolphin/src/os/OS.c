@@ -39,11 +39,9 @@ extern char _stack_addr[] AT_ADDRESS(0x8041ED48);
 #elif defined(VERSION_GMSP01_NX)
 extern unsigned char __ArenaLo[] AT_ADDRESS(0x8041E300);
 extern char _stack_addr[] AT_ADDRESS(0x8041C2F0);
-#elif defined(VERSION_GKDP01)
-extern unsigned char __ArenaLo[] AT_ADDRESS(0x8018EFC0);
-extern char _stack_addr[] AT_ADDRESS(0x8018CFB0);
 #else
-#error "Unhandled ROM"
+extern unsigned char __ArenaLo[];
+extern char _stack_addr[];
 #endif
 
 extern unsigned char __ArenaHi[];

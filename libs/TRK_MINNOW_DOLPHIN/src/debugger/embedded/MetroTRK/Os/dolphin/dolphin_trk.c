@@ -6,6 +6,7 @@
 #include "TRK_MINNOW_DOLPHIN/ppc/Generic/flush_cache.h"
 #include "dolphin/ar.h"
 #include "stddef.h"
+#include "PowerPC_EABI_Support/Runtime/__ppc_eabi_linker.h"
 
 #define EXCEPTIONMASK_ADDR 0x80000044
 
@@ -79,11 +80,9 @@ asm void InitMetroTRK()
 #elif defined(VERSION_GMSP01_NX)
 	lis r1, 0x8041E2F0@h
 	ori r1, r1, 0x8041E2F0@l
-#elif defined(VERSION_GKDP01)
-	lis r1, 0x8018EFB0@h
-	ori r1, r1, 0x8018EFB0@l
 #else
-	#error "Unhandled ROM"
+	lis r1, _db_stack_addr@h
+	ori r1, r1, _db_stack_addr@l
 #endif
 	mr r3, r5
 	bl InitMetroTRKCommTable //Initialize comm table

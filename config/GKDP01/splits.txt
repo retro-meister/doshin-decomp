@@ -430,11 +430,12 @@ TRK_MINNOW_DOLPHIN/usr_put.c:
 
 TRK_MINNOW_DOLPHIN/dispatch.c:
 	.text       start:0x80068284 end:0x8006831C
-	.data       start:0x800FD230 end:0x800FD2F0
+	.data       start:0x800FD230 end:0x800FD2B8
 	.bss        start:0x8014F3D0 end:0x8014F3D8
 
 TRK_MINNOW_DOLPHIN/msghndlr.c:
 	.text       start:0x8006831C end:0x800695C0
+	.data       start:0x800FD2B8 end:0x800FD2F0
 
 TRK_MINNOW_DOLPHIN/support.c:
 	.text       start:0x800695C0 end:0x80069A3C
@@ -458,7 +459,11 @@ TRK_MINNOW_DOLPHIN/targimpl.c:
 	.data       start:0x800FD2F0 end:0x800FD320
 	.bss        start:0x8014F3D8 end:0x8014F958
 
+TRK_MINNOW_DOLPHIN/__exception.s:
+	.init       start:0x80003154 end:0x80005088
+
 TRK_MINNOW_DOLPHIN/dolphin_trk.c:
+	.init       start:0x80005088 end:0x800050A8
 	.text       start:0x8006B204 end:0x8006B444
 	.data       start:0x800FD320 end:0x800FD360
 	.bss        start:0x8014F958 end:0x8014F960
@@ -573,9 +578,10 @@ MSL_C/misc_io.c:
 
 MSL_C/printf.c:
 	.text       start:0x8006F1B0 end:0x80070C74
-	.rodata     start:0x800E9FF8 end:0x800EA038
+	.rodata     start:0x800E9FF8 end:0x800EA010
 	.data       start:0x800FD590 end:0x800FD7B0
 	.sdata      start:0x8017A020 end:0x8017A028
+	.sdata2     start:0x8017C9B0 end:0x8017C9B8
 
 MSL_C/rand.c:
 	.text       start:0x80070C74 end:0x80070CA0
@@ -583,6 +589,7 @@ MSL_C/rand.c:
 
 MSL_C/scanf.c:
 	.text       start:0x80070CA0 end:0x80071CF4
+	.rodata     start:0x800EA010 end:0x800EA038
 	.data       start:0x800FD7B0 end:0x800FD880
 
 MSL_C/signal.c:
@@ -591,7 +598,6 @@ MSL_C/signal.c:
 MSL_C/string.c:
 	.text       start:0x80071DA8 end:0x800720F4
 	.sdata      start:0x8017A030 end:0x8017A038
-	.sdata2     start:0x8017C9B0 end:0x8017C9B8
 
 MSL_C/strtold.c:
 	.text       start:0x800720F4 end:0x80072864
@@ -631,11 +637,11 @@ MSL_C/s_copysign.c:
 
 MSL_C/s_frexp.c:
 	.text       start:0x80073B30 end:0x80073BCC
-	.sdata2     start:0x8017CAD8 end:0x8017CB00
+	.sdata2     start:0x8017CAD8 end:0x8017CAE0
 
 MSL_C/s_ldexp.c:
 	.text       start:0x80073BCC end:0x80073D44
-	.sdata2     start:0x8017CB00 end:0x8017CB08
+	.sdata2     start:0x8017CAE0 end:0x8017CB08
 
 MSL_C/w_pow.c:
 	.text       start:0x80073D44 end:0x80073D64
@@ -650,13 +656,14 @@ MSL_C/inverse_trig.c:
 
 MSL_C/roundingf.c:
 	.text       start:0x80074034 end:0x800740DC
-	.sdata2     start:0x8017CB28 end:0x8017CB48
+	.sdata2     start:0x8017CB28 end:0x8017CB30
 
 MSL_C/trigf.c:
 	.text       start:0x800740DC end:0x800744C8
 	.ctors      start:0x800E2D80 end:0x800E2D84
 	.rodata     start:0x800EA150 end:0x800EA160
 	.data       start:0x800FD940 end:0x800FD950
+	.sdata2     start:0x8017CB30 end:0x8017CB48
 
 MSL_C/common_float_tables.c:
 	.rodata     start:0x800EA160 end:0x800EA3B0
@@ -882,10 +889,10 @@ dolphin/card/CARDRdwr.c:
 	.text       start:0x8009BD80 end:0x8009C000
 
 dolphin/card/CARDBlock.c:
-	.text       start:0x8009C000 end:0x8009C40C
+	.text       start:0x8009C000 end:0x8009C404
 
 dolphin/card/CARDDir.c:
-	.text       start:0x8009C40C end:0x8009C668
+	.text       start:0x8009C404 end:0x8009C668
 
 dolphin/card/CARDCheck.c:
 	.text       start:0x8009C668 end:0x8009CFEC
@@ -1167,9 +1174,6 @@ dolphin/os/OSThread.c:
 dolphin/os/OSTime.c:
 	.text       start:0x800B5CF4 end:0x800B6118
 	.data       start:0x801036A0 end:0x80103700
-
-TRK_MINNOW_DOLPHIN/__exception.s:
-	.init       start:0x80003154 end:0x800050A8
 
 Runtime.PPCEABI.H/__mem.c:
 	.init       start:0x800050A8 end:0x800051EC

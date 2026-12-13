@@ -3,6 +3,8 @@
 
 __declspec(section ".init") extern char _stack_addr[];
 __declspec(section ".init") extern char _stack_end[];
+__declspec(section ".init") extern char _db_stack_addr[];
+__declspec(section ".init") extern char _db_stack_end[];
 __declspec(section ".init") extern char _heap_addr[];
 __declspec(section ".init") extern char _heap_end[];
 __declspec(section ".init") extern const char _fextabindex_rom[];

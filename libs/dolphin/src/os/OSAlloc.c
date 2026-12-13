@@ -190,6 +190,13 @@ void OSFreeToHeap(int heap, void* ptr)
 	hd->free      = DLInsert(hd->free, cell);
 }
 
+int OSSetCurrentHeap(int heap)
+{
+	int old = __OSCurrHeap;
+	__OSCurrHeap = heap;
+	return old;
+}
+
 void* OSInitAlloc(void* arenaStart, void* arenaEnd, int maxHeaps)
 {
 	unsigned long arraySize;

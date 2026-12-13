@@ -5,6 +5,8 @@
 
 #define NAN       (*(float*)__float_nan)
 #define HUGE_VALF (*(float*)__float_huge)
+#define HUGE_VAL  (*(double*)__double_huge)
+#define DBL_NAN   (*(double*)__double_nan)
 
 #define LONG_TAU   6.2831854820251465
 #define TAU        6.2831855f

@@ -1,13 +1,19 @@
 #include "PowerPC_EABI_Support/Msl/MSL_C/MSL_Common/ansi_fp.h"
+#include "PowerPC_EABI_Support/Msl/MSL_C/MSL_Common/math.h"
 
-static const double bit_values[] = {
+const double bit_values[] = {
 	1e1, 1e2, 1e4, 1e8, 1e16, 1e32, 1e64, 1e128, 1e256,
 };
 
-static const double digit_values[] = {
+const double digit_values[] = {
 	1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8,
 };
 
+static double ten = 10.0;
+
+/**
+ * @TODO: Documentation
+ */
 void __num2dec(const decform* f, double x, decimal* d)
 {
 	int sp30;
@@ -75,12 +81,12 @@ void __num2dec(const decform* f, double x, decimal* d)
 
 	while (x >= 1.0) {
 		x *= 0.1;
-		exp++;
+		exp += 1;
 	}
 
 	while (x < 0.1) {
 		x *= 10.0;
-		exp--;
+		exp -= 1;
 	}
 
 	p = d->sig.text;
@@ -106,8 +112,8 @@ void __num2dec(const decform* f, double x, decimal* d)
 	}
 
 	digits = f->digits;
-	if (f->digits > SIGDIGLEN) {
-		digits = SIGDIGLEN;
+	if (f->digits > 36) {
+		digits = 36;
 	}
 
 	temp_r5 = digits - d->sig.length;
@@ -123,12 +129,97 @@ void __num2dec(const decform* f, double x, decimal* d)
 	d->exp = exp;
 }
 
+/**
+ * @TODO: Documentation
+ */
 double __dec2num(const decimal* d)
 {
-	// unused and unknowable - use as a hack to enforce correct .rodata so that
-	// we can link ansi_fp
-	(void)0.0;
-	(void)1.0;
-	(void)4503601774854144.0;
-	return 0.0;
+	double num          = 0.0;
+	int sign         = d->sign;
+	int exp          = d->exp;
+	int length       = d->sig.length;
+	char first_digit = d->sig.text[0];
+	double temp_f1;
+	double var_f2;
+	const double* p;
+	int ndig;
+	int ival;
+	int i;
+	int var_r5;
+	const unsigned char* s;
+	long pad[4];
+
+	if (length < 1 || first_digit == '0') {
+		return 0.0;
+	} else if (first_digit == 'I') {
+		return sign ? -HUGE_VAL : HUGE_VAL;
+	} else if (first_digit == 'N') {
+		return DBL_NAN;
+	}
+
+	if (length > 16) {
+		exp    = length + exp;
+		length = 16;
+		exp -= 16;
+	}
+
+	ndig = length % 8;
+	s    = d->sig.text;
+	if (ndig == 0) {
+		ndig = 8;
+	}
+	exp += length - 1;
+	temp_f1 = pow(ten, length - 1);
+
+	while (ndig != 0) {
+		ival = 0;
+		i    = ndig + 1;
+		while (--i) {
+			ival = ival * 10 + (*s++ - '0');
+		}
+
+		length -= ndig;
+		num = num * 100000000.0 + ival;
+		if (length == 0) {
+			break;
+		}
+		ndig = 8;
+	}
+
+	num    = num / temp_f1;
+	var_r5 = __labs(exp);
+	p      = bit_values;
+	if (var_r5 > 0x1FF) {
+		if (exp < 0) {
+			return 0.0;
+		} else {
+			return sign ? -HUGE_VAL : HUGE_VAL;
+		}
+	}
+
+	var_f2 = 1.0;
+	while (var_r5 != 0) {
+		if (var_r5 & 1) {
+			if (var_f2 > DBL_MAX / *p) {
+				return sign ? -HUGE_VAL : HUGE_VAL;
+			}
+			var_f2 *= *p;
+		}
+		var_r5 >>= 1;
+		p++;
+	}
+
+	if (exp < 0) {
+		if (num < DBL_MIN * var_f2) {
+			return 0.0;
+		}
+		num /= var_f2;
+	} else if (exp > 0) {
+		if (num > DBL_MAX / var_f2) {
+			return sign ? -HUGE_VAL : HUGE_VAL;
+		}
+		num *= var_f2;
+	}
+
+	return sign ? -num : num;
 }

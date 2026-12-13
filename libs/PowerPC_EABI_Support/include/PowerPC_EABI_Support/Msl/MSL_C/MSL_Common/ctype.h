@@ -31,25 +31,25 @@ extern const unsigned char __upper_map[];
 int tolower(int c);
 int toupper(int c);
 
-inline int isalpha(int c)
+inline int isalpha(unsigned char c)
 {
-	return (int)(__ctype_map[(unsigned char)c] & __letter);
+	return (int)(__ctype_map[c] & __letter);
 }
-inline int isdigit(int c)
+inline int isdigit(unsigned char c)
 {
-	return (int)(__ctype_map[(unsigned char)c] & __digit);
+	return (int)(__ctype_map[c] & __digit);
 }
-inline int isspace(int c)
+inline int isspace(unsigned char c)
 {
-	return (int)(__ctype_map[(unsigned char)c] & __whitespace);
+	return (int)(__ctype_map[c] & __whitespace);
 }
-inline int isupper(int c)
+inline int isupper(unsigned char c)
 {
-	return (int)(__ctype_map[(unsigned char)c] & __upper_case);
+	return (int)(__ctype_map[c] & __upper_case);
 }
-inline int isxdigit(int c)
+inline int isxdigit(unsigned char c)
 {
-	return (int)(__ctype_map[(unsigned char)c] & __hex_digit);
+	return (int)(__ctype_map[c] & __hex_digit);
 }
 
 inline int _tolower(int c)

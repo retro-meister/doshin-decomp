@@ -19,6 +19,7 @@
 #define isfinite(x) ((fpclassify(x) > 2))
 #define isnan(x)    ((fpclassify(x) == FP_NAN))
 #define isinf(x)    ((fpclassify(x) == FP_INFINITE))
+#define isnormal(x) ((fpclassify(x) == FP_NORMAL))
 
 #define __signbitf(x) ((int)(__HI(x) & 0x80000000))
 
@@ -29,6 +30,12 @@ extern unsigned long __float_nan[];
 extern unsigned long __float_huge[];
 extern unsigned long __float_max[];
 extern unsigned long __float_epsilon[];
+extern unsigned long __double_huge[];
+extern unsigned long __double_nan[];
+extern unsigned long __double_max[];
+extern unsigned long __double_min[];
+extern unsigned long __extended_max[];
+extern unsigned long __extended_min[];
 
 inline int __fpclassifyf(float __value)
 {
@@ -88,5 +95,10 @@ inline int __fpclassifyd(double __value)
 #define DBL_MIN_10_EXP (-308)
 #define DBL_MAX_EXP    1024
 #define DBL_MAX_10_EXP 308
+#define DBL_MAX        (*(double*)__double_max)
+#define DBL_MIN        (*(double*)__double_min)
+
+#define LDBL_MAX (*(long double*)__extended_max)
+#define LDBL_MIN (*(long double*)__extended_min)
 
 #endif /* _MSL_COMMON_FLOAT_H */

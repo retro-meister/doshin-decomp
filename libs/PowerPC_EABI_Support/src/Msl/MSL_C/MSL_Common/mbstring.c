@@ -1,5 +1,26 @@
 #include "mbstring.h"
 
+int mbtowc(wchar_t* pwc, const char* s, size_t n)
+{
+	if (!s) {
+		return 0;
+	}
+
+	if (n == 0) {
+		return -1;
+	}
+
+	if (pwc) {
+		*pwc = *s;
+	}
+
+	if (*s == 0) {
+		return 0;
+	}
+
+	return 1;
+}
+
 size_t wcstombs(char* s, const wchar_t* pwcs, size_t n)
 {
 	wchar_t next;
