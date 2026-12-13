@@ -411,7 +411,7 @@ config.libs = [
         "objects": [
             LibObject(Matching, "Runtime.PPCEABI.H/__va_arg.c", "PowerPC_EABI_Support", "Runtime/__va_arg.c"),
             LibObject(Matching, "Runtime.PPCEABI.H/global_destructor_chain.c", "PowerPC_EABI_Support", "Runtime/global_destructor_chain.c"),
-            Object(NonMatching, "Runtime.PPCEABI.H/NewMore.cp"),
+            LibObject(Matching, "Runtime.PPCEABI.H/NewMore.cp", "PowerPC_EABI_Support", "Runtime/NewMore.cp", extra_cflags=["-RTTI on", "-str nopool"]),
             LibObject(Matching, "Runtime.PPCEABI.H/NMWException.cp", "PowerPC_EABI_Support", "Runtime/NMWException.cp"),
             LibObject(Matching, "Runtime.PPCEABI.H/ptmf.c", "PowerPC_EABI_Support", "Runtime/ptmf.c"),
             LibObject(NonMatching, "Runtime.PPCEABI.H/ExceptionPPC.cp", "PowerPC_EABI_Support", "Runtime/ExceptionPPC.cp"),

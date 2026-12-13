@@ -15,6 +15,9 @@ extern "C" {
 int rand(void);
 void srand(size_t seed);
 
+void* malloc(size_t size);
+void free(void* ptr);
+
 #ifdef __cplusplus
 };
 #endif
