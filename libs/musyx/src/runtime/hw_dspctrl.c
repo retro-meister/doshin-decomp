@@ -761,8 +761,6 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
   u32 endAddr;       // r1+0xB0
   u32 loopAddr;      // r1+0xAC
   u32 zeroAddr;      // r1+0x98
-  DSPvoice* sp78;
-  DSPvoice* sp74;
 
 #ifdef _DEBUG
   dbgActiveVoices = 0;
@@ -858,8 +856,8 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
         cyclesUsed += 0x294D;
       }
       last_pb = NULL;
-      for (v = 0, dsp_vptr = stp->voiceRoot, sp78 = dsp_vptr; dsp_vptr;
-           v++, dsp_vptr = dsp_vptr->next, sp74 = dsp_vptr) {
+      for (v = 0, dsp_vptr = stp->voiceRoot; dsp_vptr;
+           v++, dsp_vptr = dsp_vptr->next) {
         voices[v] = dsp_vptr;
       }
       voiceNum = (int)v;
@@ -928,8 +926,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
                 pb->adpcm.a[i][0] = adpcmInfo->coefTab[i][0];
                 pb->adpcm.a[i][1] = adpcmInfo->coefTab[i][1];
               }
-              base = (u32)dsp_vptr->smp_info.addr * 2;
-              addr = base + 2;
+              addr = (base = (u32)dsp_vptr->smp_info.addr * 2) + 2;
               dsp_vptr->playInfo.posHi = dsp_vptr->playInfo.posLo = 0;
               if ((dsp_vptr->smp_info.compType == 4) || (dsp_vptr->smp_info.compType == 5)) {
                 pb->loopType = 1;
@@ -957,8 +954,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
                 pb->adpcm.a[i][0] = adpcmInfo->coefTab[i][0];
                 pb->adpcm.a[i][1] = adpcmInfo->coefTab[i][1];
               }
-              base = (u32)dsp_vptr->smp_info.addr * 2;
-              addr = base + offset * 16 + 2;
+              addr = (base = (u32)dsp_vptr->smp_info.addr * 2) + offset * 16 + 2;
               dsp_vptr->playInfo.posHi = offset * 0xE;
               dsp_vptr->playInfo.posLo = 0;
             } break;
@@ -1412,8 +1408,12 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
               if ((pb->mix.vDeltaAuxBL | pb->mix.vDeltaAuxBR) != 0) {
                 pb->mixerCtrl |= 0x10;
                 needsDelta = 1;
+#if MUSY_VERSION <= MUSY_VERSION_CHECK(1, 5, 3)
+              } else if ((pb->mix.vAuxBL | pb->mix.vAuxBR) != 0) {
+#else
               } else if ((pb->mix.vDeltaAuxAS |
                           (pb->mix.vAuxAS | (pb->mix.vAuxBL | pb->mix.vAuxBR))) != 0) {
+#endif
                 pb->mixerCtrl |= 0x10;
               } else {
                 pb->mixerCtrl &= ~0x10;
@@ -1503,11 +1503,11 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
           } else {
             pb->mix.vDeltaAuxBL = 0;
             pb->mix.vDeltaAuxBR = 0;
-#if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0) // MUSYXTODO
+#if MUSY_VERSION > MUSY_VERSION_CHECK(1, 5, 3) && MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
             if ((pb->mix.vAuxAS | pb->mix.vDeltaAuxAS) != 0) {
               pb->mixerCtrl |= 0x10;
             }
-#else
+#elif MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)
             pb->mixerCtrl |= 0x4600;
 #endif
           }
