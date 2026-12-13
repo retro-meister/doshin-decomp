@@ -1,9 +1,11 @@
 #include <charPipeline/GQRSetup.h>
 #include <charPipeline/SKNControl.h>
+#include <charPipeline/SKNMath.h>
+#include <charPipeline/SKNStats.h>
+#include <charPipeline/actor.h>
 #include <dolphin/base/PPCArch.h>
 #include <dolphin/os/OSCache.h>
 
-#pragma force_active on
 static asm void SKNFlushByIndex(const u16 *indices, u32 count, void *base)
 {
 	nofralloc
@@ -19,7 +21,6 @@ loop:
 	bdnz loop
 	blr
 }
-#pragma force_active reset
 
 asm void SKNBzero32B(void *data, u32 size)
 {
@@ -36,24 +37,201 @@ loop:
 
 Ptr SKAccBuffers[2][3];
 Ptr SKBuffers[2][2];
+static u32 Frames;
 
 void SKNInit(void)
 {
-	Ptr lockedCache = (Ptr)0xE0000000;
-
 	if ((PPCMfhid2() & 0x10000000) == 0) {
-		DCInvalidateRange(lockedCache, 16384);
+		DCInvalidateRange((Ptr)0xE0000000, 16384);
 		LCEnable();
 	}
-	SKBuffers[0][0] = lockedCache;
-	SKBuffers[0][1] = lockedCache + 4096;
-	SKBuffers[1][0] = lockedCache + 8192;
-	SKBuffers[1][1] = lockedCache + 12288;
-	SKAccBuffers[0][0] = lockedCache;
-	SKAccBuffers[0][1] = lockedCache + 4096;
-	SKAccBuffers[0][2] = lockedCache + 6144;
-	SKAccBuffers[1][0] = lockedCache + 8192;
-	SKAccBuffers[1][1] = lockedCache + 12288;
-	SKAccBuffers[1][2] = lockedCache + 14336;
+	SKBuffers[0][0] = (Ptr)0xE0000000;
+	SKBuffers[0][1] = (Ptr)0xE0000000 + 4096;
+	SKBuffers[1][0] = (Ptr)0xE0000000 + 8192;
+	SKBuffers[1][1] = (Ptr)0xE0000000 + 12288;
+	SKAccBuffers[0][0] = (Ptr)0xE0000000;
+	SKAccBuffers[0][1] = (Ptr)0xE0000000 + 4096;
+	SKAccBuffers[0][2] = (Ptr)0xE0000000 + 6144;
+	SKAccBuffers[1][0] = (Ptr)0xE0000000 + 8192;
+	SKAccBuffers[1][1] = (Ptr)0xE0000000 + 12288;
+	SKAccBuffers[1][2] = (Ptr)0xE0000000 + 14336;
 	GQRSetup6(8, 4, 8, 4);
+}
+
+static inline void ReadCounters(u32 *counters)
+{
+	counters[0] = PPCMfpmc4();
+	counters[2] = PPCMfpmc3();
+	counters[1] = PPCMfpmc2();
+	counters[3] = PPCMfpmc1();
+}
+
+static inline void DisableCounters(void)
+{
+	PPCMtmmcr1(0);
+	PPCMtmmcr0(0);
+}
+
+static inline void EnableCounters(void)
+{
+	PPCMtmmcr0(139);
+	PPCMtmmcr1(0x78400000);
+}
+
+static inline void StartStats(SKNStat *stats)
+{
+	DisableCounters();
+	ReadCounters(stats->counters);
+	EnableCounters();
+}
+
+static inline void EndStats(SKNStat *stats)
+{
+	DisableCounters();
+	++stats->hits;
+	ReadCounters(stats->counters + 4);
+	stats->cycles += stats->counters[4] - stats->counters[0];
+	stats->missCycles += stats->counters[6] - stats->counters[2];
+	stats->loadStores += stats->counters[5] - stats->counters[1];
+	stats->instructions += stats->counters[7] - stats->counters[3];
+	EnableCounters();
+}
+
+static inline u32 Blocks(u32 size)
+{
+	return (size + 31) >> 5;
+}
+
+static inline void LoadSingle(SKN1List *list, u32 buffer, u16 *sizes)
+{
+	u32 size = list->count * 12 + list->offset;
+
+	LCLoadData(SKBuffers[buffer][0], list->source, size);
+	sizes[buffer] = size;
+}
+
+static inline void ProcessSingle(SKN1List *list, u32 buffer, u16 *sizes)
+{
+	s16 *vectors = (s16 *)(SKBuffers[buffer][0] + list->offset);
+	Ptr destination = list->destination;
+	u16 size = sizes[buffer];
+
+	SKN1Vecs16Norms16(list->matrix, vectors, vectors, list->count);
+	LCStoreData(destination, SKBuffers[buffer][0], size);
+}
+
+static inline void LoadDouble(SKN2List *list, u32 buffer, u16 *sizes)
+{
+	u32 blocks = Blocks(list->count * 12 + list->offset);
+
+	LCLoadBlocks(SKBuffers[buffer][0], list->source, blocks);
+	sizes[buffer] = blocks;
+	LCLoadBlocks(SKBuffers[buffer][1], list->weights, Blocks(list->count * 2));
+}
+
+static inline void ProcessDouble(SKN2List *list, u32 buffer, u16 *sizes)
+{
+	s16 *vectors = (s16 *)(SKBuffers[buffer][0] + list->offset);
+	Ptr destination = list->destination;
+	u16 size = sizes[buffer];
+
+	SKN2Vecs16Norms16NoTouch(list->matrix[0], list->matrix[1], (u8 *)SKBuffers[buffer][1],
+	                        vectors, vectors, list->count);
+	LCStoreBlocks(destination, SKBuffers[buffer][0], size);
+}
+
+static inline void LoadAccumulate(SKNAccList *list, Ptr buffers[3])
+{
+	u16 count = list->count;
+	u16 *indices = list->indices;
+	u8 *weights = list->weights;
+
+	LCLoadBlocks(buffers[0], list->source, Blocks(count * 12));
+	LCLoadBlocks(buffers[1], indices, Blocks(count * 2));
+	LCLoadBlocks(buffers[2], weights, Blocks(count));
+}
+
+void SKNIt(Bone **bones, SKNFile *file)
+{
+	u16 sizes[2];
+	u32 i;
+	SKN1List *single;
+	SKN2List *dual;
+	SKNAccList *accumulate;
+	Ptr *buffers;
+
+	StartStats(&SKNStatistics[0]);
+	GQRSetup7(file->quantization, 7, file->quantization, 7);
+
+	StartStats(&SKNStatistics[1]);
+	if (file->singleCount != 0) {
+		LoadSingle(&file->singles[0], 0, sizes);
+		for (i = 0; i < (u32)(file->singleCount - 1); ++i) {
+			LoadSingle(&file->singles[i + 1], (i + 1) & 1, sizes);
+			single = &file->singles[i];
+			PSMTXReorder(bones[single->bone]->skinForward, single->matrix);
+			LCQueueWait(1);
+			ProcessSingle(single, i & 1, sizes);
+		}
+		single = &file->singles[i];
+		PSMTXReorder(bones[single->bone]->skinForward, single->matrix);
+		ProcessSingle(single, i & 1, sizes);
+	}
+	EndStats(&SKNStatistics[1]);
+
+	StartStats(&SKNStatistics[2]);
+	if (file->doubleCount != 0) {
+		LoadDouble(&file->doubles[0], 0, sizes);
+		for (i = 0; i < (u32)(file->doubleCount - 1); ++i) {
+			LoadDouble(&file->doubles[i + 1], (i + 1) & 1, sizes);
+			dual = &file->doubles[i];
+			PSMTXReorder(bones[dual->bones[0]]->skinForward, dual->matrix[0]);
+			PSMTXReorder(bones[dual->bones[1]]->skinForward, dual->matrix[1]);
+			LCQueueWait(2);
+			ProcessDouble(dual, i & 1, sizes);
+		}
+		dual = &file->doubles[i];
+		PSMTXReorder(bones[dual->bones[0]]->skinForward, dual->matrix[0]);
+		PSMTXReorder(bones[dual->bones[1]]->skinForward, dual->matrix[1]);
+		LCQueueWait(0);
+		ProcessDouble(dual, i & 1, sizes);
+	}
+	EndStats(&SKNStatistics[2]);
+
+	StartStats(&SKNStatistics[3]);
+	if (file->accumulateCount != 0) {
+		StartStats(&SKNStatistics[4]);
+		if (file->clearSize != 0) {
+			SKNBzero32B(file->clearBase, (file->clearSize + 31) & 0x07FFFFFF);
+		}
+		EndStats(&SKNStatistics[4]);
+
+		LoadAccumulate(&file->accumulates[0], SKAccBuffers[0]);
+		LCQueueWait(0);
+		for (i = 0; i < (u32)(file->accumulateCount - 1); ++i) {
+			LoadAccumulate(&file->accumulates[i + 1], SKAccBuffers[(i + 1) & 1]);
+			accumulate = &file->accumulates[i];
+			PSMTXReorder(bones[accumulate->bone]->skinForward, accumulate->matrix);
+			buffers = SKAccBuffers[i & 1];
+			SKNAccVecs16Norms16Iu16(accumulate->matrix, accumulate->count, (s16 *)buffers[0],
+			                       (s16 *)accumulate->destination, (u16 *)buffers[1], (u8 *)buffers[2]);
+		}
+		accumulate = &file->accumulates[i];
+		PSMTXReorder(bones[accumulate->bone]->skinForward, accumulate->matrix);
+		buffers = SKAccBuffers[i & 1];
+		SKNAccVecs16Norms16Iu16(accumulate->matrix, accumulate->count, (s16 *)buffers[0],
+		                       (s16 *)accumulate->destination, (u16 *)buffers[1], (u8 *)buffers[2]);
+		EndStats(&SKNStatistics[3]);
+
+		StartStats(&SKNStatistics[5]);
+		DCStoreRange(file->clearBase, (file->clearSize + 31) & 0x07FFFFFF);
+		if (file->flushCount != 0) {
+			SKNFlushByIndex(file->flushIndices, file->flushCount, file->accumulates[0].destination);
+		}
+		EndStats(&SKNStatistics[5]);
+	}
+	EndStats(&SKNStatistics[0]);
+	if (Frames++ == 666) {
+		SKNPrintStats();
+	}
 }

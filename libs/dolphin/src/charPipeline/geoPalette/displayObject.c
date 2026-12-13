@@ -1,17 +1,96 @@
 #include <charPipeline/geoPalette.h>
 #include <charPipeline/light.h>
+#include <charPipeline/normalTable.h>
 #include <dolphin/os/OSAlloc.h>
 
+static s32 TextureStateOverrides[11] = {
+	-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+};
+static GXTexObj DOTexObj[1];
+static GXTlutObj DOTlut[1];
 static Mtx *SkinForwardArray;
 static Mtx *SkinInverseArray;
+static u32 LastShader;
+static u8 ShaderSet;
+static u32 ColorChanUsed;
+static GXTexObj *CurrentTexObj;
+static f32 OverrideMaxLOD;
+static f32 OverrideMinLOD;
+static f32 OverrideLODBias;
 
-void DOSetEffectsShader(DisplayObject *object, Shader *shader, Ptr effectsData)
+void DOSetEffectsShader(DisplayObject *object, DOEffectsShader shader, Ptr effectsData)
 {
 	object->effectsShader = shader;
 	object->effectsData = effectsData;
 }
 
-#pragma force_active on
+static void SetDispObjShader(DisplayObject *object, u32 mode)
+{
+	Shader *shader;
+
+	if (object->effectsShader == NULL && (mode <= 1 || (mode >= 3 && mode <= 4))) {
+		switch (mode) {
+		case 0:
+			GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+			GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
+			GXLoadTexObj(DOTexObj, GX_TEXMAP0);
+			GXSetNumTexGens(1);
+			GXSetNumTevStages(1);
+			break;
+		case 1:
+			GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+			GXSetTevOp(GX_TEVSTAGE0, GX_DECAL);
+			GXLoadTexObj(DOTexObj, GX_TEXMAP0);
+			GXSetNumTexGens(1);
+			GXSetNumTevStages(1);
+			break;
+		case 2:
+			break;
+		case 3:
+			GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+			GXSetTevOp(GX_TEVSTAGE0, GX_REPLACE);
+			GXLoadTexObj(DOTexObj, GX_TEXMAP0);
+			GXSetNumTexGens(1);
+			GXSetNumTevStages(1);
+			break;
+		case 4:
+			GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+			GXSetTevOp(GX_TEVSTAGE0, GX_PASSCLR);
+			GXSetNumTexGens(0);
+			GXSetNumTevStages(1);
+			break;
+		}
+	} else {
+		switch (mode) {
+		case 0:
+		case 1:
+			SHDRBindTexture(SHDRModulateShader, 0, DOTexObj);
+			SHDRBindRasterized(SHDRModulateShader, 0, GX_COLOR0A0);
+			CurrentTexObj = DOTexObj;
+			shader = SHDRModulateShader;
+			break;
+		case 3:
+			SHDRBindTexture(SHDRReplaceShader, 0, DOTexObj);
+			CurrentTexObj = DOTexObj;
+			shader = SHDRReplaceShader;
+			break;
+		case 4:
+			SHDRBindRasterized(SHDRPassThruShader, 0, GX_COLOR0A0);
+			CurrentTexObj = NULL;
+			shader = SHDRPassThruShader;
+			break;
+		}
+
+		if (object->effectsShader != NULL) {
+			object->effectsShader(shader, object, mode, CurrentTexObj, ColorChanUsed, object->effectsData);
+		} else {
+			SHDRExecute(shader);
+		}
+	}
+	LastShader = mode;
+	ShaderSet = 1;
+}
+
 static void GetColorFromQuant(const void *data, u8 quantization, u8 *r, u8 *g, u8 *b, u8 *a)
 {
 	const u16 *packed16 = data;
@@ -122,11 +201,110 @@ static void LoadLights(u8 lightCount, va_list lights, GXColorSrc materialSource,
 	}
 	GXSetChanCtrl(GX_COLOR0A0, GX_TRUE, GX_SRC_REG, materialSource, mask, GX_DF_CLAMP, GX_AF_SPOT);
 }
-#pragma force_active reset
+static void TranslateVCD(u32 bits)
+{
+	GXVtxDescList descriptors[27];
+	u32 i, shift, count;
+	GXAttr attr;
+	GXAttrType type;
+
+	GXGetVtxDescv(descriptors);
+	for (i = 0; i < 27; ++i) {
+		attr = descriptors[i].attr;
+		if (attr == GX_VA_NULL) {
+			if (i != 0) {
+				return;
+			}
+			break;
+		}
+		if (attr == GX_VA_PNMTXIDX) {
+			shift = 0;
+		} else {
+			shift = (attr - 8) * 2;
+		}
+		if (descriptors[i].type != ((bits >> shift) & 3)) {
+			break;
+		}
+	}
+	GXClearVtxDesc();
+	count = 0;
+	type = bits & 3;
+	if (type != GX_NONE) {
+		descriptors[0].attr = GX_VA_PNMTXIDX;
+		descriptors[0].type = type;
+		count = 1;
+	}
+	for (attr = GX_VA_POS, shift = 2; attr <= GX_VA_TEX7; ++attr, shift += 2) {
+		type = (bits >> shift) & 3;
+		if (type != GX_NONE) {
+			descriptors[count].attr = attr;
+			descriptors[count].type = type;
+			++count;
+		}
+	}
+	descriptors[count].attr = GX_VA_NULL;
+	GXSetVtxDescv(descriptors);
+}
 
 void DOSetWorldMatrix(DisplayObject *object, Mtx matrix)
 {
 	MTXCopy(matrix, object->worldMatrix);
+}
+
+static void SetState(GEODisplayState *state, DisplayObject *object, Mtx view)
+{
+	switch (state->id) {
+	case 1: {
+		u32 value = state->value;
+		u32 map = (value >> 13) & 7;
+		TEXPalettePtr palette = object->textures[(value >> 9) & 7].palette;
+		TEXDescriptorPtr descriptor = TEXGet(palette, value & 0x1FFF);
+		TEXHeaderPtr texture = descriptor->textureHeader;
+		GXTexWrapMode wrapS = TextureStateOverrides[0] != -1 ? TextureStateOverrides[0] : (value >> 16) & 15;
+		GXTexWrapMode wrapT = TextureStateOverrides[1] != -1 ? TextureStateOverrides[1] : (value >> 20) & 15;
+		GXTexFilter minFilter = TextureStateOverrides[3] != -1 ? TextureStateOverrides[3] : (value >> 24) & 15;
+		GXTexFilter magFilter = TextureStateOverrides[4] != -1 ? TextureStateOverrides[4] : value >> 28;
+		GXBool mipmap = TextureStateOverrides[2] != -1 ? TextureStateOverrides[2] : texture->minLOD != texture->maxLOD;
+		f32 minLOD = TextureStateOverrides[5] != -1 ? OverrideMinLOD : texture->minLOD;
+		f32 maxLOD = TextureStateOverrides[6] != -1 ? OverrideMaxLOD : texture->maxLOD;
+		f32 bias = TextureStateOverrides[7] != -1 ? OverrideLODBias : texture->LODBias;
+		GXBool biasClamp = TextureStateOverrides[8] != -1 ? TextureStateOverrides[7] : GX_FALSE;
+		GXBool edgeLOD = TextureStateOverrides[9] != -1 ? TextureStateOverrides[9] : texture->edgeLODEnable;
+		GXAnisotropy anisotropy = TextureStateOverrides[10] != -1 ? TextureStateOverrides[10] : GX_ANISO_1;
+
+		if (descriptor->CLUTHeader != NULL) {
+			CLUTHeaderPtr clut = descriptor->CLUTHeader;
+			GXInitTexObjCI(&DOTexObj[map], texture->data, texture->width, texture->height, texture->format,
+			               wrapS, wrapT, mipmap, 0);
+			GXInitTlutObj(&DOTlut[map], clut->data, clut->format, clut->numEntries);
+			GXLoadTlut(&DOTlut[map], 0);
+		} else {
+			GXInitTexObj(&DOTexObj[map], texture->data, texture->width, texture->height, texture->format,
+			             wrapS, wrapT, mipmap);
+		}
+		GXInitTexObjLOD(&DOTexObj[map], minFilter, magFilter, minLOD, maxLOD, bias, biasClamp, edgeLOD, anisotropy);
+		ShaderSet = 0;
+		break;
+	}
+	case 3:
+		TranslateVCD(state->value);
+		break;
+	case 4:
+		SetDispObjShader(object, state->value);
+		break;
+	case 5: {
+		Mtx matrix;
+		u32 slot = (state->value & 0xFFFF) * 3;
+
+		MTXConcat(view, SkinForwardArray[state->value >> 16], matrix);
+		GXLoadPosMtxImm(matrix, slot);
+		if (object->normals != NULL) {
+			MTXConcat(view, SkinInverseArray[state->value >> 16], matrix);
+			GXLoadNrmMtxImm(matrix, slot);
+		}
+		break;
+	}
+	}
 }
 
 void DOVARenderSkin(DisplayObject *object, Mtx view, Mtx *forward, Mtx *inverse, u32 lightCount, va_list lights)
@@ -136,6 +314,132 @@ void DOVARenderSkin(DisplayObject *object, Mtx view, Mtx *forward, Mtx *inverse,
 	DOVARender(object, view, lightCount, lights);
 	SkinForwardArray = NULL;
 	SkinInverseArray = NULL;
+}
+
+static inline u8 ComponentSize(u8 type)
+{
+	switch (type) {
+	case GX_U8:
+	case GX_S8:
+		return 1;
+	case GX_U16:
+	case GX_S16:
+		return 2;
+	case GX_F32:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
+static inline u8 PackedColorSize(u8 type)
+{
+	switch (type) {
+	case GX_RGB565:
+	case GX_RGBA4:
+		return 2;
+	case GX_RGB8:
+	case GX_RGBA6:
+		return 3;
+	case GX_RGBX8:
+	case GX_RGBA8:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
+void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
+{
+	Mtx matrix, inverse;
+	GXColor material;
+	GXColorSrc materialSource = GX_SRC_VTX;
+	GEOArray *array;
+	u8 quantization;
+	u32 i;
+	GEODisplayState *state;
+
+	if (!object->visible) {
+		return;
+	}
+	if (SkinForwardArray == NULL) {
+		MTXConcat(view, object->worldMatrix, matrix);
+		GXLoadPosMtxImm(matrix, GX_PNMTX0);
+		GXSetCurrentMtx(GX_PNMTX0);
+	}
+
+	array = object->positions;
+	GXSetArray(GX_VA_POS, array->data, ComponentSize(array->quantizeInfo >> 4) * array->components);
+	quantization = object->positions->quantizeInfo;
+	GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, TranslateCmpCount(GX_VA_POS, object->positions->components),
+	                quantization >> 4, quantization & 15);
+
+	array = object->colors;
+	if (array != NULL) {
+		if (array->count == 1) {
+			materialSource = GX_SRC_REG;
+			GetColorFromQuant(array->data, array->quantizeInfo, &material.r, &material.g, &material.b, &material.a);
+			GXSetChanMatColor(GX_COLOR0A0, material);
+		} else {
+			GXSetArray(GX_VA_CLR0, array->data, PackedColorSize(array->quantizeInfo >> 4));
+			array = object->colors;
+			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, TranslateCmpCount(GX_VA_CLR0, array->components),
+			                array->quantizeInfo >> 4, 0);
+		}
+		GXSetNumChans(1);
+		ColorChanUsed = 1;
+	} else {
+		GXSetNumChans(0);
+		ColorChanUsed = 0;
+	}
+
+	if (object->textures != NULL) {
+		for (i = 0; i < object->textureCount; ++i) {
+			GEOTexture *texture = &object->textures[i];
+			GXAttr attr = GX_VA_TEX0 + i;
+
+			GXSetArray(attr, texture->coordinates, ComponentSize(texture->quantizeInfo >> 4) * texture->components);
+			quantization = object->textures[i].quantizeInfo;
+			GXSetVtxAttrFmt(GX_VTXFMT0, attr, TranslateCmpCount(attr, object->textures[i].components),
+			                quantization >> 4, quantization & 15);
+			GXSetTexCoordGen2(i, GX_TG_MTX2x4, GX_TG_TEX0 + i, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
+		}
+	}
+
+	if (object->normals != NULL && object->colors != NULL && (u8)lightCount != 0) {
+		GEONormal *normals = object->normals;
+
+		if (normals->data != NULL) {
+			GXSetArray(GX_VA_NRM, normals->data, ComponentSize(normals->quantizeInfo >> 4) * normals->components);
+			quantization = object->normals->quantizeInfo;
+			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, TranslateCmpCount(GX_VA_NRM, object->normals->components),
+			                quantization >> 4, quantization & 15);
+		} else {
+			GXSetArray(GX_VA_NRM, normalTable, ComponentSize(normalTableQuantizeInfo >> 4) * normalTableNumComponents);
+			quantization = normalTableQuantizeInfo;
+			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, TranslateCmpCount(GX_VA_NRM, normalTableNumComponents),
+			                quantization >> 4, quantization & 15);
+		}
+		if (SkinForwardArray == NULL) {
+			MTXInverse(matrix, inverse);
+			MTXTranspose(inverse, matrix);
+			GXLoadNrmMtxImm(matrix, GX_PNMTX0);
+		}
+		LoadLights(lightCount, lights, materialSource, 0.01f * object->normals->ambient);
+	} else {
+		GXSetChanCtrl(GX_COLOR0A0, GX_FALSE, GX_SRC_REG, materialSource, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+	}
+
+	state = object->primitives->states;
+	for (i = 0; i < object->primitives->stateCount; ++i, ++state) {
+		SetState(state, object, view);
+		if (state->displayList != NULL) {
+			if (!ShaderSet) {
+				SetDispObjShader(object, LastShader);
+			}
+			GXCallDisplayList(state->displayList, state->displayListSize);
+		}
+	}
 }
 
 void DORelease(DisplayObject **object)

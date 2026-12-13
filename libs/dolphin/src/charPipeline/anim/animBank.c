@@ -66,9 +66,11 @@ void ANIMRelease(ANIMBank **bank)
 	*bank = NULL;
 }
 
-void ANIMGet(ANIMBank **bank, char *name)
+static inline void UnpackAnimBank(ANIMBank *loaded)
 {
-	ANIMBank *loaded = (ANIMBank *)_readFile(name);
+	ANIMSequence *sequences;
+	ANIMTrack *tracks;
+	ANIMKeyFrame *frames;
 	ANIMSequence *sequence;
 	ANIMTrack *track;
 	ANIMKeyFrame *frame;
@@ -78,22 +80,29 @@ void ANIMGet(ANIMBank **bank, char *name)
 		_error("ANIMGet: Incompatible version number");
 	}
 	if (loaded->userDataSize != 0 && loaded->userData != NULL) {
-		loaded->userData = (Ptr)loaded + (u32)loaded->userData;
+		loaded->userData = (Ptr)((u32)loaded->userData + (u32)loaded);
 	}
-	loaded->sequences = (ANIMSequence *)((u32)loaded->sequences + (Ptr)loaded);
-	sequence = (ANIMSequence *)(loaded + 1);
-	track = (ANIMTrack *)(sequence + loaded->sequenceCount);
-	frame = (ANIMKeyFrame *)(track + loaded->trackCount);
-	for (i = 0; i < loaded->sequenceCount; ++i, ++sequence) {
+	sequences = (ANIMSequence *)(loaded + 1);
+	tracks = (ANIMTrack *)(sequences + loaded->sequenceCount);
+	frames = (ANIMKeyFrame *)(tracks + loaded->trackCount);
+	loaded->sequences = (ANIMSequence *)((u32)loaded->sequences + (u32)loaded);
+	for (sequence = sequences, i = 0; i < loaded->sequenceCount; ++i, ++sequence) {
 		sequence->name = (Ptr)loaded + (u32)sequence->name;
 		sequence->tracks = (ANIMTrack *)((Ptr)loaded + (u32)sequence->tracks);
 	}
-	for (i = 0; i < loaded->trackCount; ++i, ++track) {
+	for (track = tracks, i = 0; i < loaded->trackCount; ++i, ++track) {
 		track->frames = (ANIMKeyFrame *)((Ptr)loaded + (u32)track->frames);
 	}
-	for (i = 0; i < loaded->frameCount; ++i, ++frame) {
+	for (frame = frames, i = 0; i < loaded->frameCount; ++i, ++frame) {
 		frame->value = (Ptr)loaded + (u32)frame->value;
 		frame->tangent = (Ptr)loaded + (u32)frame->tangent;
 	}
+}
+
+void ANIMGet(ANIMBank **bank, char *name)
+{
+	ANIMBank *loaded = (ANIMBank *)_readFile(name);
+
+	UnpackAnimBank(loaded);
 	*bank = loaded;
 }

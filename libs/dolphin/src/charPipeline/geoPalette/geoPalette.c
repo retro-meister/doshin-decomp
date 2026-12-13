@@ -104,7 +104,7 @@ static SKNFile *SKNLoadFile(char *name, Ptr vertices)
 		file->clearBase = (Ptr)((u32)file->clearBase + (u32)vertices);
 	}
 	if (file->flushIndices != NULL) {
-		file->flushIndices = (Ptr)((u32)file->flushIndices + (u32)file);
+		file->flushIndices = (u16 *)((u32)file->flushIndices + (u32)file);
 	}
 	for (i = 0; i < file->singleCount; ++i) {
 		SKN1List *entry = &file->singles[i];
@@ -115,16 +115,16 @@ static SKNFile *SKNLoadFile(char *name, Ptr vertices)
 	for (i = 0; i < file->doubleCount; ++i) {
 		SKN2List *entry = &file->doubles[i];
 
-		entry->weights = (u8 *)((u32)entry->weights + (u32)file);
 		entry->source = (Ptr)((u32)entry->source + (u32)file);
+		entry->weights = (u8 *)((u32)entry->weights + (u32)file);
 		entry->destination = (Ptr)((u32)entry->destination + (u32)vertices);
 	}
 	for (i = 0; i < file->accumulateCount; ++i) {
 		SKNAccList *entry = &file->accumulates[i];
 
 		entry->source = (Ptr)((u32)entry->source + (u32)file);
-		entry->indices = (u16 *)((u32)entry->indices + (u32)file);
 		entry->weights = (u8 *)((u32)entry->weights + (u32)file);
+		entry->indices = (u16 *)((u32)entry->indices + (u32)file);
 		entry->destination = (Ptr)((u32)entry->destination + (u32)vertices);
 	}
 	SKNInit();
@@ -196,8 +196,8 @@ static Ptr LoadGeoPalette(GEOPalette **palette, char *name)
 				layout->primitives->states = (GEODisplayState *)((u32)layout->primitives->states + (u32)layout);
 			}
 			for (j = 0; j < layout->primitives->stateCount; ++j) {
-				if (layout->primitives->states[j].data != NULL) {
-					layout->primitives->states[j].data = (Ptr)((u32)layout + (u32)layout->primitives->states[j].data);
+				if (layout->primitives->states[j].displayList != NULL) {
+					layout->primitives->states[j].displayList = (Ptr)((u32)layout + (u32)layout->primitives->states[j].displayList);
 				}
 			}
 		}

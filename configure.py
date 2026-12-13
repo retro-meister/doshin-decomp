@@ -618,7 +618,7 @@ config.libs = [
         "objects": [
             LibObject(Matching, "charPipeline/shader/shaderResManage.c", "dolphin", "charPipeline/shader/shaderResManage.c"),
             LibObject(NonMatching, "charPipeline/shader/shaderExecute.c", "dolphin", "charPipeline/shader/shaderExecute.c"),
-            LibObject(NonMatching, "charPipeline/shader/shaderSetTEV.c", "dolphin", "charPipeline/shader/shaderSetTEV.c"),
+            LibObject(NonMatching, "charPipeline/shader/shaderSetTEV.c", "dolphin", "charPipeline/shader/shaderSetTEV.c", extra_cflags=["-opt nolifetimes"]),
             LibObject(NonMatching, "charPipeline/shader/shaderTCInternals.c", "dolphin", "charPipeline/shader/shaderTCInternals.c"),
             LibObject(Matching, "charPipeline/shader/shader.c", "dolphin", "charPipeline/shader/shader.c"),
             LibObject(Matching, "charPipeline/geoPalette/normalTable.c", "dolphin", "charPipeline/geoPalette/normalTable.c"),
@@ -630,7 +630,7 @@ config.libs = [
             LibObject(Matching, "charPipeline/skinning/SKNMath.c", "dolphin", "charPipeline/skinning/SKNMath.c"),
             LibObject(NonMatching, "charPipeline/skinning/SKNStats.c", "dolphin", "charPipeline/skinning/SKNStats.c"),
             LibObject(Matching, "charPipeline/skinning/GQRSetup.c", "dolphin", "charPipeline/skinning/GQRSetup.c"),
-            LibObject(NonMatching, "charPipeline/control/control.c", "dolphin", "charPipeline/control/control.c", extra_cflags=["-fp_contract on"]),
+            LibObject(Matching, "charPipeline/control/control.c", "dolphin", "charPipeline/control/control.c", extra_cflags=["-fp_contract on", "-opt level=3"]),
             LibObject(NonMatching, "charPipeline/anim/animPipe.c", "dolphin", "charPipeline/anim/animPipe.c", extra_cflags=["-fp_contract on"]),
             LibObject(Matching, "charPipeline/actor/actorAnim.c", "dolphin", "charPipeline/actor/actorAnim.c"),
             LibObject(Matching, "charPipeline/actor/boneAnim.c", "dolphin", "charPipeline/actor/boneAnim.c"),

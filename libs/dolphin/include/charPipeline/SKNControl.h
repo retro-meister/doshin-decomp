@@ -14,8 +14,8 @@ typedef struct {
 
 typedef struct {
 	ROMtx matrix[2];
-	u8 *weights;
 	Ptr source;
+	u8 *weights;
 	Ptr destination;
 	u16 bones[2];
 	u16 count;
@@ -25,9 +25,9 @@ typedef struct {
 typedef struct {
 	ROMtx matrix;
 	Ptr source;
-	u8 *weights;
-	Ptr destination;
 	u16 *indices;
+	Ptr destination;
+	u8 *weights;
 	u16 bone;
 	u16 count;
 } SKNAccList;
@@ -42,7 +42,8 @@ typedef struct {
 	SKNAccList *accumulates;
 	Ptr clearBase;
 	u32 clearSize;
-	Ptr flushIndices;
+	u16 *flushIndices;
+	u32 flushCount;
 } SKNFile;
 
 void SKNBzero32B(void *data, u32 size);

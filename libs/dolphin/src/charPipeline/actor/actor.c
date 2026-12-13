@@ -6,7 +6,7 @@
 static void LoadActorLayout(ActorLayout **layout, char *name);
 static void InitActorWithLayout(Actor *actor, ActorLayout *layout);
 
-void ACTSetEffectsShader(Actor *actor, Shader *shader, Ptr data)
+void ACTSetEffectsShader(Actor *actor, DOEffectsShader shader, Ptr data)
 {
 	u16 i = 0;
 

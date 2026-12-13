@@ -60,7 +60,7 @@ typedef struct Actor {
 	SKNFile *skinData;
 } Actor;
 
-void ACTSetEffectsShader(Actor *actor, Shader *shader, Ptr data);
+void ACTSetEffectsShader(Actor *actor, DOEffectsShader shader, Ptr data);
 void ACTSort(Actor *actor);
 Control *ACTGetControl(Actor *actor);
 void ACTBuildMatrices(Actor *actor);

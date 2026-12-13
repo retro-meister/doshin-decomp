@@ -31,10 +31,10 @@ typedef struct {
 } GEOTexture;
 
 typedef struct {
+	u8 id;
+	u32 value;
 	Ptr displayList;
 	u32 displayListSize;
-	Ptr data;
-	u32 id;
 } GEODisplayState;
 
 typedef struct {
@@ -65,7 +65,10 @@ typedef struct {
 	GEODescriptor *descriptors;
 } GEOPalette;
 
-typedef struct DisplayObject {
+typedef struct DisplayObject DisplayObject;
+typedef void (*DOEffectsShader)(Shader *shader, DisplayObject *object, u32 mode, GXTexObj *texture, u32 colorChannels, Ptr data);
+
+struct DisplayObject {
 	GEOArray *positions;
 	GEOArray *colors;
 	GEOTexture *textures;
@@ -74,12 +77,12 @@ typedef struct DisplayObject {
 	u8 textureCount;
 	BOOL visible;
 	Mtx worldMatrix;
-	Shader *effectsShader;
+	DOEffectsShader effectsShader;
 	Ptr effectsData;
-} DisplayObject;
+};
 
 void DOGet(DisplayObject **object, GEOPalette *palette, u16 id, char *name);
-void DOSetEffectsShader(DisplayObject *object, Shader *shader, Ptr effectsData);
+void DOSetEffectsShader(DisplayObject *object, DOEffectsShader shader, Ptr effectsData);
 void DOSetWorldMatrix(DisplayObject *object, Mtx matrix);
 void DOVARenderSkin(DisplayObject *object, Mtx view, Mtx *forward, Mtx *inverse, u32 lightCount, va_list lights);
 void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights);

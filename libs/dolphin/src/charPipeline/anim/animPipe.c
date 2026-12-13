@@ -1,7 +1,11 @@
 #include <charPipeline/anim.h>
+#include <charPipeline/file.h>
 #include <math.h>
 
-#pragma force_active on
+static f32 QuatShift = 1.0f / 16384.0f;
+static f32 EaseShift = 1.0f / 16384.0f;
+static u8 QuatType = 3;
+static u8 EaseType = 3;
 static void Slerp(Quaternion *first, Quaternion *second, Quaternion *result, f32 t)
 {
 	f32 cosine, a, b, angle, invSine;
@@ -65,7 +69,290 @@ static f32 Ease(f32 t, f32 easeIn, f32 easeOut)
 	t = 1.0f - t;
 	return 1.0f - t * (t * (scale / easeOut));
 }
-#pragma force_active reset
+static void GetData(u8 type, const void *encoded, f32 *data, u8 count, f32 scale)
+{
+	u8 i;
+
+	switch (type) {
+	case 0:
+		for (i = 0; i < count; ++i) {
+			data[i] = scale * ((const u8 *)encoded)[i];
+		}
+		break;
+	case 1:
+		for (i = 0; i < count; ++i) {
+			data[i] = scale * ((const s8 *)encoded)[i];
+		}
+		break;
+	case 2:
+		for (i = 0; i < count; ++i) {
+			data[i] = scale * ((const u16 *)encoded)[i];
+		}
+		break;
+	case 3:
+		for (i = 0; i < count; ++i) {
+			data[i] = scale * ((const s16 *)encoded)[i];
+		}
+		break;
+	case 4:
+		for (i = 0; i < count; ++i) {
+			data[i] = ((const f32 *)encoded)[i];
+		}
+		break;
+	}
+}
+
+static inline u32 VectorSize(u8 type)
+{
+	switch (type) {
+	case 0:
+	case 1:
+		return 3;
+	case 2:
+	case 3:
+		return 6;
+	case 4:
+		return 12;
+	default:
+		return 0;
+	}
+}
+
+static inline u32 ScaleTangentSize(ANIMTrack *track, u32 vectorSize)
+{
+	if (track->type & ANIM_SCALE) {
+		u8 mode = (track->interpolation >> 2) & 3;
+
+		if (mode == 2) {
+			return 2 * vectorSize;
+		}
+		if (mode == 3) {
+			return 2 * vectorSize + 4;
+		}
+	}
+	return 0;
+}
+
+static inline f32 FrameFraction(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
+{
+	f32 elapsed = state->time - first->time;
+
+	if (elapsed == 0.0f) {
+		return 0.0f;
+	}
+	if (second->time > first->time) {
+		return elapsed / (second->time - first->time);
+	}
+	return elapsed / (state->track->duration - first->time);
+}
+
+static inline f32 Bezier(f32 a, f32 b, f32 outgoing, f32 incoming, f32 t)
+{
+	f32 u = 1.0f - t;
+	f32 square = t * t;
+	f32 first = (u * a + (3.0f * t) * (outgoing + a)) * u;
+	f32 second = (3.0f * square) * (incoming + b);
+
+	return (first + second) * u + (t * square) * b;
+}
+
+static inline f32 Hermite(f32 a, f32 b, f32 outgoing, f32 incoming, f32 t)
+{
+	f32 square = t * t;
+	f32 cube = square * t;
+	f32 endpoint = 2.0f * cube - 3.0f * square;
+	f32 outWeight = cube + (t - 2.0f * square);
+	f32 inWeight = cube - square;
+
+	return ((-endpoint * b + (1.0f + endpoint) * a) + outWeight * outgoing) + inWeight * incoming;
+}
+
+static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second,
+                                 u32 valueOffset, u32 tangentOffset, u8 mode, BOOL euler,
+                                 f32 *value)
+{
+	u8 type = state->track->quantization >> 4;
+	f32 scale = 1.0f / (1 << (state->track->quantization & 15));
+	u32 size = VectorSize(type);
+	f32 from[3], to[3], outgoing[3], incoming[3];
+	f32 t, easeIn, easeOut;
+	u32 i;
+
+	GetData(type, first->value + valueOffset, from, 3, scale);
+	GetData(type, second->value + valueOffset, to, 3, scale);
+	t = FrameFraction(state, first, second);
+	switch (mode) {
+	case 0:
+		value[0] = from[0];
+		value[1] = from[1];
+		value[2] = from[2];
+		break;
+	case 1:
+		for (i = 0; i < 3; ++i) {
+			f32 target = to[i];
+
+			if (euler) {
+				if (target - from[i] > 180.0f) {
+					target -= 360.0f;
+				} else if (target - from[i] < -180.0f) {
+					target += 360.0f;
+				}
+			}
+			value[i] = (1.0f - t) * from[i] + t * target;
+		}
+		break;
+	case 2:
+		GetData(type, first->tangent + tangentOffset + size, outgoing, 3, scale);
+		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		for (i = 0; i < 3; ++i) {
+			value[i] = Bezier(from[i], to[i], outgoing[i], incoming[i], t);
+		}
+		break;
+	case 3:
+		if (euler) {
+			_error("Hermite interpolation not yet supported for Euler angles");
+			break;
+		}
+		GetData(type, first->tangent + tangentOffset + size, outgoing, 3, scale);
+		GetData(EaseType, first->tangent + tangentOffset + 2 * size + 2, &easeIn, 1, EaseShift);
+		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		GetData(EaseType, second->tangent + tangentOffset + 2 * size, &easeOut, 1, EaseShift);
+		t = Ease(t, easeIn, easeOut);
+		for (i = 0; i < 3; ++i) {
+			value[i] = Hermite(from[i], to[i], outgoing[i], incoming[i], t);
+		}
+		break;
+	default:
+		_error("Unknown interpolation setting!");
+		break;
+	}
+}
+
+static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
+{
+	ANIMTrack *track = state->track;
+	u32 size = VectorSize(track->quantization >> 4);
+	u32 valueOffset = 0;
+	u32 tangentOffset = ScaleTangentSize(track, size);
+	u8 rotationMode = (track->interpolation >> 4) & 7;
+	f32 value[3];
+
+	if (track->type & ANIM_SCALE) {
+		valueOffset += size;
+	}
+	if (track->type & ANIM_ROTATION) {
+		valueOffset += size;
+	}
+	if (track->type & ANIM_QUAT) {
+		valueOffset += 8;
+		if (rotationMode == 4) {
+			tangentOffset += 16;
+		} else if (rotationMode == 5) {
+			tangentOffset += 20;
+		}
+	} else if (track->type & ANIM_ROTATION) {
+		if (rotationMode == 2) {
+			tangentOffset += 2 * size;
+		} else if (rotationMode == 3) {
+			tangentOffset += 2 * size + 4;
+		}
+	}
+	AnimateVector(state, first, second, valueOffset, tangentOffset, track->interpolation & 3, FALSE, value);
+	CTRLSetTranslation(state->control, value[0], value[1], value[2]);
+}
+
+static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
+{
+	f32 value[3];
+
+	AnimateVector(state, first, second, 0, 0, (state->track->interpolation >> 2) & 3, FALSE, value);
+	CTRLSetScale(state->control, value[0], value[1], value[2]);
+}
+
+static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
+{
+	ANIMTrack *track = state->track;
+	u32 size = VectorSize(track->quantization >> 4);
+	u32 offset = (track->type & ANIM_SCALE) ? size : 0;
+	f32 value[3];
+
+	AnimateVector(state, first, second, offset, ScaleTangentSize(track, size),
+	              (track->interpolation >> 4) & 7, TRUE, value);
+	CTRLSetRotation(state->control, value[0], value[1], value[2]);
+}
+
+static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
+{
+	ANIMTrack *track = state->track;
+	u32 size = VectorSize(track->quantization >> 4);
+	u32 offset = (track->type & ANIM_SCALE) ? size : 0;
+	Quaternion from, to, outgoing, incoming, fromTo, tangents, value;
+	f32 t, easeIn, easeOut, blend;
+
+	GetData(QuatType, first->value + offset, &from.x, 4, QuatShift);
+	GetData(QuatType, second->value + offset, &to.x, 4, QuatShift);
+	t = FrameFraction(state, first, second);
+	offset = ScaleTangentSize(track, size);
+	switch ((track->interpolation >> 4) & 7) {
+	case 5:
+		GetData(EaseType, second->tangent + offset + 16, &easeOut, 1, EaseShift);
+		GetData(EaseType, first->tangent + offset + 18, &easeIn, 1, EaseShift);
+		t = Ease(t, easeIn, easeOut);
+	case 4:
+		GetData(QuatType, first->tangent + offset + 8, &outgoing.x, 4, QuatShift);
+		GetData(QuatType, second->tangent + offset, &incoming.x, 4, QuatShift);
+		blend = (2.0f * (1.0f - t)) * t;
+		Slerp(&from, &to, &fromTo, t);
+		Slerp(&outgoing, &incoming, &tangents, t);
+		Slerp(&fromTo, &tangents, &value, blend);
+		break;
+	case 6:
+		Slerp(&from, &to, &value, t);
+		break;
+	case 0:
+		value = from;
+		break;
+	default:
+		_error("Unknown interpolation setting!");
+		break;
+	}
+	CTRLSetQuat(state->control, value.x, value.y, value.z, value.w);
+}
+
+void ANIMTick(ANIMState *state)
+{
+	ANIMKeyFrame *next, *current;
+	u32 i;
+	f32 scale;
+
+	if (state == NULL) {
+		return;
+	}
+	ANIMGetKeyFrameFromTrack(state->track, state->time, &current, &next);
+	if (state->track->type & ANIM_MATRIX) {
+		scale = 1.0f / (1 << (state->track->quantization & 15));
+		for (i = 0; i < 12; ++i) {
+			((f32 *)current->value)[i] *= scale;
+		}
+		CTRLSetMatrix(state->control, (MtxPtr)current->value);
+		return;
+	}
+	if (state->track->type & ANIM_SCALE) {
+		DoScaleAnimation(state, current, next);
+	}
+	if (state->track->type & ANIM_QUAT) {
+		DoQuatAnimation(state, current, next);
+	} else if (state->track->type & ANIM_ROTATION) {
+		DoEulerAnimation(state, current, next);
+	}
+	if (state->track->type & ANIM_TRANSLATION) {
+		DoTranslationAnimation(state, current, next);
+	}
+	state->time += state->speed;
+	if (state->time > state->track->duration) {
+		state->time -= state->track->duration;
+	}
+}
 
 void ANIMSetSpeed(ANIMState *state, f32 speed)
 {

@@ -12,8 +12,8 @@ u32 MtxIDArray[8] = {
 
 void SetTCGenState(Shader *shader)
 {
-	GXTexCoordID *coords = TCResources;
 	u8 i;
+	GXTexCoordID *coords = TCResources;
 	TexCoordState *state = shader->texCoord;
 
 	for (i = 0; i < state->count; ++i, ++coords) {
@@ -40,10 +40,13 @@ void SetTCGenState(Shader *shader)
 			GXLoadTexMtxImm(state->matrices[exp->matrix], matrixID, matrixType);
 		}
 		if (exp->previous != 99) {
-			GXSetTexCoordGen2(*coords, exp->type, exp->previous + GX_TG_TEXCOORD0,
-			                  matrixID, GX_FALSE, GX_PTIDENTITY);
+			GXTexGenSrc previous = exp->previous + GX_TG_TEXCOORD0;
+			GXTexGenType type = exp->type;
+			GXSetTexCoordGen2(*coords, type, previous, matrixID, GX_FALSE, GX_PTIDENTITY);
 		} else {
-			GXSetTexCoordGen2(*coords, exp->type, exp->source, matrixID, GX_FALSE, GX_PTIDENTITY);
+			GXTexGenSrc source = exp->source;
+			GXTexGenType type = exp->type;
+			GXSetTexCoordGen2(*coords, type, source, matrixID, GX_FALSE, GX_PTIDENTITY);
 		}
 	}
 	GXSetNumTexGens(state->count);
