@@ -15,6 +15,7 @@ SKNStat SKNStatistics[6];
 void SKNPrintStats(void)
 {
 	u32 i;
+	f32 pad[2];
 
 	OSReport("PMC counts\n");
 	i = 0;

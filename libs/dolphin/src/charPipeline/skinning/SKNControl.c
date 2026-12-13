@@ -35,12 +35,14 @@ loop:
 	blr
 }
 
-Ptr SKAccBuffers[2][3];
 Ptr SKBuffers[2][2];
+Ptr SKAccBuffers[2][3];
 static u32 Frames;
 
 void SKNInit(void)
 {
+	f32 pad[6];
+
 	if ((PPCMfhid2() & 0x10000000) == 0) {
 		DCInvalidateRange((Ptr)0xE0000000, 16384);
 		LCEnable();
@@ -58,12 +60,12 @@ void SKNInit(void)
 	GQRSetup6(8, 4, 8, 4);
 }
 
-static inline void ReadCounters(u32 *counters)
+static inline void ReadCounters(u32 *cycles, u32 *loadStores, u32 *missCycles, u32 *instructions)
 {
-	counters[0] = PPCMfpmc4();
-	counters[2] = PPCMfpmc3();
-	counters[1] = PPCMfpmc2();
-	counters[3] = PPCMfpmc1();
+	*cycles = PPCMfpmc4();
+	*missCycles = PPCMfpmc3();
+	*loadStores = PPCMfpmc2();
+	*instructions = PPCMfpmc1();
 }
 
 static inline void DisableCounters(void)
@@ -81,7 +83,7 @@ static inline void EnableCounters(void)
 static inline void StartStats(SKNStat *stats)
 {
 	DisableCounters();
-	ReadCounters(stats->counters);
+	ReadCounters(&stats->counters[0][0], &stats->counters[1][0], &stats->counters[2][0], &stats->counters[3][0]);
 	EnableCounters();
 }
 
@@ -89,11 +91,11 @@ static inline void EndStats(SKNStat *stats)
 {
 	DisableCounters();
 	++stats->hits;
-	ReadCounters(stats->counters + 4);
-	stats->cycles += stats->counters[4] - stats->counters[0];
-	stats->missCycles += stats->counters[6] - stats->counters[2];
-	stats->loadStores += stats->counters[5] - stats->counters[1];
-	stats->instructions += stats->counters[7] - stats->counters[3];
+	ReadCounters(&stats->counters[0][1], &stats->counters[1][1], &stats->counters[2][1], &stats->counters[3][1]);
+	stats->cycles += stats->counters[0][1] - stats->counters[0][0];
+	stats->missCycles += stats->counters[2][1] - stats->counters[2][0];
+	stats->loadStores += stats->counters[1][1] - stats->counters[1][0];
+	stats->instructions += stats->counters[3][1] - stats->counters[3][0];
 	EnableCounters();
 }
 

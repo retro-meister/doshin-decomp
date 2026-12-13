@@ -319,9 +319,10 @@ static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame 
 	CTRLSetQuat(state->control, value.x, value.y, value.z, value.w);
 }
 
+#pragma dont_inline on
 void ANIMTick(ANIMState *state)
 {
-	ANIMKeyFrame *next, *current;
+	ANIMKeyFrame *current, *next;
 	u32 i;
 	f32 scale;
 
@@ -353,6 +354,8 @@ void ANIMTick(ANIMState *state)
 		state->time -= state->track->duration;
 	}
 }
+
+#pragma dont_inline reset
 
 void ANIMSetSpeed(ANIMState *state, f32 speed)
 {

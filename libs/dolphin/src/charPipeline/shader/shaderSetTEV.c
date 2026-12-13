@@ -167,23 +167,73 @@ static void LoadColors(ShaderResources *resources)
 	GXTevRegID reg;
 
 	for (i = 0; i < 4; ++i) {
-		if (resources->colorRegisters[i] != 4 || resources->alphaRegisters[i] != 4) {
-			if (resources->alphaRegisters[i] != 4) {
-				color.a = resources->colors[resources->alphaRegisters[i]].a;
-			}
-			if (resources->colorRegisters[i] != 4) {
-				color.r = resources->colors[resources->colorRegisters[i]].r;
-				color.g = resources->colors[resources->colorRegisters[i]].g;
-				color.b = resources->colors[resources->colorRegisters[i]].b;
-			}
+		s32 colorIndex = resources->colorRegisters[i];
 
-			switch (i) {
-			case 0: reg = GX_TEVPREV; break;
-			case 1: reg = GX_TEVREG0; break;
-			case 2: reg = GX_TEVREG1; break;
-			case 3: reg = GX_TEVREG2; break;
-			}
-			GXSetTevColor(reg, color);
+		if (colorIndex == 4 && resources->alphaRegisters[i] == 4) {
+			continue;
+		}
+		if (resources->alphaRegisters[i] != 4) {
+			color.a = resources->colors[resources->alphaRegisters[i]].a;
+		}
+		if (colorIndex != 4) {
+			color.r = resources->colors[colorIndex].r;
+			color.g = resources->colors[colorIndex].g;
+			color.b = resources->colors[colorIndex].b;
+		}
+
+		switch (i) {
+		case 0: reg = GX_TEVPREV; break;
+		case 1: reg = GX_TEVREG0; break;
+		case 2: reg = GX_TEVREG1; break;
+		case 3: reg = GX_TEVREG2; break;
+		}
+		GXSetTevColor(reg, color);
+	}
+}
+
+static inline void SetColorStage(ShaderTEVStage *stage, ShaderResources *resources, u8 i)
+{
+	GXTevRegID reg;
+
+	GXSetTevColorIn(TranslateStageID(i),
+	                 TranslateTEVColorArg(stage->args[0], resources),
+	                 TranslateTEVColorArg(stage->args[1], resources),
+	                 TranslateTEVColorArg(stage->args[2], resources),
+	                 TranslateTEVColorArg(stage->args[3], resources));
+	switch (stage->output) {
+	case 0: reg = GX_TEVPREV; break;
+	case 1: reg = GX_TEVREG0; break;
+	case 2: reg = GX_TEVREG1; break;
+	case 3: reg = GX_TEVREG2; break;
+	}
+	GXSetTevColorOp(TranslateStageID(i), stage->op, stage->bias, stage->scale, stage->clamp, reg);
+}
+
+static inline void SetAlphaStage(ShaderTEVStage *stage, ShaderResources *resources, u8 i)
+{
+	GXTevRegID reg;
+
+	GXSetTevAlphaIn(TranslateStageID(i),
+	                 TranslateTEVAlphaArg(stage->args[0], resources),
+	                 TranslateTEVAlphaArg(stage->args[1], resources),
+	                 TranslateTEVAlphaArg(stage->args[2], resources),
+	                 TranslateTEVAlphaArg(stage->args[3], resources));
+	switch (stage->output) {
+	case 4: reg = GX_TEVPREV; break;
+	case 5: reg = GX_TEVREG0; break;
+	case 6: reg = GX_TEVREG1; break;
+	case 7: reg = GX_TEVREG2; break;
+	}
+	GXSetTevAlphaOp(TranslateStageID(i), stage->op, stage->bias, stage->scale, stage->clamp, reg);
+}
+
+static inline void LoadTextures(ShaderResources *resources)
+{
+	u8 i;
+
+	for (i = 0; i < 8; ++i) {
+		if (resources->textureUsed[i]) {
+			GXLoadTexObj(resources->textures[i], Resources[42 + i]);
 		}
 	}
 }
@@ -192,56 +242,19 @@ void SetTEV(Shader *shader)
 {
 	u8 i;
 	TexCoordState *texCoord = shader->texCoord;
-	ShaderResources *resources;
 
 	RAS0used = FALSE;
 	RAS1used = FALSE;
-	resources = shader->resources;
-	for (i = 0; i < 8; ++i) {
-		if (resources->textureUsed[i]) {
-			GXLoadTexObj(resources->textures[i], Resources[42 + i]);
-		}
-	}
+	LoadTextures(shader->resources);
 	LoadColors(shader->resources);
 	GXSetNumTevStages(shader->stageCount);
 
 	for (i = 0; i < shader->stageCount; ++i) {
-		ShaderTEVStage *stage;
-		GXTevRegID reg;
-		GXTevColorArg ca, cb, cc, cd;
-		GXTevAlphaArg aa, ab, ac, ad;
-
 		ShaderSetTEVOrder(&shader->colorStages[i], &shader->alphaStages[i], shader->resources, i);
 
-		stage = &shader->colorStages[i];
-		resources = shader->resources;
-		cd = TranslateTEVColorArg(stage->args[3], resources);
-		cc = TranslateTEVColorArg(stage->args[2], resources);
-		cb = TranslateTEVColorArg(stage->args[1], resources);
-		ca = TranslateTEVColorArg(stage->args[0], resources);
-		GXSetTevColorIn(TranslateStageID(i), ca, cb, cc, cd);
-		switch (stage->output) {
-		case 0: reg = GX_TEVPREV; break;
-		case 1: reg = GX_TEVREG0; break;
-		case 2: reg = GX_TEVREG1; break;
-		case 3: reg = GX_TEVREG2; break;
-		}
-		GXSetTevColorOp(TranslateStageID(i), stage->op, stage->bias, stage->scale, stage->clamp, reg);
+		SetColorStage(&shader->colorStages[i], shader->resources, i);
 
-		stage = &shader->alphaStages[i];
-		resources = shader->resources;
-		ad = TranslateTEVAlphaArg(stage->args[3], resources);
-		ac = TranslateTEVAlphaArg(stage->args[2], resources);
-		ab = TranslateTEVAlphaArg(stage->args[1], resources);
-		aa = TranslateTEVAlphaArg(stage->args[0], resources);
-		GXSetTevAlphaIn(TranslateStageID(i), aa, ab, ac, ad);
-		switch (stage->output) {
-		case 4: reg = GX_TEVPREV; break;
-		case 5: reg = GX_TEVREG0; break;
-		case 6: reg = GX_TEVREG1; break;
-		case 7: reg = GX_TEVREG2; break;
-		}
-		GXSetTevAlphaOp(TranslateStageID(i), stage->op, stage->bias, stage->scale, stage->clamp, reg);
+		SetAlphaStage(&shader->alphaStages[i], shader->resources, i);
 	}
 
 	if (RAS1used) {

@@ -15,18 +15,20 @@ void SetTCGenState(Shader *shader)
 	u8 i;
 	GXTexCoordID *coords = TCResources;
 	TexCoordState *state = shader->texCoord;
+	u32 offset = 0;
 
-	for (i = 0; i < state->count; ++i, ++coords) {
-		TexCoordExp *exp = &state->expressions[i];
+	for (i = 0; i < state->count; ++i, ++coords, offset += sizeof(TexCoordExp)) {
+		TexCoordExp *exp = (TexCoordExp *)((Ptr)state->expressions + offset);
 		u32 matrixID;
 
 		if (exp->matrix == 8) {
 			matrixID = GX_IDENTITY;
 		} else {
 			s32 matrixType;
+			GXTexGenType type = exp->type;
 
 			matrixID = MtxIDArray[exp->matrix];
-			switch (exp->type) {
+			switch (type) {
 			case GX_TG_MTX3x4:
 				matrixType = GX_MTX3x4;
 				break;

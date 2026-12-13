@@ -4,7 +4,7 @@
 #include <dolphin/types.h>
 
 typedef struct {
-	u32 counters[8];
+	u32 counters[4][2];
 	u32 cycles;
 	u32 loadStores;
 	u32 missCycles;

@@ -208,6 +208,8 @@ static Ptr LoadGeoPalette(GEOPalette **palette, char *name)
 
 void GEOReleasePalette(GEOPalette **palette)
 {
+	f32 pad[4];
+
 	if (DOCacheInitialized) {
 		DSReleaseCacheObj(&DODisplayCache, (Ptr)*palette);
 	} else {
@@ -218,10 +220,10 @@ void GEOReleasePalette(GEOPalette **palette)
 
 SKNFile *GEOGetPalette(GEOPalette **palette, char *name)
 {
-	char *skinName;
 	char *extension;
-	Ptr vertices;
 	SKNFile *skin = NULL;
+	Ptr vertices;
+	char *skinName;
 
 	skinName = OSAlloc(strlen(name) + 4);
 	strcpy(skinName, name);
