@@ -569,26 +569,21 @@ decode_mcu (j_decompress_ptr cinfo, JBLOCKROW *MCU_data)
 	/* Section F.2.2.2: decode the AC coefficients */
 	/* Since zeroes are skipped, output area must be cleared beforehand */
 	for (k = 1; k < DCTSIZE2; k++) {
-	  HUFF_DECODE(s, br_state, actbl, return FALSE, label2);
-      
-	  r = s >> 4;
-	  s &= 15;
-      
+	  HUFF_DECODE(s, br_state, dctbl, return FALSE, label2);
 	  if (s) {
-	    k += r;
 	    CHECK_BIT_BUFFER(br_state, s, return FALSE);
 	    r = GET_BITS(s);
 	    s = HUFF_EXTEND(r, s);
-	    /* Output coefficient in natural (dezigzagged) order.
-	     * Note: the extra entries in jpeg_natural_order[] will save us
-	     * if k >= DCTSIZE2, which could happen if the data is corrupted.
-	     */
-	    (*block)[jpeg_natural_order[k]] = (JCOEF) s;
-	  } else {
-	    if (r != 15)
-	      break;
-	    k += 15;
 	  }
+	  k += s;
+
+	  HUFF_DECODE(s, br_state, dctbl, return FALSE, label4);
+	  if (s) {
+	    CHECK_BIT_BUFFER(br_state, s, return FALSE);
+	    r = GET_BITS(s);
+	    s = HUFF_EXTEND(r, s);
+	  }
+	  (*block)[jpeg_natural_order[k]] = (JCOEF) s;
 	}
 
       } else {
