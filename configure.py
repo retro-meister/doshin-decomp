@@ -481,7 +481,7 @@ config.libs = [
         ],
         "progress_category": "lib",
         "objects": [
-            LibObject(NonMatching, "musyx/runtime/seq.c", "musyx", "runtime/seq.c"),
+            LibObject(Matching, "musyx/runtime/seq.c", "musyx", "runtime/seq.c"),
             LibObject(Matching, "musyx/runtime/synth.c", "musyx", "runtime/synth.c"),
             LibObject(Matching, "musyx/runtime/seq_api.c", "musyx", "runtime/seq_api.c"),
             LibObject(Matching, "musyx/runtime/snd_synthapi.c", "musyx", "runtime/snd_synthapi.c"),
