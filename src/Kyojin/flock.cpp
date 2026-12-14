@@ -312,6 +312,15 @@ void Bird::s_findFish()
 	stateAnim.setState(&Bird::s_rndTree);
 }
 
+inline void Bird::approachFish()
+{
+	if (targetFish->groundY >= -50.0f) {
+		stateAnim.setState(&Bird::s_pickup);
+	} else {
+		stateAnim.setState(&Bird::s_dive);
+	}
+}
+
 void Bird::s_toFish()
 {
 	Vector3 target = targetFish->pos;
@@ -322,21 +331,13 @@ void Bird::s_toFish()
 	if (flyTo(target) < 100.0f) {
 #ifdef VERSION_PAL
 		if (!targetFish->held) {
-			if (targetFish->groundY >= -50.0f) {
-				stateAnim.setState(&Bird::s_pickup);
-			} else {
-				stateAnim.setState(&Bird::s_dive);
-			}
+			approachFish();
 		} else {
 			stateAnim.setState(&Bird::s_findFish);
 		}
 	}
 #else
-		if (targetFish->groundY >= -50.0f) {
-			stateAnim.setState(&Bird::s_pickup);
-		} else {
-			stateAnim.setState(&Bird::s_dive);
-		}
+		approachFish();
 	}
 	if (targetFish->held) {
 		stateAnim.setState(&Bird::s_findFish);
@@ -591,8 +592,10 @@ void Fish::init(Vector3& position, int kind)
 	type = kind;
 	flags |= 8;
 #ifdef VERSION_PAL
+	const int fishModels = 6;
 	scale = 4.0f + (rand() & 127) / 127.0f;
 #else
+	const int fishModels = 5;
 	scale = 2.0f + (rand() & 255) / 80.0f;
 #endif
 	yOffset = 6.0f * scale;
@@ -601,11 +604,7 @@ void Fish::init(Vector3& position, int kind)
 	unsigned int model;
 	switch (kind) {
 	case 'fish':
-#ifdef VERSION_PAL
-		model = ('fis0' & ~0xff) | (rand() % 6 + '1');
-#else
-		model = ('fis0' & ~0xff) | (rand() % 5 + '1');
-#endif
+		model = ('fis0' & ~0xff) | (rand() % fishModels + '1');
 		break;
 	case 'dolp':
 		model = 'fis7';

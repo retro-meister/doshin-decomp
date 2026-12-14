@@ -442,10 +442,12 @@ void SmokeInst::update()
 		return;
 	}
 	windAngle += 0.005 * ((float)(rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
-	Vector3 wind;
-	char padWind[1];
-	wind.x = windStrength * sinf(windAngle);
-	wind.z = windStrength * -cosf(windAngle);
+	Vector2 direction;
+	Vector2 wind;
+	direction.x = sinf(windAngle);
+	wind.x = windStrength * direction.x;
+	direction.y = -cosf(windAngle);
+	wind.y = windStrength * direction.y;
 	float height = map->getHeight(pos.x, pos.z, 0);
 	submerged = height < 0.0f;
 	if (style != 2) {
@@ -457,7 +459,7 @@ void SmokeInst::update()
 			s.pos += s.vel;
 			float amount = 1.0 - s.life / 512.0f;
 			s.vel.x += wind.x * amount;
-			s.vel.z += wind.z * amount;
+			s.vel.z += wind.y * amount;
 			if (s.size < 4000.0f) {
 				s.size += growth;
 			}
@@ -593,10 +595,9 @@ void SmokeInst::regen(int index)
 		float x = sinf(angle);
 		float z = cosf(angle);
 		int radius = (index + 2) * 6;
-		float dx = radius * -x;
-		float dz = radius * z;
-		s.pos.x += dx;
-		s.pos.z += dz;
+		Vector2 offset(radius * -x, radius * z);
+		s.pos.x += offset.x;
+		s.pos.z += offset.y;
 	}
 	s.shade = shade;
 	s.size = size * ((rand() & 127) + 100);
@@ -610,7 +611,6 @@ void SmokeInst::regen(int index)
 			s.vel.y *= 4.0f;
 		}
 	}
-	char padVelocity[8];
 	s.decay = s.vel.y * fade;
 }
 

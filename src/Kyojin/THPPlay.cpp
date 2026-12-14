@@ -4,38 +4,33 @@
 #include "Kyojin/cubesys.hpp"
 #include <dolphin/ai.h>
 #include <dolphin/dvd.h>
-#include <string.h>
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
+#include <string.h>
 
 extern "C" {
 #include <charPipeline/file.h>
 }
 
-#ifdef VERSION_PAL
-void playMovie(char* path, int audioTrack)
-#else
+#ifdef VERSION_JP
 static AIDCallback oldAudioCallback;
 static s32 SoundBufferNumber;
 static s16 SoundBuffer[2][480] ATTRIBUTE_ALIGN(32);
 
-static void AudioCallback();
+static void AudioCallback(void);
+#endif
 
+#ifdef VERSION_PAL
+void playMovie(char* path, int audioTrack)
+#else
 void playMovie(char* path)
 #endif
 {
-	u32 x;
-#ifdef VERSION_PAL
-	FileStream* stream;
-#endif
-	u32 y;
-#ifdef VERSION_PAL
-	char* header;
-#endif
-	char pad[4];
+	u32 x, y;
+	u16 buttonDown, button;
 	THPVideoInfo video;
-	char pad2[4];
+	s32 volume;
 	u32 memorySize;
 	u32 retrace;
 	BOOL first;
@@ -51,9 +46,9 @@ void playMovie(char* path)
 #endif
 	GXSetDispCopyGamma(GX_GM_1_0);
 #ifdef VERSION_PAL
-	stream = static_cast<FileStream*>(cubeSys.openDVDFile(path, 0));
+	FileStream* stream = static_cast<FileStream*>(cubeSys.openDVDFile(path, 0));
 	if (stream) {
-		header = new char[32];
+		char* header = new char[32];
 		stream->readBytes(0, header, 32);
 		stream->close();
 		delete header;
@@ -110,8 +105,8 @@ void playMovie(char* path)
 			first = FALSE;
 		}
 		cubeSys.update();
-	} while (!(cubeSys.getController(0)->buttons & PAD_BUTTON_Y) &&
-	         frame < THPSimpleGetTotalFrame() - 2);
+		buttonDown = cubeSys.getController(0)->buttons;
+	} while (!(buttonDown & PAD_BUTTON_Y) && frame < THPSimpleGetTotalFrame() - 2);
 	THPSimpleAudioStop();
 	THPSimpleLoadStop();
 	THPSimpleClose();
@@ -124,13 +119,12 @@ void playMovie(char* path)
 }
 
 #ifdef VERSION_JP
-static void AudioCallback()
+static void AudioCallback(void)
 {
-	char padding[8];
 	BOOL interrupts = OSEnableInterrupts();
 	SoundBufferNumber ^= 1;
 	memset(SoundBuffer[SoundBufferNumber], 0, sizeof(SoundBuffer[0]));
-	THPSimpleAudioOutput(SoundBuffer[SoundBufferNumber], 240, 127);
+	u32 framesWritten = THPSimpleAudioOutput(SoundBuffer[SoundBufferNumber], 240, 127);
 	DCFlushRange(SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
 	AIInitDMA((u32)SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
 	OSRestoreInterrupts(interrupts);

@@ -1239,10 +1239,11 @@ Geo* Map::createGeo(Gfx& gfx, int start, int w, int h, int step, bool dynamic)
 	int sl = createStrips(indices, start, w, h, step);
 	if (sl != vlen) {
 #ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "map.cpp", 1596, "sl == vlen");
+		const int line = 1596;
 #else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "map.cpp", 1587, "sl == vlen");
+		const int line = 1587;
 #endif
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "map.cpp", line, "sl == vlen");
 	}
 	if (!geo->dynamic) {
 		gfx.compileGeo(geo);

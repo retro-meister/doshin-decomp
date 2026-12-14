@@ -26,7 +26,6 @@ inline ShapeFile* ShapeMgr::findFile(unsigned int id)
 	return 0;
 }
 
-
 void ShapeMgr::init()
 {
 	for (ShapeFile* f = files; f->id; f++) {
@@ -145,6 +144,12 @@ ShapeDir dirs[31] = {
 	{ '/snl', "/doshin/shapes/spanml" },
 	{ 0, 0 },
 };
+
+#ifdef VERSION_PAL
+static const int boxFlags = 16;
+#else
+static const int boxFlags = 0;
+#endif
 
 ShapeFile files[] = {
 	{ 3, 'mil1', '/mil', "mil10", 0, 0 },
@@ -362,21 +367,12 @@ ShapeFile files[] = {
 	{ 4, 'conK', '/con', "con71", 0, 0 },
 	{ 4, 'conL', '/con', "con72", 0, 0 },
 	{ 4, 'conM', '/con', "con73", 0, 0 },
-#ifdef VERSION_PAL
-	{ 16, 'boxS', '/box', "box01", 0, 0 },
-	{ 16, 'box1', '/box', "box01", 0, 0 },
-	{ 16, 'box2', '/box', "box02", 0, 0 },
-	{ 16, 'box3', '/box', "box03", 0, 0 },
-	{ 16, 'box4', '/box', "box04", 0, 0 },
-	{ 16, 'box5', '/box', "box05", 0, 0 },
-#else
-	{ 0, 'boxS', '/box', "box01", 0, 0 },
-	{ 0, 'box1', '/box', "box01", 0, 0 },
-	{ 0, 'box2', '/box', "box02", 0, 0 },
-	{ 0, 'box3', '/box', "box03", 0, 0 },
-	{ 0, 'box4', '/box', "box04", 0, 0 },
-	{ 0, 'box5', '/box', "box05", 0, 0 },
-#endif
+	{ boxFlags, 'boxS', '/box', "box01", 0, 0 },
+	{ boxFlags, 'box1', '/box', "box01", 0, 0 },
+	{ boxFlags, 'box2', '/box', "box02", 0, 0 },
+	{ boxFlags, 'box3', '/box', "box03", 0, 0 },
+	{ boxFlags, 'box4', '/box', "box04", 0, 0 },
+	{ boxFlags, 'box5', '/box', "box05", 0, 0 },
 	{ 1, 'nou1', '/nou', "nou10001", 0, 0 },
 	{ 1, 'nou2', '/nou', "nou10001", 0, 0 },
 	{ 9, 'rain', '/dis', "dis30", 0, 0 },

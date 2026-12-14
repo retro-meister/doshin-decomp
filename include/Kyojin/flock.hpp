@@ -49,6 +49,7 @@ public:
 	void s_helpDosh();
 
 	void setTree(Tree*);
+	void approachFish();
 	bool catchFish();
 	void playFlight();
 
@@ -67,8 +68,10 @@ public:
 	virtual ~Fish() {}
 	virtual void init(Vector3&, int);
 
+#ifdef VERSION_PAL
 	void beEaten();
 	void s_beDead();
+#endif
 	void s_flee();
 	bool checkFlee(bool);
 	void doSwim(float, float);

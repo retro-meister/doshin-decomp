@@ -363,7 +363,10 @@ void Sodoru::drawBackground(Gfx& g)
 	m.mode = 2;
 	m.type = 2;
 	g.useMaterial(&m);
-	g.drawRectangle(x - 10, y - (128 - h), 128.0f, 128.0f);
+	Vector2 offset;
+	offset.x = x - 10;
+	offset.y = y - (128 - h);
+	g.drawRectangle(offset.x, offset.y, 128.0f, 128.0f);
 	bool talking = sndMgr->streams[0].getVolState();
 	if (!talking && blinkTimer > 5) {
 		blinkTimer = 5;
@@ -380,7 +383,6 @@ void Sodoru::drawBackground(Gfx& g)
 		mouth = 1;
 		blinkTimer = 15;
 	}
-	char padBackground[8];
 	bgTex->tile = mouth & 1;
 }
 

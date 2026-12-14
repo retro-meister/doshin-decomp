@@ -105,13 +105,12 @@ static void checkMeal(Human* h)
 {
 	if (mealTime() && h->action != 5) {
 #ifdef VERSION_PAL
-		if ((h->seed & 3) <= 1)
+		if ((h->seed & 3) <= 1) {
 			h->stateAnim.setState(&Human::s_killFish);
-		else
-			h->stateAnim.setState(&Human::s_killCow);
-#else
-		h->stateAnim.setState(&Human::s_killCow);
+			return;
+		}
 #endif
+		h->stateAnim.setState(&Human::s_killCow);
 	}
 }
 

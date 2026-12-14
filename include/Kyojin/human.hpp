@@ -72,13 +72,14 @@ public:
 	void s_runAway();
 	void s_wakeup();
 	void s_byebye();
+#ifdef VERSION_PAL
 	void s_eatFish();
 	void s_eatMeat();
-#ifdef VERSION_JP
+	void s_killFish();
+#else
 	void s_eat();
 #endif
 	void s_killCow();
-	void s_killFish();
 	void s_sleep();
 	void s_levelTown();
 	void s_ask();

@@ -2224,10 +2224,11 @@ void Flower::update()
 			moveFlower(pos, startPos, 800.0f);
 			if (isEvery(1)) {
 #ifdef VERSION_PAL
-				WorkPlace* monument = (WorkPlace*)objMgr->findClosest(pos, 2000.0f, "mem*|Mem*", 0);
+				const float searchRadius = 2000.0f;
 #else
-				WorkPlace* monument = (WorkPlace*)objMgr->findClosest(pos, 1000.0f, "mem*|Mem*", 0);
+				const float searchRadius = 1000.0f;
 #endif
+				WorkPlace* monument = (WorkPlace*)objMgr->findClosest(pos, searchRadius, "mem*|Mem*", 0);
 				if (monument) {
 					if (monument->isBuilt() || monument->progress < 0) {
 						state = 3;
