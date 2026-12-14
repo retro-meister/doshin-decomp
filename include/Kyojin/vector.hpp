@@ -5,6 +5,9 @@
 
 class Vector2 {
 public:
+	Vector2() {}
+	Vector2(float fx, float fy) : x(fx), y(fy) {}
+
 	float x;
 	float y;
 };
