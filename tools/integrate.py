@@ -37,9 +37,9 @@ def strip_strings(line):
     return re.sub(r'"(\\.|[^"\\])*"|\'(\\.|[^\'\\])*\'', '""', line)
 
 
-def rule_check(branch):
+def rule_check(base, branch, revs):
     problems = []
-    diff = git("diff", "-U0", f"main...{branch}")
+    diff = git("diff", "-U0", base, branch)
     path = None
     for line in diff.splitlines():
         if line.startswith("+++ "):
@@ -55,10 +55,10 @@ def rule_check(branch):
                 continue
             if rx.search(text):
                 problems.append(f"{what}: {path}: {line[1:].strip()}")
-    for name in git("diff", "--name-only", "--diff-filter=A", f"main...{branch}").split():
+    for name in git("diff", "--name-only", "--diff-filter=A", base, branch).split():
         if name.endswith(".md") or Path(name).name in (".env", "credentials.json"):
             problems.append(f"added file not allowed: {name}")
-    for msg in git("log", "--format=%B%x00", f"main..{branch}").split("\0"):
+    for msg in git("log", "--format=%B%x00", revs).split("\0"):
         if BAD_MSG.search(msg):
             problems.append(f"commit message: {msg.strip().splitlines()[0] if msg.strip() else msg!r}")
     return problems
@@ -86,7 +86,8 @@ def abort_merge():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("branch")
+    ap.add_argument("branch", help="agent branch, or a commit with --pick")
+    ap.add_argument("--pick", action="store_true", help="take only this one commit (e.g. a shared-header change)")
     ap.add_argument("-m", "--message", help="commit message (short one-liner)")
     ap.add_argument("--check", action="store_true", help="only run the rule check")
     ap.add_argument("--force", action="store_true", help="merge despite rule-check findings")
@@ -95,12 +96,16 @@ def main():
 
     if git("rev-parse", "--abbrev-ref", "HEAD").strip() != "main":
         sys.exit("not on main")
-    if git("status", "--porcelain", "--untracked-files=no").strip():
+    if git("status", "--porcelain", "--untracked-files=no").strip() and not args.check:
         sys.exit("main has uncommitted changes")
-    if not git("log", "--oneline", f"main..{args.branch}").strip():
-        sys.exit(f"{args.branch} has nothing new for main")
+    if args.pick:
+        base, revs = f"{args.branch}^", f"{args.branch}^!"
+    else:
+        base, revs = git("merge-base", "main", args.branch).strip(), f"main..{args.branch}"
+        if not git("log", "--oneline", revs).strip():
+            sys.exit(f"{args.branch} has nothing new for main")
 
-    problems = rule_check(args.branch)
+    problems = rule_check(base, args.branch, revs)
     for p in problems:
         print("RULE", p)
     if args.check:
@@ -113,7 +118,10 @@ def main():
         sys.exit("commit message must not carry attribution")
 
     before = unit_scores()
-    r = run("git", "merge", "--squash", args.branch, check=False)
+    if args.pick:
+        r = run("git", "cherry-pick", "--no-commit", args.branch, check=False)
+    else:
+        r = run("git", "merge", "--squash", args.branch, check=False)
     conflicts = [l[3:] for l in git("status", "--porcelain").splitlines() if l[:2] in ("UU", "AA", "DU", "UD")]
     if "docs/progress-map.svg" in conflicts:
         git("checkout", "--ours", "docs/progress-map.svg")
@@ -137,7 +145,7 @@ def main():
         sys.exit("class size check failed, merge undone")
 
     run(sys.executable, "tools/progress.py")
-    git("add", "-A", "src", "include", "libs", "config", "configure.py", "tools", "docs/progress-map.svg")
+    git("add", "docs/progress-map.svg")
     git("commit", "-qm", args.message)
     if not args.no_push:
         git("push", "-q")
