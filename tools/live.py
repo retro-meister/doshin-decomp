@@ -180,7 +180,7 @@ class StateCache:
                 size = int(fn.get("size", 0))
                 if size <= 0:
                     continue
-                pct = fn.get("fuzzy_match_percent", 0.0)
+                pct = main_pct = fn.get("fuzzy_match_percent", 0.0)
                 alt = agent.get((name, fn["name"]))
                 if alt and alt[0] > pct:
                     pct = alt[0]
@@ -191,6 +191,7 @@ class StateCache:
                     "d": fn.get("metadata", {}).get("demangled_name") or fn["name"],
                     "s": size,
                     "p": round(pct, 2),
+                    "m": round(main_pct, 2),
                 })
             if not fns:
                 continue
@@ -235,6 +236,8 @@ class StateCache:
                 "matched_code": sum(f["s"] for f in fl if f["p"] >= 100),
                 "total_code": tot,
                 "matched_functions": sum(1 for f in fl if f["p"] >= 100),
+                "main_matched_code": sum(f["s"] for f in fl if f["m"] >= 100),
+                "main_matched_functions": sum(1 for f in fl if f["m"] >= 100),
                 "total_functions": len(fl),
                 "complete_units": sum(1 for u in units if u["cat"] == cid and u["complete"]),
                 "total_units": sum(1 for u in units if u["cat"] == cid),
@@ -338,6 +341,7 @@ HTML_PAGE = r"""<!doctype html>
   .stat { text-align:right; }
   .stat .val { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
   .stat .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .stat .sub { font-size:11px; color:#56d364; font-variant-numeric:tabular-nums; }
   button.pill { color:var(--text); cursor:pointer; font:inherit; font-size:12px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; background:#1c2430; border:1px solid var(--border); }
   .dot { width:8px; height:8px; border-radius:50%; background:#56d364; }
@@ -405,8 +409,8 @@ HTML_PAGE = r"""<!doctype html>
     <div class="sub" id="sub">dtk + objdiff · byte-identical DOL target</div>
   </div>
   <div class="stats">
-    <div class="stat"><div class="val" id="s-game">—</div><div class="lbl">Game Code Matched</div></div>
-    <div class="stat"><div class="val" id="s-funcs">—</div><div class="lbl">Game Functions</div></div>
+    <div class="stat"><div class="val" id="s-game">—</div><div class="lbl">Game Code Matched (main)</div><div class="sub" id="s-game-x"></div></div>
+    <div class="stat"><div class="val" id="s-funcs">—</div><div class="lbl">Game Functions (main)</div><div class="sub" id="s-funcs-x"></div></div>
     <div class="stat"><div class="val" id="s-units">—</div><div class="lbl">Game Units Linked</div></div>
     <button class="pill" id="snd" title="Play a sound when a new function matches"></button>
     <div class="pill"><span class="dot" id="live-dot"></span><span id="live-txt">Live</span></div>
@@ -506,8 +510,10 @@ function render() {
   if (!state) return;
   const cats = state.categories;
   const game = cats.find(c => c.id === "game");
-  $("s-game").textContent = pct(game.matched_code, game.total_code).toFixed(2) + "%";
-  $("s-funcs").textContent = `${game.matched_functions} / ${game.total_functions}`;
+  $("s-game").textContent = pct(game.main_matched_code, game.total_code).toFixed(2) + "%";
+  $("s-game-x").textContent = `${pct(game.matched_code, game.total_code).toFixed(2)}% with agents' work`;
+  $("s-funcs").textContent = `${game.main_matched_functions} / ${game.total_functions}`;
+  $("s-funcs-x").textContent = `${game.matched_functions} with agents' work`;
   $("s-units").textContent = `${game.complete_units} / ${game.total_units}`;
   $("bar").style.width = pct(game.matched_code, game.total_code).toFixed(3) + "%";
   $("sub").textContent = "Updated " + new Date(state.updated_at * 1000).toLocaleTimeString();
