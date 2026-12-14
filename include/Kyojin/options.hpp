@@ -17,8 +17,8 @@ public:
 	void read(Stream*);
 	void write(Stream*);
 
-	bool stereo;
 	bool rumble;
+	bool stereo;
 	bool newMap;
 	unsigned char pad3;
 	int language;

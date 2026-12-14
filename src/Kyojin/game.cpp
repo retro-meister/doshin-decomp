@@ -96,9 +96,9 @@ static Texture::Tile pauseTiles[] = {
 
 void GameOptions::setDefaults()
 {
-	stereo = true;
+	rumble = true;
 	subtitles = 0;
-	rumble = sys->getDefaults(0);
+	stereo = sys->getDefaults(0);
 	hateMask = 0;
 	loveMask = 0;
 	newMap = false;
@@ -130,8 +130,8 @@ void GameOptions::write(Stream* s)
 {
 	s->writeInt('CONF');
 	int flags = 0;
-	if (stereo) flags |= 1;
-	if (rumble) flags |= 2;
+	if (rumble) flags |= 1;
+	if (stereo) flags |= 2;
 	if (newMap) flags |= 4;
 	s->writeInt(flags);
 	s->writeInt(subtitles);
@@ -154,8 +154,8 @@ void GameOptions::read(Stream* s)
 		switch (tag) {
 		case 'CONF': {
 			int flags = s->readInt();
-			stereo = flags & 1;
-			rumble = flags & 2;
+			rumble = flags & 1;
+			stereo = flags & 2;
 			newMap = flags & 4;
 			subtitles = s->readInt();
 			gameStarted = s->readInt();
@@ -175,16 +175,16 @@ void GameOptions::read(Stream* s)
 		}
 	}
 	if (!sys->getDefaults(0)) {
-		rumble = false;
+		stereo = false;
 	}
 	configure();
 }
 
 void GameOptions::configure()
 {
-	sys->getController(0)->_2C = stereo;
-	sndMgr->setStereo(rumble);
-	sys->setDefaults(0, rumble);
+	sys->getController(0)->_2C = rumble;
+	sndMgr->setStereo(stereo);
+	sys->setDefaults(0, stereo);
 }
 
 void GameMode::initSysObjects()

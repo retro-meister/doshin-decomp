@@ -456,13 +456,13 @@ void OptionsGameMode::draw(Gfx& gfx)
 
 	float scale = selection == 0 ? 1.2 : 1.0;
 	float shift = selection == 0 ? 6 : 0;
-	if (options.rumble) {
+	if (options.stereo) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
 	items->drawTile(gfx, 1, pos[0] + 32, pos[1] - shift, scale, scale);
-	if (!options.rumble) {
+	if (!options.stereo) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
@@ -471,13 +471,13 @@ void OptionsGameMode::draw(Gfx& gfx)
 
 	scale = selection == 1 ? 1.5 : 1.0;
 	shift = selection == 1 ? 12 : 0;
-	if (options.stereo) {
+	if (options.rumble) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
 	items->drawTile(gfx, 3, pos[4] + 32, pos[5] - shift, scale, scale);
-	if (!options.stereo) {
+	if (!options.rumble) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
@@ -525,12 +525,12 @@ void OptionsGameMode::draw(Gfx& gfx)
 	switch (selection) {
 	case 0:
 		if (changed) {
-			options.rumble ^= true;
+			options.stereo ^= true;
 		}
 		break;
 	case 1:
 		if (changed) {
-			options.stereo ^= true;
+			options.rumble ^= true;
 		}
 		break;
 	case 2:
