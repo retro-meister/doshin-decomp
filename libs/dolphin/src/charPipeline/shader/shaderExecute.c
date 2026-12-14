@@ -15,7 +15,7 @@ u8 CurrentTexExp;
 
 static void CopyTexShaders(Shader *shader);
 static inline void InitExecute(void);
-static inline void PrepareTevPool(u8 first, u8 count);
+static void PrepareTevPool(u8 first, u8 count);
 static inline void InsertTevStages(u8 first, Shader *shader, const s32 *textureMap, const s32 *rasterMap,
                                    const s32 *constantMap, const s32 *complexMap, s32 regMap[8], u8 texCoordBase);
 static void CopyTEVStages(Shader *shader);
@@ -66,6 +66,17 @@ void CheckShaderBindings(Shader *shader)
 	}
 }
 
+static inline void InitExecute(void)
+{
+	u8 i;
+
+	CurrentTexExp = 0;
+	for (i = 0; i < 8; ++i) {
+		MtxDataArray[i] = NULL;
+		MtxUsed[i] = 0;
+	}
+}
+
 static void CopyTexShaders(Shader *shader)
 {
 	TexCoordState *state = shader->texCoord;
@@ -105,17 +116,6 @@ static void CopyTexShaders(Shader *shader)
 			}
 		}
 		++CurrentTexExp;
-	}
-}
-
-static inline void InitExecute(void)
-{
-	u8 i;
-
-	CurrentTexExp = 0;
-	for (i = 0; i < 8; ++i) {
-		MtxDataArray[i] = NULL;
-		MtxUsed[i] = 0;
 	}
 }
 
@@ -160,35 +160,6 @@ void CombineTEVStages(Shader *shader)
 	compiled.texCoord = &texCoord;
 	SetTCGenState(&compiled);
 	SetTEV(&compiled);
-}
-
-static inline void PrepareTevPool(u8 first, u8 count)
-{
-	s8 i;
-
-	if (CompiledTEVCounter + count > 16) {
-		OSPanic("shaderExecute.c", 867, "too many TEV stages - PrepareTevPool");
-	}
-	if (first != 99) {
-		for (i = CompiledTEVCounter - 1; i >= (s8)first; --i) {
-			CopyCompiledStage(&CompiledTEVColorPool[i], &CompiledTEVColorPool[i + count]);
-			CopyCompiledStage(&CompiledTEVAlphaPool[i], &CompiledTEVAlphaPool[i + count]);
-		}
-	}
-	CompiledTEVCounter += count;
-}
-
-static inline void InsertTevStages(u8 first, Shader *shader, const s32 *textureMap, const s32 *rasterMap,
-                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[8], u8 texCoordBase)
-{
-	u8 stage;
-
-	for (stage = 0; stage < shader->stageCount; ++stage) {
-		RemapStage(&shader->colorStages[stage], &CompiledTEVColorPool[first + stage],
-		           textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
-		RemapStage(&shader->alphaStages[stage], &CompiledTEVAlphaPool[first + stage],
-		           textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
-	}
 }
 
 #pragma dont_inline on
@@ -368,7 +339,7 @@ static void AssignConstantColorRegs(s32 *remap, const ShaderTEVStage *stages, u8
 			s32 arg = stages[i].args[j];
 
 			if (arg >= 50 && arg <= 53) {
-				for (reg = 3; reg >= 0; --reg) {
+				for (reg = 3; reg > -1; --reg) {
 					if (CurrentColorState[reg] == 2) {
 						OSPanic("shaderExecute.c", 541, "cannot allocate color register for constant color - AssignConstantColorRegs");
 					} else if (CurrentColorState[reg] == 1) {
@@ -385,7 +356,7 @@ static void AssignConstantColorRegs(s32 *remap, const ShaderTEVStage *stages, u8
 					OSPanic("shaderExecute.c", 555, "out of registers - AssignConstantColorRegs");
 				}
 			} else if (arg >= 60 && arg <= 63) {
-				for (reg = 3; reg >= 0; --reg) {
+				for (reg = 3; reg > -1; --reg) {
 					if (CurrentAlphaState[reg] == 2) {
 						OSPanic("shaderExecute.c", 564, "cannot allocate alpha register for constant color - AssignConstantColorRegs");
 					} else if (CurrentAlphaState[reg] == 1) {
@@ -612,6 +583,22 @@ static BOOL RemapRegisters(s32 remap[8], s32 *colors, s32 *alphas, s32 *colorUse
 	return TRUE;
 }
 
+static void PrepareTevPool(u8 first, u8 count)
+{
+	s8 i;
+
+	if (count + CompiledTEVCounter > 16) {
+		OSPanic("shaderExecute.c", 867, "too many TEV stages - PrepareTevPool");
+	}
+	if (first != 99) {
+		for (i = CompiledTEVCounter - 1; i >= (s8)first; --i) {
+			CopyCompiledStage(&CompiledTEVColorPool[i], &CompiledTEVColorPool[i + count]);
+			CopyCompiledStage(&CompiledTEVAlphaPool[i], &CompiledTEVAlphaPool[i + count]);
+		}
+	}
+	CompiledTEVCounter += count;
+}
+
 static void CopyCompiledStage(const ShaderTEVStage *source, ShaderTEVStage *destination)
 {
 	destination->args[0] = source->args[0];
@@ -627,6 +614,21 @@ static void CopyCompiledStage(const ShaderTEVStage *source, ShaderTEVStage *dest
 	destination->raster = source->raster;
 	destination->texCoord = source->texCoord;
 	destination->texture = source->texture;
+}
+
+static inline void InsertTevStages(u8 first, Shader *shader, const s32 *textureMap, const s32 *rasterMap,
+                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[8], u8 texCoordBase)
+{
+	u8 stage;
+	const ShaderTEVStage *colorStages = shader->colorStages;
+	const ShaderTEVStage *alphaStages = shader->alphaStages;
+
+	for (stage = 0; stage < shader->stageCount; ++stage) {
+		RemapStage(&colorStages[stage], &CompiledTEVColorPool[first + stage],
+		           textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
+		RemapStage(&alphaStages[stage], &CompiledTEVAlphaPool[first + stage],
+		           textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
+	}
 }
 
 static void RemapStage(const ShaderTEVStage *source, ShaderTEVStage *destination,
