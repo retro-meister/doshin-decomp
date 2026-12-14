@@ -10,12 +10,24 @@
 Biped::Biped(unsigned int type) : Object(type)
 {
 	scale = 5.0f;
-	target.set(0.0f, 0.0f, 0.0f);
-	pos.set(0.0f, 0.0f, 0.0f);
-	vel.set(0.0f, 0.0f, 0.0f);
-	front.set(0.0f, 0.0f, 1.0f);
-	side.set(1.0f, 0.0f, 0.0f);
-	moveVec.set(0.0f, 0.0f, 0.0f);
+	target.x = 0.0f;
+	target.y = 0.0f;
+	target.z = 0.0f;
+	pos.x = 0.0f;
+	pos.y = 0.0f;
+	pos.z = 0.0f;
+	vel.x = 0.0f;
+	vel.y = 0.0f;
+	vel.z = 0.0f;
+	front.x = 0.0f;
+	front.y = 0.0f;
+	front.z = 1.0f;
+	side.x = 1.0f;
+	side.y = 0.0f;
+	side.z = 0.0f;
+	moveVec.x = 0.0f;
+	moveVec.y = 0.0f;
+	moveVec.z = 0.0f;
 	_1D4 = -1;
 	_1F8 = 0;
 	_1E0 = 0.0f;
@@ -26,8 +38,12 @@ Biped::Biped(unsigned int type) : Object(type)
 	friction = 1.0f;
 	friction2 = 0.0f;
 	friction3 = 1000.0f;
-	camFront.set(0.0f, 0.0f, 1.0f);
-	camSide.set(1.0f, 0.0f, 0.0f);
+	camFront.x = 0.0f;
+	camFront.y = 0.0f;
+	camFront.z = 1.0f;
+	camSide.x = 1.0f;
+	camSide.y = 0.0f;
+	camSide.z = 0.0f;
 	controller = &ctrl;
 	heldObj = 0;
 	mode = 1;
@@ -138,7 +154,11 @@ float Biped::walkTo(Object* obj, float radius, bool noWater)
 {
 	u32 z = seed;
 	u32 w = seed;
-	float ang = (float)((((z = 36969 * (z & 65535) + (z >> 16)) << 16) + (w = 18000 * (w & 65535) + (w >> 16))) & 0xffff) * (2.0 * PI / 65536.0);
+	u32 value = ((z = 36969 * (z & 65535) + (z >> 16)) << 16) +
+	            (w = 18000 * (w & 65535) + (w >> 16));
+	u32 phase = value & 65535;
+	float sample = phase;
+	float ang = sample * (2.0 * PI / 65536.0);
 	return walkToAt(obj, radius, ang, noWater);
 }
 
@@ -180,10 +200,8 @@ Vector3 Biped::getMoveVector()
 	Vector3 s;
 	Vector3 f;
 	Vector3 move;
-	int ix = controller->stickX;
-	int iy = controller->stickY;
-	float sx = ix;
-	float sy = iy;
+	float sx = controller->stickX;
+	float sy = controller->stickY;
 	switch (mode) {
 	case 0:
 		s = side;

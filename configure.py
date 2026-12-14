@@ -343,7 +343,7 @@ config.libs = [
             Object(NonMatching, "Kyojin/dosh.cpp"),
             Object(Matching, "Kyojin/anim.cpp"),
             Object(NonMatching, "Kyojin/human.cpp"),
-            Object(NonMatching, "Kyojin/biped.cpp"),
+            Object(Matching, "Kyojin/biped.cpp"),
             Object(Matching, "Kyojin/water.cpp"),
             Object(Matching, "Kyojin/debug.cpp"),
             Object(NonMatching, "Kyojin/object.cpp"),
