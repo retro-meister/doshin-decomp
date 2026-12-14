@@ -454,6 +454,12 @@ int BasicGameMode::go()
 	return state;
 }
 
+static inline void setPauseTexture(Texture* texture)
+{
+	Menu* menu = pauseMenu;
+	menu->texture = texture;
+}
+
 void MainGameMode::initModeObjects()
 {
 	shpMgr.preLoad();
@@ -463,7 +469,7 @@ void MainGameMode::initModeObjects()
 	lodMgr = new LODMgr;
 	fader = new Fader;
 	pauseMenu = new Menu(350, 150, 0, 0);
-	pauseMenu->texture = menuTex;
+	setPauseTexture(menuTex);
 	doshCam = new DoshCamera;
 	flockMgr = new FlockMgr;
 	smokeMgr = new SmokeMgr;
@@ -506,10 +512,11 @@ void MainGameMode::addModeObjects(Node* world, Node* hud)
 	world->add(partMgr);
 }
 
-static inline void lookAtDosh(Camera& camera, Vector3& target)
+static inline void lookAtDosh(Camera& camera)
 {
-	camera.target = target;
+	camera.target = dosh->pos;
 	Vector3 up;
+	Vector3 pad;
 	up.set(0, 1, 0);
 	if (camera.pos.x == camera.target.x && camera.pos.z == camera.target.z) {
 		camera.target.x += 10.0;
@@ -520,14 +527,16 @@ static inline void lookAtDosh(Camera& camera, Vector3& target)
 
 bool MainGameMode::initMap(int mode)
 {
+	bool load;
+	bool fromRAM;
+	char* filename;
 	char* map1 = "/doshin/maps/map1.bin";
 	char* map2 = "/doshin/maps/map2.bin";
 	char* map3 = "/doshin/maps/map3.bin";
 	char* map4 = "/doshin/maps/map4.bin";
 	char* map5 = "/doshin/maps/map5.bin";
-	bool load = false;
-	bool fromRAM = false;
-	char* filename;
+	load = false;
+	fromRAM = false;
 	switch (mode) {
 	case 7: gameOptions.pad1C = 1; filename = map1; break;
 	case 8: gameOptions.pad1C = 2; filename = map2; break;
@@ -547,7 +556,8 @@ bool MainGameMode::initMap(int mode)
 	default:
 		sys->getLog(1)->printf("Bad game mode");
 	}
-	if (gameOptions.pad1C == 2) {
+	int& mapID = gameOptions.pad1C;
+	if (mapID == 2) {
 		filename = map2;
 		if (!fromRAM) {
 			load = false;
@@ -556,7 +566,7 @@ bool MainGameMode::initMap(int mode)
 	sys->startMemTrack(5);
 	map = new Map(256, 200, doshCam);
 	sys->stopMemTrack(5);
-	switch (gameOptions.pad1C) {
+	switch (mapID) {
 	case 5:
 		map->_2C7C = 2;
 		break;
@@ -613,15 +623,15 @@ bool MainGameMode::initMap(int mode)
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "game.cpp", 846, "map->grain==256");
 		}
 		for (int i = 0; i < 30; i++) {
-			int y = rand() & 255;
+			int y = (rand() & 255) << 8;
 			int x = rand() & 255;
-			map->setColourIndex(x + (y << 8), 15);
+			map->setColourIndex(x + y, 15);
 		}
 	}
 	for (int i = 0; i < 15; i++) {
-		int y = rand() & 255;
+		int y = (rand() & 255) << 8;
 		int x = rand() & 255;
-		map->setTreasure(x + (y << 8));
+		map->setTreasure(x + y);
 	}
 	DoshStartObject* start = (DoshStartObject*)objMgr->find('spos', (Object*)0);
 	dosh = (Doshin*)objMgr->find('dos1', (Object*)0);
@@ -653,9 +663,9 @@ bool MainGameMode::initMap(int mode)
 	doshCam->pos = dosh->pos;
 	doshCam->pos.z -= 100;
 	doshCam->pos.y += 100;
-	lookAtDosh(*doshCam, dosh->pos);
+	lookAtDosh(*doshCam);
 	doshCam->setDefaultMode(1, dosh);
-	if (gameOptions.pad1C == 1 && !stats->get(33) && stats->get(36) == 1) {
+	if (mapID == 1 && !stats->get(33) && stats->get(36) == 1) {
 		doshCam->setMode(0, dosh);
 	}
 	sys->startMemTrack(6);
@@ -675,6 +685,7 @@ bool MainGameMode::init(int mode)
 	initSysObjects();
 	Gfx& gfx = sys->getGfx();
 	Path dir;
+	char pad[4];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	menuTex = gfx.loadTexture("mnu.tpl");
@@ -697,11 +708,11 @@ bool MainGameMode::init(int mode)
 	return true;
 }
 
-static inline void recordStats()
+static inline void recordStats(Stats* previous)
 {
 	map->updateStats(&gameStats[0]);
 	dosh->updateStats(&gameStats[0]);
-	gameStats[0].compare(&gameStats[1]);
+	gameStats[0].compare(previous);
 	for (int i = 49; i > 0; i--) {
 		gameStats[i] = gameStats[i - 1];
 	}
@@ -709,6 +720,7 @@ static inline void recordStats()
 
 void MainGameMode::procEvent(int event)
 {
+	char pad[4];
 	switch (event) {
 	case 4:
 		canPause = false;
@@ -739,7 +751,7 @@ void MainGameMode::procEvent(int event)
 		endDay = true;
 		exiting = true;
 		done = true;
-		recordStats();
+		recordStats(&gameStats[1]);
 		break;
 	case 1:
 		if (canPause) {
@@ -757,6 +769,7 @@ void MainGameMode::procEvent(int event)
 
 void MainGameMode::startPause()
 {
+	char pad[4];
 	niceMap->pause = true;
 	niceMap->mode = 1;
 	paused = true;
@@ -786,17 +799,24 @@ bool MainGameMode::isDebugMode()
 
 static void updateScene()
 {
-	niceMap->numIcons = 0;
 	sys->getGfx().update();
 	shpMgr.update();
 	v1->update();
 	v2->update();
 }
 
+static int streamPlaying(int index)
+{
+	return sndMgr->streams[index].state != SndStream::Idle;
+}
+
 int MainGameMode::go()
 {
+	niceMap->numIcons = 0;
 	updateScene();
+	niceMap->numIcons = 0;
 	updateScene();
+	niceMap->numIcons = 0;
 	updateScene();
 	state = 2;
 	canPause = true;
@@ -820,17 +840,19 @@ int MainGameMode::go()
 	if (pad4 == 6) {
 		startPause();
 	}
+	Stats* previous = &gameStats[1];
 	while (!done) {
 		sys->resetTimer(1);
 		sys->startTimer(1);
 		sys->update();
 		if (!paused) {
+			int extra;
+			niceMap->numIcons = extra = 0;
 			updateScene();
 			sys->stopTimer(4);
-			float elapsed = sys->readTimerSeconds(4);
+			float elapsed = sys->readTimer(4);
 			sys->resetTimer(4);
 			sys->startTimer(4);
-			int extra = 0;
 			if (elapsed > 1.5) {
 				extra = 1;
 			}
@@ -841,6 +863,7 @@ int MainGameMode::go()
 			debug.enabled = false;
 			for (int i = 0; i < extra; i++) {
 				sys->updateGame();
+				niceMap->numIcons = 0;
 				updateScene();
 			}
 			debug.enabled = true;
@@ -1003,16 +1026,20 @@ int MainGameMode::go()
 				}
 			}
 		} else if (pad->held & 0x800) {
-			fastForward = pad->held & 0x400 ? 200 : 50;
+			if (pad->held & 0x400) {
+				fastForward = 200;
+			} else {
+				fastForward = 50;
+			}
 		}
 		if (sun->_232) {
 			if (!statsUpdated) {
-				recordStats();
+				recordStats(previous);
 			}
 			niceMap->showMap = false;
 			statsUpdated = true;
-			bool playing = sndMgr->streams[1].state != 0;
-			bool finish = !playing;
+			int playing = streamPlaying(1);
+			bool finish = !(playing & 0xff);
 			if (sun->timeInSeconds() < 1920) {
 				finish = false;
 			}
@@ -1044,7 +1071,6 @@ int MainGameMode::go()
 					sys->getGfx().setClearScreen(true, true);
 					Path path;
 					TimeString time;
-					time.str[0] = 0;
 					time = sys->getTimeStr(0, 0);
 					sprintf(path.str, "DSCF%s.JPG", time.str);
 					PhotoFileHandler file(path.str, &photo);
@@ -1058,10 +1084,10 @@ int MainGameMode::go()
 			}
 			gfx.endFrame();
 		}
-		timerView->times[0] = sys->readTimerSeconds(0);
-		timerView->times[1] = sys->readTimerSeconds(1);
-		timerView->times[2] = sys->readTimerSeconds(2);
-		timerView->times[3] = sys->readTimerSeconds(3);
+		timerView->times[0] = sys->readTimer(0);
+		timerView->times[1] = sys->readTimer(1);
+		timerView->times[2] = sys->readTimer(2);
+		timerView->times[3] = sys->readTimer(3);
 		timerView->names[0] = "DRW";
 		timerView->names[1] = "UPD";
 		timerView->names[2] = "IDL";
@@ -1112,6 +1138,7 @@ int MainGameMode::go()
 			gameFile.saveSection(tmpSaveBuf, tmpSaveSize, 1);
 		} else {
 			GameOptions options = gameOptions;
+			char pad[48];
 			bool ok = true;
 			gameFile.optionsOnly = true;
 			gameFile.loadSection(0);
