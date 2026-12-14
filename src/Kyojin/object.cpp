@@ -23,6 +23,18 @@ static inline float absf(float x)
 	return x;
 }
 
+static inline float squareDist(Vector3& a, Vector3& b)
+{
+	return PSVECSquareDistance(&a, &b);
+}
+
+static inline float squareDistXZ(Vector3& a, Vector3& b)
+{
+	float dx = a.x - b.x;
+	float dz = a.z - b.z;
+	return dx * dx + dz * dz;
+}
+
 unsigned int Object::currGUID;
 
 void Object::printInfo()
@@ -91,7 +103,7 @@ Object::Object(int t)
 	flags2 = 0;
 	collIdx = 0;
 	numColl = 1;
-	coll[0].setSphere(_BC);
+	setRadius(_BC);
 	dist = 0.0f;
 	genMatrix();
 }
@@ -114,8 +126,7 @@ void Object::moveTo(Vector3& p)
 
 void Object::moveTo(float x, float z)
 {
-	Vector3 p(x, map->getHeight(pos.x, pos.z, 0), z);
-	moveTo(p);
+	moveTo(Vector3(x, map->getHeight(pos.x, pos.z, 0), z));
 }
 
 int ObjectMgr::collDetect(Object* obj, Object** hits, int max)
@@ -126,8 +137,9 @@ int ObjectMgr::collDetect(Object* obj, Object** hits, int max)
 	for (int i = 0; i < num; i++) {
 		for (Object* o = list[i]; o; o = o->mapNext) {
 			if (obj->canCollide(o) && o->type && o != obj) {
+				float d = squareDist(o->pos, obj->pos);
 				float r = obj->_BC + o->_BC;
-				if (PSVECSquareDistance(&o->pos, &obj->pos) < r * r) {
+				if (d < r * r) {
 					hits[n++] = o;
 					if (n >= max) {
 						return n;
@@ -306,21 +318,20 @@ int ObjectMgr::find(unsigned int type, Object** out, int max)
 
 Object* ObjectMgr::findClosest(Vector3& p, float r, unsigned int type, Object* excl)
 {
+	float d;
 	Object* best = 0;
 	searches++;
 	int mask = Object::getMask(type);
-	unsigned int t = type & mask;
+	type &= mask;
 	Object* list[32];
 	int num = map->getObjectSearch(p, r, list);
-	float bestDist = r * r;
+	r *= r;
 	for (int i = 0; i < num; i++) {
 		for (Object* o = list[i]; o; o = o->mapNext) {
-			if (t == (o->type & mask) && o != excl && (o->flags & 8)) {
-				float dz = o->pos.z - p.z;
-				float dx = o->pos.x - p.x;
-				float d = dx * dx + dz * dz;
-				if (d < bestDist) {
-					bestDist = d;
+			if (type == (o->type & mask) && o != excl && (o->flags & 8)) {
+				d = squareDistXZ(o->pos, p);
+				if (d < r) {
+					r = d;
 					best = o;
 				}
 			}
@@ -333,19 +344,18 @@ int ObjectMgr::findClosest(Vector3& p, float r, char* types, Object** out, int m
 {
 	Object* list[32];
 	int num = map->getObjectSearch(p, r, list);
-	float r2 = r * r;
+	r *= r;
 	int n = 0;
 	for (;;) {
 		unsigned int type = *(unsigned int*)types;
 		int mask = Object::getMask(type);
+		type &= mask;
 		searches++;
-		unsigned int t = type & mask;
 		for (int i = 0; i < num; i++) {
 			for (Object* o = list[i]; o; o = o->mapNext) {
-				if (t == (o->type & mask) && (o->flags & 8)) {
-					float dz = o->pos.z - p.z;
-					float dx = o->pos.x - p.x;
-					if (dx * dx + dz * dz < r2 && n < max) {
+				if (type == (o->type & mask) && (o->flags & 8)) {
+					float d = squareDistXZ(o->pos, p);
+					if (d < r && n < max) {
 						out[n++] = o;
 					}
 				}
@@ -363,17 +373,16 @@ int ObjectMgr::numClosest(Vector3& p, float r, unsigned int type)
 {
 	Object* list[32];
 	int num = map->getObjectSearch(p, r, list);
+	r *= r;
 	int mask = Object::getMask(type);
-	float r2 = r * r;
 	int n = 0;
+	type &= mask;
 	searches++;
-	unsigned int t = type & mask;
 	for (int i = 0; i < num; i++) {
 		for (Object* o = list[i]; o; o = o->mapNext) {
-			if (t == (o->type & mask) && !o->held) {
-				float dz = o->pos.z - p.z;
-				float dx = o->pos.x - p.x;
-				if (dx * dx + dz * dz < r2) {
+			if (type == (o->type & mask) && !o->held) {
+				float d = squareDistXZ(o->pos, p);
+				if (d < r) {
 					n++;
 				}
 			}
@@ -427,10 +436,12 @@ bool Object::onScreen(Gfx& g)
 	dist = -v.z;
 	Vector3 s(radius, -radius, v.z);
 	g.projectView(s);
-	s.x -= g.viewW * 0.5f;
-	s.y -= g.viewH * 0.5f;
-	screenW = s.x;
-	screenH = s.y;
+	s.x -= g.viewW / 2.0f;
+	s.y -= g.viewH / 2.0f;
+	float h = s.y;
+	float w = s.x;
+	screenW = w;
+	screenH = h;
 	g.projectView(v);
 	screenX = v.x;
 	screenY = v.y;
@@ -546,7 +557,7 @@ void Object::kill()
 void Object::genMatrix()
 {
 	mtx.identity();
-	mtx.translate(pos.x, pos.y + yOffset, pos.z);
+	mtx.translate(Vector3(pos.x, pos.y + yOffset, pos.z));
 	mtx.rotate('y', rotY);
 	side.x = mtx.m[0][0];
 	side.y = mtx.m[1][0];
@@ -638,17 +649,20 @@ void Object::update()
 				collTimer = 1;
 			}
 			if (collTimer) {
+				bool touching;
 				Object* hits[16];
 				objMgr->collChecks++;
 				int n = objMgr->collDetect(this, hits, 16);
 				if (n) {
 					updateCollObj();
+					Object* o;
 					for (int i = 0; i < n; i++) {
-						Object* o = hits[i];
+						o = hits[i];
 						if (o->numColl) {
 							o->updateCollObj();
 							for (int j = 0; j < numColl; j++) {
-								if (coll[j].isTouching(&o->coll[0])) {
+								touching = coll[j].isTouching(&o->coll[0]);
+								if (touching) {
 									collIdx = j;
 									o->collIdx = 0;
 									Vector3 f = coll[j].calcForce(&o->coll[0]);
@@ -681,8 +695,9 @@ void Object::update()
 					hitGround();
 				}
 				pos.y = groundY;
+				float d = PSVECDotProduct(&vel, &ground.normal);
 				Vector3 n = ground.normal;
-				n.scale(-PSVECDotProduct(&vel, &ground.normal));
+				n.scale(-d);
 				vel += n;
 			} else {
 				onGround = false;
@@ -726,9 +741,9 @@ void ObjectSorter::draw(Gfx& g)
 		PSMTXMultVec(view->m, &o->viewPos, &o->viewPos);
 		o->sortNext = 0;
 		if (o->viewPos.z < 0.0f) {
-			if (head) {
+			Object* c;
+			if ((c = head)) {
 				Object* prev = 0;
-				Object* c = head;
 				while (c) {
 					if (o->viewPos.z < c->viewPos.z) {
 						if (prev) {
@@ -752,10 +767,11 @@ void ObjectSorter::draw(Gfx& g)
 			}
 		}
 	}
-	if (head) {
+	Object* o = head;
+	if (o) {
 		lightMgr->draw(g);
 	}
-	for (Object* o = head; o; o = o->sortNext) {
+	for (; o; o = o->sortNext) {
 		o->draw(g);
 	}
 }
@@ -785,11 +801,10 @@ void CollObj::setCylinder(float r, float h)
 bool CollObj::isTouching(CollObj* o)
 {
 	bool t = false;
-	float dz = pos.z - o->pos.z;
-	float dx = pos.x - o->pos.x;
+	float d = squareDistXZ(pos, o->pos);
 	float r = radius + o->radius;
 	float h = height + o->height;
-	if (dx * dx + dz * dz < r * r && absf(pos.y - o->pos.y) < h) {
+	if (d < r * r && absf(pos.y - o->pos.y) < h) {
 		t = true;
 	}
 	touching = t;
