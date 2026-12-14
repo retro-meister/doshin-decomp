@@ -2,6 +2,7 @@
 
 import argparse
 import io
+import json
 import os
 import re
 import shlex
@@ -20,6 +21,24 @@ PERMUTER_URL = f"https://github.com/simonlindholm/decomp-permuter/archive/{PERMU
 PERMUTER_DIR = ROOT / "build" / "tools" / "decomp-permuter" / PERMUTER_COMMIT[:12]
 VENV = ROOT / "build" / "tools" / "decomp-permuter" / "venv"
 OBJDUMP = ROOT / "build" / "binutils" / "powerpc-eabi-objdump"
+RESTORE_FIXED = """
+import json, re, sys
+fixed = json.load(open(sys.argv[1]))
+text = open(sys.argv[2]).read()
+for name, decl in fixed.items():
+    text = re.sub(r"^extern\\s+[^;\\n]*?\\b" + re.escape(name) + r"\\s*(\\[[^\\]\\n]*\\])?\\s*;", lambda m: decl, text, flags=re.M)
+open(sys.argv[3], "w").write(text)
+"""
+PERMUTER_VIEW = """
+import sys
+sys.path.insert(0, ".")
+from src.preprocess import preprocess
+from src import ast_util
+ast = ast_util.parse_c(preprocess(sys.argv[1]))
+fn, _ = ast_util.extract_fn(ast, sys.argv[2])
+ast_util.normalize_ast(fn, ast)
+open(sys.argv[3], "w").write(ast_util.to_c(ast))
+"""
 
 
 def install_permuter() -> Path:
@@ -73,6 +92,11 @@ def compile_command(obj: Path):
     return prefix, flags, src
 
 
+def func_bytes(obj: Path, func: str):
+    out = subprocess.run([str(OBJDUMP), "-d", f"--disassemble={func}", str(obj)], capture_output=True, text=True).stdout
+    return [l.split("\t")[1].strip() for l in out.splitlines() if l.startswith(" ") and l.count("\t") >= 2]
+
+
 def va_arg_class(t: str) -> int:
     t = t.strip()
     if "*" in t:
@@ -114,6 +138,7 @@ def main():
     p.add_argument("unit", help="unit path, e.g. musyx/runtime/stream")
     p.add_argument("function", help="function symbol, e.g. sndStreamAllocEx")
     p.add_argument("--setup-only", action="store_true")
+    p.add_argument("--work-dir", help="permuter directory (default build/permuter/<function>)")
     argv = sys.argv[1:]
     extra = argv[argv.index("--") + 1:] if "--" in argv else []
     args = p.parse_args(argv[: argv.index("--")] if "--" in argv else argv)
@@ -123,14 +148,16 @@ def main():
     subprocess.run(["ninja", str(src_obj.relative_to(ROOT))], cwd=ROOT, check=True)
     prefix, flags, src = compile_command(src_obj)
 
-    work = ROOT / "build" / "permuter" / args.function
-    shutil.rmtree(work, ignore_errors=True)
-    work.mkdir(parents=True)
+    work = Path(args.work_dir).resolve() if args.work_dir else ROOT / "build" / "permuter" / args.function
+    work.mkdir(parents=True, exist_ok=True)
+    for name in ("base.c", "compile.sh", "target.o", "settings.toml"):
+        (work / name).unlink(missing_ok=True)
 
     target = BUILD / "obj" / f"{args.unit}.o"
-    subprocess.run(["ninja", str(target.relative_to(ROOT))], cwd=ROOT, check=True)
+    if not target.is_file():
+        subprocess.run(["ninja", str(target.relative_to(ROOT))], cwd=ROOT, check=True)
     shutil.copy(target, work / "target.o")
-    dis = subprocess.run([str(OBJDUMP), "-dr", f"--disassemble={args.function}", str(target)], capture_output=True, text=True).stdout
+    dis = subprocess.run([str(OBJDUMP), "-dr", f"--disassemble={args.function}", str(src_obj)], capture_output=True, text=True).stdout
     called = set(re.findall(r"R_PPC_REL24\s+(\S+)", dis))
 
     pre = subprocess.run(prefix + flags + ["-E", src], cwd=ROOT, capture_output=True, text=True)
@@ -139,22 +166,64 @@ def main():
     lines = [l for l in pre.stdout.splitlines() if not re.match(r"\s*(#line|/\* #line)", l)]
     text = drop_asm_bodies("\n".join(lines), args.function)
     text = re.sub(r"_var_arg_typeof\s*\(([^()]*)\)", lambda m: str(va_arg_class(m.group(1))), text)
-    text = re.sub(r"^static\s+(?![^;{]*\()", "", text, flags=re.M)
+    text = re.sub(r"__declspec\s*\((?:[^()]|\([^()]*\))*\)\s*", "", text)
+    fixed = {}
+
+    def to_extern(m):
+        fixed[m.group(2)] = m.group(0).strip()
+        return f"extern {m.group(1).strip()} {m.group(2)}{m.group(3) or ''};"
+
     text = re.sub(
-        r"^static\s+(?!inline)(?=[^;{]*?\b(\w+)\s*\([^;{]*\)\s*\{)",
-        lambda m: m.group(0) if m.group(1) in called or m.group(1) == args.function else "static inline ",
+        r"^(?:extern\s+)?(?!case\b|default\b)([A-Za-z_][\w \t\*]*?[\s\*])(\w+)\s*(\[[^\]\n]*\])?\s*:\s*([^;=\n]*0x[^;=\n]*?)\s*;",
+        to_extern,
         text,
         flags=re.M,
     )
-    (work / "base.c").write_text(text)
-
+    text = re.sub(r"__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)\s*", "", text)
+    (work / "fixed.json").write_text(json.dumps(fixed))
     compile_sh = work / "compile.sh"
     compile_sh.write_text(
         "#!/bin/bash\n"
         f"cd {shlex.quote(str(ROOT))}\n"
-        f"exec {' '.join(shlex.quote(a) for a in prefix + flags)} -c \"$1\" -o \"$3\"\n"
+        'src="$1.mw.c"\n'
+        f"{shlex.quote(sys.executable)} -c {shlex.quote(RESTORE_FIXED)} {shlex.quote(str(work / 'fixed.json'))} \"$1\" \"$src\" || exit 1\n"
+        f"{' '.join(shlex.quote(a) for a in prefix + flags)} -c \"$src\" -o \"$3\"\n"
+        'status=$?\nrm -f "$src"\nexit $status\n'
     )
     compile_sh.chmod(0o755)
+
+    helper = re.compile(r"^static\s+(?!inline)(?=[^;{]*?\b(\w+)\s*\([^;{]*\)\s*\{)", re.M)
+    candidates = [n for n in dict.fromkeys(m.group(1) for m in helper.finditer(text)) if n not in called and n != args.function]
+    want = func_bytes(src_obj, args.function)
+
+    def render(marked):
+        return helper.sub(lambda m: "static inline " if m.group(1) in marked else m.group(0), text)
+
+    def diff_count(marked):
+        (work / "base.c").write_text(render(marked))
+        out = work / "check.o"
+        view = work / "check.c"
+        r = subprocess.run([str(VENV / "bin" / "python3"), "-c", PERMUTER_VIEW, str(work / "base.c"), args.function, str(view)], cwd=PERMUTER_DIR, capture_output=True)
+        if r.returncode == 0:
+            r = subprocess.run([str(compile_sh), str(view), "-o", str(out)], capture_output=True)
+        view.unlink(missing_ok=True)
+        got = func_bytes(out, args.function) if r.returncode == 0 else []
+        out.unlink(missing_ok=True)
+        if not got:
+            return 10**9
+        return sum(a != b for a, b in zip(got, want)) + abs(len(got) - len(want))
+
+    marked = set(candidates)
+    best = diff_count(marked)
+    while best:
+        trials = [(diff_count(marked - {n}), n) for n in sorted(marked)]
+        if not trials or min(trials)[0] >= best:
+            break
+        best, drop = min(trials)
+        marked.discard(drop)
+    (work / "base.c").write_text(render(marked))
+    if best:
+        print(f"warning: base differs from the current build in {best} instructions")
 
     (work / "settings.toml").write_text(
         f'func_name = "{args.function}"\n'
