@@ -51,22 +51,26 @@ void Photo::init(int w, int h)
 
 void Photo::grab(Gfx& gfx)
 {
-	int wait;
 	if (width != 320)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 83, "width == 320");
 	if (height != 224)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 84, "height == 224");
 	sys->getLog(0)->printf("Grabbing photo %dx%d.\n", width, height);
+	int x;
+	int iconY, iconX;
 	unsigned char* dst = new unsigned char[width * height * 3];
 	rawData = dst;
+	int y;
+	int columnStep;
+	int row, rowStep;
 
-	for (wait = 0; wait < 10; wait++)
+	for (int wait = 0; wait < 10; wait++)
 		gfx.waitDrawDone();
 
-	int columnStep = 640 / width;
-	int rowStep = 448 / height;
-	for (int y = 0; y < 448; y += rowStep) {
-		for (int x = 0; x < 640; x += columnStep) {
+	columnStep = 640 / width;
+	rowStep = 448 / height;
+	for (y = 0; y < 448; y += rowStep) {
+		for (x = 0; x < 640; x += columnStep) {
 			Colour pixel = gfx.getPixel(x, y);
 			dst[0] = pixel.r;
 			dst[1] = pixel.g;
@@ -74,11 +78,11 @@ void Photo::grab(Gfx& gfx)
 			dst += 3;
 		}
 	}
-	int row = 0;
-	for (int y = 0; y < 448; y += 14, row++) {
+	row = 0;
+	for (iconY = 0; iconY < 448; iconY += 14, row++) {
 		int col = 0;
-		for (int x = 0; x < 640; x += 20, col++) {
-			Colour pixel = gfx.getPixel(x, y);
+		for (iconX = 0; iconX < 640; iconX += 20, col++) {
+			Colour pixel = gfx.getPixel(iconX, iconY);
 			gfx.setPixel(pixel, col, row);
 		}
 	}
@@ -118,31 +122,32 @@ void logReadingPhoto(int width, int height)
 void Photo::readJPEG(Stream& stream, int size)
 {
 	MemStream decoded;
-	char highPadding[40];
 	decoded.allocate(320 * 224 * 3);
-	unsigned char* jpeg = 0;
-	int bytes = 0;
+	MemStream jpeg;
+	char padding[8];
 	if (size != 0) {
-		jpeg = new unsigned char[size];
-		bytes = size;
+		jpeg.allocate(size);
+	} else {
+		jpeg.buffer = 0;
+		jpeg.length = 0;
 	}
 	loaded = 0;
-	stream.read(jpeg, bytes);
+	stream.read(jpeg.buffer, jpeg.length);
 	if (!texture)
 		texture = sys->getGfx().createTexture(4, width, height, 0);
 
 	sys->resetHeap(2);
+	int columnSkip, rowSkip;
 	int previousHeap = sys->useHeap(2);
-	int result = read_JPEG(jpeg, bytes, decoded.buffer, decoded.length);
+	int result = read_JPEG(jpeg.buffer, jpeg.length, decoded.buffer, decoded.length);
 	sys->useHeap(previousHeap);
 	if (result) {
 		loaded = 1;
-		int columnSkip = (320 / width - 1) * 3;
-		int rowSkip = (224 / height - 1) * 960;
+		columnSkip = (320 / width - 1) * 3;
+		rowSkip = (224 / height - 1) * 960;
 		for (int y = 0; y < height; y++) {
 			for (int x = 0; x < width; x++) {
 				Colour colour;
-				char lowPadding[12];
 				colour.r = decoded.Stream::readByte();
 				colour.g = decoded.Stream::readByte();
 				colour.b = decoded.Stream::readByte();
@@ -154,7 +159,7 @@ void Photo::readJPEG(Stream& stream, int size)
 		}
 		texture->invalidate();
 	}
-	::operator delete(jpeg);
+	::operator delete(jpeg.buffer);
 	::operator delete(decoded.buffer);
 }
 
@@ -475,22 +480,20 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 
 void PhotoGameMode::drawPhoto(Gfx& gfx)
 {
-	if (photo.texture && loadedIndex >= 0) {
+	Photo& current = photo;
+	if (current.texture && loadedIndex >= 0) {
 		Material image;
-		image.addTexture(photo.texture);
+		image.addTexture(current.texture);
 		image.mode = 2;
 		gfx.useMaterial(&image);
-		gfx.drawRectangle(160.0f, 112.0f, photo.width, photo.height);
+		gfx.drawRectangle(160.0f, 112.0f, current.width, current.height);
 
 		Material frame;
 		gfx.useMaterial(&frame);
-		Colour colour;
 		for (int i = 0; i < 8; i++) {
-			int extraSize = i * 2;
 			int shade = 255 - i * 32;
-			colour.set(shade, shade, shade, 255);
-			gfx.setColour(colour);
-			gfx.drawFrame(160 - i, 112 - i, photo.width + extraSize, photo.height + extraSize);
+			gfx.setColour(Colour(shade, shade, shade, 255));
+			gfx.drawFrame(160 - i, 112 - i, current.width + 2 * i, current.height + 2 * i);
 		}
 	} else {
 		sys->showMsg("No file");
@@ -510,12 +513,12 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 	if (selection != next) {
 		sndMgr->playFX(0, false, 0);
 		selection = next;
-		tryLoad(&photo, thumbnails[selection].fileIndex);
+		tryLoad(&current, thumbnails[selection].fileIndex);
 	}
 
 	if ((controller->buttons & 0x400) && loadedIndex >= 0) {
 		if (sys->askMsg(44, 0) != 0) {
-			sys->deleteCardFile(photo.file.name);
+			sys->deleteCardFile(current.file.name);
 			sys->showMsg(30, 120);
 			startLoadThumbs();
 			if (count == 0) {
