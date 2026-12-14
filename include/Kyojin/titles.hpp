@@ -26,6 +26,7 @@ public:
 
 	Texture* background;
 	Texture* items;
+	int pad48;
 };
 
 class FormatGameMode : public BasicGameMode {

@@ -1,6 +1,6 @@
 #include "Kyojin/THPSimple.hpp"
+#include "Kyojin/cubesys.hpp"
 #include "Kyojin/filestream.hpp"
-#include "Kyojin/sys.hpp"
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
@@ -14,24 +14,6 @@ public:
 	u32 pressed;
 };
 
-class CubeSys : public Sys {
-public:
-	int useHeap(int);
-	void resetHeap(int);
-	TimeString getTimeStr(int, long long);
-	CardFileInfo getCardFileInfo(int);
-	int getCardStatus(int);
-	void* getTempBuf(int);
-	TxtStream* getLog(int);
-	Stream* openDVDFile(char*, int);
-	void update();
-	int checkDisk(bool);
-	Controller* getController(int);
-
-private:
-	u8 _state[0x2C980 - sizeof(Sys)];
-};
-
 class CubeGfx {
 public:
 	void startDraw();
@@ -43,7 +25,6 @@ public:
 };
 
 extern CubeGfx cubeGfx;
-extern CubeSys cubeSys;
 
 extern "C" void _error(char*);
 

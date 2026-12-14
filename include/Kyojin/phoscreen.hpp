@@ -60,7 +60,7 @@ public:
 	int pad44;
 	Photo photo;
 	Photo thumbnails[12];
-	char pad590[0x30];
+	unsigned long long pad590[6];
 	int loadedIndex;
 	int selection;
 	int count;

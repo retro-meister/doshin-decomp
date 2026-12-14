@@ -52,7 +52,7 @@ public:
 	virtual int keyState(char);
 	virtual void update();
 	virtual void updateGame();
-	virtual void changeDir(char*);
+	virtual int changeDir(char*);
 	virtual void getHeapInfo(int, int*, int*);
 	virtual void* getTempBuf(int) = 0;
 	virtual Gfx& getGfx();

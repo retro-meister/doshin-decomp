@@ -11,6 +11,14 @@ class Texture;
 
 class MonumentGameMode : public BasicGameMode {
 public:
+	MonumentGameMode()
+	{
+		selection = 0;
+		loveMask = 0xFFFFF;
+		hateMask = 0xFFFFF;
+		padF0 = 0;
+	}
+
 	virtual bool init(int);
 	virtual void initGfx(Gfx&);
 	virtual void draw(Gfx&);

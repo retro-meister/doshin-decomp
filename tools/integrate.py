@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Squash-merge an agent branch into main: rule checks, DOL check, class sizes, progress map, push."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPORT = ROOT / "build" / "GKDP01" / "report.json"
+CODE_RE = re.compile(r"^(src|include)/.*\.(c|cpp|h|hpp)$")
+LIB_RE = re.compile(r"^libs/.*\.(c|cpp|cp|h|hpp|s)$")
+RULES = [
+    (re.compile(r"//|/\*"), "comment"),
+    (re.compile(r"\bvolatile\b"), "volatile"),
+    (re.compile(r"\basm\b|__asm"), "asm"),
+    (re.compile(r"#\s*pragma"), "pragma"),
+    (re.compile(r"force_active"), "force_active"),
+]
+BAD_MSG = re.compile(r"co-authored-by|claude|anthropic|generated with", re.I)
+
+
+def run(*cmd, check=True, capture=True):
+    r = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=capture)
+    if check and r.returncode:
+        sys.exit(f"command failed: {' '.join(cmd)}\n{r.stdout or ''}{r.stderr or ''}")
+    return r
+
+
+def git(*args, check=True):
+    return run("git", *args, check=check).stdout
+
+
+def strip_strings(line):
+    return re.sub(r'"(\\.|[^"\\])*"|\'(\\.|[^\'\\])*\'', '""', line)
+
+
+def rule_check(branch):
+    problems = []
+    diff = git("diff", "-U0", f"main...{branch}")
+    path = None
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+            continue
+        if not path or not line.startswith("+") or line.startswith("+++"):
+            continue
+        if not (CODE_RE.match(path) or LIB_RE.match(path) or path == "configure.py"):
+            continue
+        text = strip_strings(line[1:])
+        for rx, what in RULES:
+            if path == "configure.py" and what in ("comment", "volatile", "asm"):
+                continue
+            if rx.search(text):
+                problems.append(f"{what}: {path}: {line[1:].strip()}")
+    for name in git("diff", "--name-only", "--diff-filter=A", f"main...{branch}").split():
+        if name.endswith(".md") or Path(name).name in (".env", "credentials.json"):
+            problems.append(f"added file not allowed: {name}")
+    for msg in git("log", "--format=%B%x00", f"main..{branch}").split("\0"):
+        if BAD_MSG.search(msg):
+            problems.append(f"commit message: {msg.strip().splitlines()[0] if msg.strip() else msg!r}")
+    return problems
+
+
+def unit_scores():
+    try:
+        rep = json.loads(REPORT.read_text())
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for u in rep.get("units", []):
+        fns = [f for f in u.get("functions", []) if int(f.get("size", 0)) > 0]
+        out[u["name"].split("/", 1)[-1]] = (
+            sum(1 for f in fns if f.get("fuzzy_match_percent", 0) >= 100),
+            len(fns),
+            bool(u.get("metadata", {}).get("complete")),
+        )
+    return out
+
+
+def abort_merge():
+    run("git", "reset", "--hard", "HEAD", check=False)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("branch")
+    ap.add_argument("-m", "--message", help="commit message (short one-liner)")
+    ap.add_argument("--check", action="store_true", help="only run the rule check")
+    ap.add_argument("--force", action="store_true", help="merge despite rule-check findings")
+    ap.add_argument("--no-push", action="store_true")
+    args = ap.parse_args()
+
+    if git("rev-parse", "--abbrev-ref", "HEAD").strip() != "main":
+        sys.exit("not on main")
+    if git("status", "--porcelain", "--untracked-files=no").strip():
+        sys.exit("main has uncommitted changes")
+    if not git("log", "--oneline", f"main..{args.branch}").strip():
+        sys.exit(f"{args.branch} has nothing new for main")
+
+    problems = rule_check(args.branch)
+    for p in problems:
+        print("RULE", p)
+    if args.check:
+        return 1 if problems else 0
+    if problems and not args.force:
+        sys.exit("rule check failed (review, then --force if they are fine)")
+    if not args.message:
+        sys.exit("need -m")
+    if BAD_MSG.search(args.message):
+        sys.exit("commit message must not carry attribution")
+
+    before = unit_scores()
+    r = run("git", "merge", "--squash", args.branch, check=False)
+    conflicts = [l[3:] for l in git("status", "--porcelain").splitlines() if l[:2] in ("UU", "AA", "DU", "UD")]
+    if "docs/progress-map.svg" in conflicts:
+        git("checkout", "--ours", "docs/progress-map.svg")
+        git("add", "docs/progress-map.svg")
+        conflicts.remove("docs/progress-map.svg")
+    if conflicts or (r.returncode and not git("diff", "--cached", "--name-only").strip()):
+        abort_merge()
+        sys.exit("merge conflicts, agent must merge main first: " + ", ".join(conflicts) + (r.stdout or "") + (r.stderr or ""))
+
+    run(sys.executable, "configure.py")
+    (ROOT / "build" / "GKDP01" / "ok").unlink(missing_ok=True)
+    b = run("ninja", check=False)
+    if b.returncode or "DolphinDefault.dol: OK" not in (b.stdout + b.stderr):
+        tail = "\n".join((b.stdout + b.stderr).splitlines()[-15:])
+        abort_merge()
+        sys.exit(f"DOL check failed, merge undone\n{tail}")
+    c = run(sys.executable, "tools/classsizes.py", check=False)
+    if c.returncode:
+        print(c.stdout)
+        abort_merge()
+        sys.exit("class size check failed, merge undone")
+
+    run(sys.executable, "tools/progress.py")
+    git("add", "-A", "src", "include", "libs", "config", "configure.py", "tools", "docs/progress-map.svg")
+    git("commit", "-qm", args.message)
+    if not args.no_push:
+        git("push", "-q")
+
+    after = unit_scores()
+    print(git("log", "--oneline", "-1").strip(), "| DOL OK")
+    for name in sorted(after):
+        a, b0 = after[name], before.get(name, (0, 0, False))
+        if a[:3] != b0[:3]:
+            link = " LINKED" if a[2] and not b0[2] else ""
+            print(f"  {name}: {b0[0]}/{b0[1]} -> {a[0]}/{a[1]}{link}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

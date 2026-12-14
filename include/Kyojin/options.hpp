@@ -1,6 +1,8 @@
 #ifndef KYOJIN_OPTIONS_HPP
 #define KYOJIN_OPTIONS_HPP
 
+class Stream;
+
 struct Path {
 	Path() { str[0] = 0; }
 
@@ -12,6 +14,8 @@ public:
 	Path getLangDir(char*);
 	void configure();
 	void setDefaults();
+	void read(Stream*);
+	void write(Stream*);
 
 	bool stereo;
 	bool rumble;

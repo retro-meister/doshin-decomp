@@ -20,8 +20,6 @@
 extern unsigned int monumentsLove[];
 extern unsigned int monumentsHate[];
 extern int monumentOrder2[];
-extern int allStatsOR(int);
-extern Stats* getGameStats(bool);
 
 inline void ShapeNode::drawAt(Gfx& gfx, Vector3 pos, float angle, float scale)
 {

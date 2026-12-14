@@ -32,11 +32,22 @@ public:
 	virtual void onMenu(int) {}
 	virtual void draw(Gfx&) {}
 
-	void go();
+	int go();
 
 	Menu* menu;
 	Window* window;
 	Fader fader;
+};
+
+class MainGameMode : public GameMode {
+public:
+	virtual void procEvent(int);
+	virtual bool isDebugMode();
+
+	bool init(int);
+	int go();
+
+	char pad10[0x14];
 };
 
 extern GameMode* currGameMode;

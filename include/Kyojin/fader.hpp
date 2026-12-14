@@ -7,7 +7,7 @@ class Fader : public Node {
 public:
 	Fader()
 	{
-		time = 0;
+		resetTimer();
 		total = 0;
 		colour = 0;
 	}
@@ -25,6 +25,9 @@ public:
 	int colour;
 	int time;
 	int total;
+
+private:
+	void resetTimer() { off(); }
 };
 
 #endif

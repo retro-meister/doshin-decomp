@@ -30,7 +30,9 @@ public:
 extern Stats gameStats[50];
 extern Stats* stats;
 
-extern Stats* getGameStats(bool);
+extern void getGameStats(bool);
+extern int allStatsOR(int);
+extern bool gameStatsLoaded;
 extern void clearGameStats();
 
 #endif

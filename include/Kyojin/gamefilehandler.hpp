@@ -13,8 +13,9 @@ public:
 	void setMap(Map*);
 	void setBannerLang();
 
-	Map* map;
-	int pad8C[3];
+	Map* saveMap;
+	bool optionsOnly;
+	long long loadedCardID;
 };
 
 extern GameFileHandler gameFile;

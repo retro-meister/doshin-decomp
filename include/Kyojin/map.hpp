@@ -9,6 +9,7 @@
 class Gfx;
 class Object;
 class Plane;
+class Stream;
 class Texture;
 
 class Map {
@@ -24,6 +25,8 @@ public:
 	void moveVertex(float, float, float);
 	void colourVertex(int, int, int, int);
 	Object* createObject(int, float, float);
+	void loadOverlay(Stream*);
+	void saveOverlay(Stream*);
 
 	char pad0[0xc1c];
 	Texture* skirtTex;
