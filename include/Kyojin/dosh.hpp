@@ -38,7 +38,7 @@ public:
 	void checkCrush();
 	void releaseHold(bool);
 	void pickup(Object*);
-	bool facePickup(bool);
+	Object* facePickup(bool);
 	Object* findPickup(Vector3&);
 
 	void s_waitCam();
