@@ -633,7 +633,7 @@ config.libs = [
             LibObject(Matching, "charPipeline/texPalette/texPalette.c", "dolphin", "charPipeline/texPalette/texPalette.c"),
             LibObject(Matching, "charPipeline/lighting/light.c", "dolphin", "charPipeline/lighting/light.c"),
             LibObject(Matching, "charPipeline/geoPalette/geoPalette.c", "dolphin", "charPipeline/geoPalette/geoPalette.c"),
-            LibObject(NonMatching, "charPipeline/geoPalette/displayObject.c", "dolphin", "charPipeline/geoPalette/displayObject.c"),
+            LibObject(Matching, "charPipeline/geoPalette/displayObject.c", "dolphin", "charPipeline/geoPalette/displayObject.c"),
             LibObject(NonMatching, "charPipeline/skinning/SKNControl.c", "dolphin", "charPipeline/skinning/SKNControl.c", extra_cflags=["-inline deferred"]),
             LibObject(Matching, "charPipeline/skinning/SKNMath.c", "dolphin", "charPipeline/skinning/SKNMath.c"),
             LibObject(Matching, "charPipeline/skinning/SKNStats.c", "dolphin", "charPipeline/skinning/SKNStats.c"),
