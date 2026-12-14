@@ -1,12 +1,19 @@
 #ifndef KYOJIN_WINDOW_HPP
 #define KYOJIN_WINDOW_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 class Camera;
 class Gfx;
 class Node;
 
 class Window {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	Window(int x_, int y_, int w_, int h_)
 	{
 		scene = 0;

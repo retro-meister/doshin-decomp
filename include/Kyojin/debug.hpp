@@ -1,6 +1,10 @@
 #ifndef KYOJIN_DEBUG_HPP
 #define KYOJIN_DEBUG_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/colour.hpp"
 
 class Gfx;
@@ -36,6 +40,9 @@ public:
 
 class TimerView {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	TimerView()
 	{
 		for (int i = 0; i < 32; i++) {

@@ -1,12 +1,19 @@
 #ifndef KYOJIN_TEXTURE_HPP
 #define KYOJIN_TEXTURE_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 class Gfx;
 class Colour;
 class Stream;
 
 class Texture {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	struct Tile {
 		void set(int i, int l, int t, int r, int b)
 		{

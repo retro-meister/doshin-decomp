@@ -69,7 +69,11 @@ EXTERN(void) jpeg_make_d_derived_tbl
  * necessary.
  */
 
+#ifdef TARGET_PC
+typedef unsigned int bit_buf_type;
+#else
 typedef INT32 bit_buf_type;	/* type of bit-extraction buffer */
+#endif
 #define BIT_BUF_SIZE  32	/* size of buffer in bits */
 
 /* If long is > 32 bits on your machine, and shifting/masking longs is

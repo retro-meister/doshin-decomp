@@ -4,12 +4,6 @@
 #include <SDL3/SDL.h>
 #include "pc_platform.h"
 
-#ifdef VERSION_PAL
-#define FRAME_RATE 50
-#else
-#define FRAME_RATE 60
-#endif
-
 static u32 retraces;
 static VIRetraceCallback preRetrace;
 
@@ -28,12 +22,15 @@ void VIWaitForRetrace(void)
 	static Uint64 next;
 	if (active)
 		aurora_end_frame();
-	Uint64 now = SDL_GetTicksNS();
-	if (next > now)
-		SDL_DelayPrecise(next - now);
-	else if (now - next >= SDL_NS_PER_SECOND / FRAME_RATE)
-		next = now;
-	next += SDL_NS_PER_SECOND / FRAME_RATE;
+	if (!doshin_uncapped) {
+		Uint64 now = SDL_GetTicksNS();
+		if (next > now)
+			SDL_DelayPrecise(next - now);
+		else if (now - next >= SDL_NS_PER_SECOND / DOSHIN_HZ)
+			next = now;
+		next += SDL_NS_PER_SECOND / DOSHIN_HZ;
+	}
+	doshin_debug_frame(retraces);
 	do {
 		const AuroraEvent* event = aurora_update();
 		for (; event && event->type != AURORA_NONE; event++) {

@@ -523,7 +523,11 @@ void CubeSys::update()
 		sndMgr->update();
 	}
 	time = OSGetTime();
+#ifdef TARGET_PC
+	doshin_read_pad(pads);
+#else
 	PADRead(pads);
+#endif
 	PADClamp(pads);
 	controllers[0].update(&pads[0]);
 	updateGame();
@@ -531,6 +535,9 @@ void CubeSys::update()
 
 void CubeSys::updateGame()
 {
+#ifdef TARGET_PC
+	doshin_count_update();
+#endif
 	controllers[0].updateRumble();
 	frame++;
 }
@@ -790,6 +797,12 @@ void CubeSys::initGame()
 	sys->getLog(0)->printf("CubeSys::initGame()\n");
 	KYOJIN_LOG_INIT("DVD Cancel\n");
 	DVDCancelAll();
+#ifdef TARGET_PC
+	for (auto& file : files) {
+		if (file.mode != 4)
+			file.close();
+	}
+#endif
 	KYOJIN_LOG_INIT("DVD Cancel OK\n");
 	PADControlMotor(0, 2);
 	mainHeap.reset();
@@ -811,6 +824,11 @@ void CubeSys::initGame()
 		sprintf(name, "Timer%d", i);
 		OSInitStopwatch(&timers[i], name);
 	}
+#ifdef TARGET_PC
+	VIWaitForRetrace();
+	VIWaitForRetrace();
+	frameTicks = OS_TIME_SPEED / DOSHIN_HZ;
+#else
 	OSStopwatch sw;
 	OSInitStopwatch(&sw, "");
 	VIWaitForRetrace();
@@ -818,6 +836,7 @@ void CubeSys::initGame()
 	VIWaitForRetrace();
 	OSStopStopwatch(&sw);
 	frameTicks = OSCheckStopwatch(&sw);
+#endif
 	update();
 	KYOJIN_LOG_INIT("initGame() OK\n");
 }
@@ -1454,7 +1473,11 @@ static void drawLog()
 	cubeGfx.endDraw();
 	cubeGfx.endFrame();
 	do {
+#ifdef TARGET_PC
+		doshin_read_pad(pad);
+#else
 		PADRead(pad);
+#endif
 		VIWaitForRetrace();
 	} while (pad[0].button == 0);
 	cubeGfx.startDraw();

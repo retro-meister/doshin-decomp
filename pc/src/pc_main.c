@@ -36,6 +36,7 @@ static bool loadEmbeddedTextures(void)
 
 static void shutdownGame(void)
 {
+	doshin_debug_shutdown();
 	if (sndIsInstalled())
 		sndQuit();
 	aurora_dvd_close();
@@ -78,6 +79,7 @@ int main(int argc, char* argv[])
 	}
 	AuroraConfig config = {
 		.appName = "Doshin the Giant",
+		.userPath = getenv("DOSHIN_USER_PATH"),
 		.logCallback = logCallback,
 		.emulateXfb = true,
 		.windowWidth = 960,
@@ -85,6 +87,8 @@ int main(int argc, char* argv[])
 		.mem1Size = MEM1_DEFAULT_SIZE,
 		.mem2Size = ARAM_DEFAULT_SIZE,
 	};
+	if (getenv("DOSHIN_HEADLESS") && atoi(getenv("DOSHIN_HEADLESS")))
+		config.surface.type = AURORA_SURFACE_HEADLESS;
 	aurora_initialize(argc, argv, &config);
 	if (path ? !aurora_dvd_open(path) :
 	    !aurora_dvd_open("orig/" DOSHIN_VERSION "/disc.rvz") && !aurora_dvd_open(DOSHIN_DEFAULT_DVD)) {
@@ -93,6 +97,7 @@ int main(int argc, char* argv[])
 		aurora_shutdown();
 		return EXIT_FAILURE;
 	}
+	doshin_debug_init();
 	int result = runGame();
 	shutdownGame();
 	return result;

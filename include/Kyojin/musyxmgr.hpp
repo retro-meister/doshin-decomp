@@ -2,6 +2,9 @@
 #define KYOJIN_MUSYXMGR_HPP
 
 #include "Kyojin/filestream.hpp"
+#ifdef TARGET_PC
+#include <atomic>
+#endif
 
 class ARAMStream;
 class Object;
@@ -56,6 +59,9 @@ public:
 		Playing,
 		Draining,
 		BufferPending,
+#ifdef TARGET_PC
+		BufferReady,
+#endif
 		FadingOut,
 		Paused
 	};
@@ -79,7 +85,12 @@ public:
 	int halfSamples;
 	unsigned int stream;
 	MemStream data;
+#ifdef TARGET_PC
+	std::atomic<State> state;
+	bool readPending = false;
+#else
 	State state;
+#endif
 	int volume;
 	int pan;
 	int targetVolume;

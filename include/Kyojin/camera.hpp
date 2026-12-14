@@ -1,10 +1,17 @@
 #ifndef KYOJIN_CAMERA_HPP
 #define KYOJIN_CAMERA_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/matrix.hpp"
 
 class Camera {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	Matrix proj;
 	Matrix view;
 	int type;

@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "wav.h"
 #include <SDL3/SDL.h>
 #include <musyx/musyx.h>
 #include <stdio.h>
@@ -37,31 +38,6 @@ cleanup:
   return ok;
 }
 
-static void write16(FILE* file, u16 x) {
-  fputc(x & 255, file);
-  fputc(x >> 8, file);
-}
-
-static void write32(FILE* file, u32 x) {
-  write16(file, (u16)x);
-  write16(file, (u16)(x >> 16));
-}
-
-static void header(FILE* file, u32 bytes) {
-  fwrite("RIFF", 1, 4, file);
-  write32(file, 36 + bytes);
-  fwrite("WAVEfmt ", 1, 8, file);
-  write32(file, 16);
-  write16(file, 1);
-  write16(file, 2);
-  write32(file, PC_AUDIO_RATE);
-  write32(file, PC_AUDIO_RATE * 4);
-  write16(file, 4);
-  write16(file, 16);
-  fwrite("data", 1, 4, file);
-  write32(file, bytes);
-}
-
 static bool play(u16 id, u8 volume, u8 pan) {
   u32 voice = sndFXStartEx(id, 127, 64, 0);
   if (voice == SND_ID_ERROR) {
@@ -86,7 +62,7 @@ static bool run(const char* root, FILE* file, int seconds, bool verify) {
     return false;
   printf("Loaded 20 banks, playing bg0001l/r (198/199) and effects 0, 1, 2\n");
   if (file)
-    header(file, seconds * PC_AUDIO_RATE * 4);
+    wavHeader(file, seconds * PC_AUDIO_RATE * 4);
   unsigned peak[2] = {0};
   Uint64 start = SDL_GetTicks();
   for (int tick = 0; tick < seconds * 200; ++tick) {

@@ -74,16 +74,28 @@ Map::Map(int n, int s, Camera* cam)
 		blocks[i].geo = 0;
 	}
 	blocks[64].visible = 1;
+#ifdef TARGET_PC
+	vertexColourData = doshin_array<unsigned short>(grain * grain);
+#else
 	vertexColourData = new unsigned short[grain * grain];
+#endif
 	for (int i = 0; i < grain * grain; i++) {
 		vertexColourData[i] = 0;
 	}
+#ifdef TARGET_PC
+	treasure = doshin_array<unsigned char>(grain * grain / 8 / 4);
+#else
 	treasure = new unsigned char[grain * grain / 8 / 4];
+#endif
 	for (int i = 0; i < grain * grain / 8 / 4; i++) {
 		treasure[i] = 0;
 	}
 	createPoints();
+#ifdef TARGET_PC
+	surface.objects = doshin_array<Object*>(128);
+#else
 	surface.objects = new Object*[128];
+#endif
 	surface.capacity = 128;
 	surface.numObjects = 0;
 }
@@ -1112,10 +1124,17 @@ void Map::createPoints()
 	int count = n * n;
 	points = new VtxBuffer;
 	numPoints = count;
+#ifdef TARGET_PC
+	Vector3* v = doshin_array<Vector3>(count);
+	Colour* c1 = doshin_array<Colour>(count);
+	Colour* c2 = doshin_array<Colour>(count);
+	Vector3* normals = doshin_array<Vector3>(count);
+#else
 	Vector3* v = new Vector3[count];
 	Colour* c1 = new Colour[count];
 	Colour* c2 = new Colour[count];
 	Vector3* normals = new Vector3[count];
+#endif
 	{
 		VtxBuffer* buffer = points;
 		buffer->pos = v;
@@ -1242,7 +1261,11 @@ void Map::drawShadow(Gfx& gfx, float x, float z)
 Geo* Map::createGeo(Gfx& gfx, int start, int w, int h, int step, bool dynamic)
 {
 	int vlen = (h - 1) * (2 * (w * stride) + 1) + 1;
+#ifdef TARGET_PC
+	short* indices = doshin_array<short>(vlen + stride);
+#else
 	short* indices = new short[vlen + stride];
+#endif
 	Geo* geo = gfx.createGeo();
 	geo->primType = 2;
 	geo->sharedIndex = true;
@@ -1262,7 +1285,11 @@ Geo* Map::createGeo(Gfx& gfx, int start, int w, int h, int step, bool dynamic)
 	}
 	if (!geo->dynamic) {
 		gfx.compileGeo(geo);
+#ifdef TARGET_PC
+		doshin_free(indices);
+#else
 		delete[] indices;
+#endif
 		geo->indices = 0;
 		geo->numIndices = 0;
 	}

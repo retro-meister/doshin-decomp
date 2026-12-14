@@ -1,6 +1,7 @@
 #include "Kyojin/THPSimple.hpp"
 #ifdef TARGET_PC
 #include "audio.h"
+#include <atomic>
 #endif
 #ifdef VERSION_JP
 #include "Kyojin/cubesys.hpp"
@@ -397,7 +398,18 @@ BOOL THPSimpleSetBuffer(void* buffer)
 #include "THPReadFrame.inc"
 #endif
 
+#ifdef TARGET_PC
+static std::atomic<s32> movieReadResult;
+
+static void __THPSimpleDVDCallback(s32 result, DVDFileInfo*)
+{
+	movieReadResult = result;
+}
+
+static void finishMovieRead(s32 result)
+#else
 static void __THPSimpleDVDCallback(s32 result, DVDFileInfo* fileInfo)
+#endif
 {
 	if (result == -1) {
 		SimpleControl.dvdError = 1;
@@ -439,6 +451,9 @@ BOOL THPSimplePreLoad(BOOL loop)
 	s32 nextIndex;
 
 	if (SimpleControl.open != 0 && SimpleControl.loading == 0) {
+#ifdef TARGET_PC
+		movieReadResult = 0;
+#endif
 		count = 10;
 		if (loop == 0 && SimpleControl.header.numFrames < 10) {
 			count = SimpleControl.header.numFrames;
@@ -542,6 +557,12 @@ s32 THPSimpleDecode(void)
 	s32 samples;
 	s32 readInterrupts;
 
+#ifdef TARGET_PC
+	if (s32 result = movieReadResult.exchange(0))
+		finishMovieRead(result);
+	if (SimpleControl.dvdError)
+		return 1;
+#endif
 	if (SimpleControl.readBuffers[SimpleControl.decodeIndex].full != 0) {
 		sizes = SimpleControl.readBuffers[SimpleControl.decodeIndex].data + 2;
 		data = (u8*) (&SimpleControl.readBuffers[SimpleControl.decodeIndex].data[SimpleControl.components.count] + 2);

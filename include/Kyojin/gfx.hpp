@@ -1,6 +1,10 @@
 #ifndef KYOJIN_GFX_HPP
 #define KYOJIN_GFX_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/colour.hpp"
 
 class Camera;
@@ -15,6 +19,9 @@ class Vector3;
 
 class VtxBuffer {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	VtxBuffer()
 	{
 		pos = 0;
@@ -55,6 +62,9 @@ struct Font {
 
 class Geo {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	Geo();
 
 	bool sharedIndex;

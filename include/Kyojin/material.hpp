@@ -1,12 +1,19 @@
 #ifndef KYOJIN_MATERIAL_HPP
 #define KYOJIN_MATERIAL_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/colour.hpp"
 
 class Texture;
 
 class Material {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	int mode;
 	int type;
 	int blend;

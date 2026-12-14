@@ -1,6 +1,10 @@
 #ifndef KYOJIN_FILESTREAM_HPP
 #define KYOJIN_FILESTREAM_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/stream.hpp"
 
 #include <string.h>
@@ -42,7 +46,11 @@ public:
 
 	void allocate(int bytes)
 	{
+#ifdef TARGET_PC
+		buffer = doshin_array<unsigned char>(bytes);
+#else
 		buffer = new unsigned char[bytes];
+#endif
 		length = bytes;
 		position = 0;
 	}

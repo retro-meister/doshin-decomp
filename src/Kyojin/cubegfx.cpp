@@ -2,6 +2,7 @@
 
 #ifdef TARGET_PC
 #include <pc_gx.h>
+#include <pc_platform.h>
 #endif
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
@@ -45,7 +46,7 @@ inline void CPDataFileMgr::release()
 {
 	for (int i = 0; i < numFiles; i++) {
 #ifdef TARGET_PC
-		delete[] files[i]->contents.buffer;
+		doshin_free(files[i]->contents.buffer);
 		files[i]->contents.buffer = nullptr;
 #else
 		if (!used[i]) {
@@ -5332,6 +5333,9 @@ void CubeGfx::endFrame()
 	} else {
 		setZFunc(0);
 	}
+#ifdef TARGET_PC
+	doshin_capture();
+#endif
 	GXCopyDisp(drawFB->ptr, GX_TRUE);
 #ifdef TARGET_PC
 	drawDoneCallback();

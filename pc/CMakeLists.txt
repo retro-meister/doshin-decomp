@@ -42,7 +42,7 @@ if (DOSHIN_VERSION STREQUAL "GKDJ01")
   list(FILTER GAME EXCLUDE REGEX "/msgdata(EU)?\\.cpp$")
 endif ()
 
-add_executable(doshin src/pc_main.c sdk/font.cpp sdk/input.cpp sdk/os.c sdk/stubs.c sdk/vi.c
+add_executable(doshin src/pc_main.c sdk/debug.cpp sdk/heap.cpp sdk/font.cpp sdk/input.cpp sdk/os.c sdk/stubs.c sdk/vi.c
   ${ROOT}/libs/dolphin/src/support/List.c ${ROOT}/libs/dolphin/src/support/Tree.c
   ${ROOT}/libs/dolphin/src/support/string.c ${GAME} ${PIPELINE} ${JPEG})
 target_sources(doshin PRIVATE sdk/gx.cpp)

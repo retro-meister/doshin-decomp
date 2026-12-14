@@ -1,6 +1,12 @@
 #include "Kyojin/musyxmgr.hpp"
 #ifdef TARGET_PC
 #include "audio.h"
+#include "pc_platform.h"
+
+struct AudioLock {
+	AudioLock() { pcAudioLock(); }
+	~AudioLock() { pcAudioUnlock(); }
+};
 #endif
 
 #include "Kyojin/aramstream.hpp"
@@ -36,7 +42,11 @@ static const int bg2012Volume = 80;
 #else
 static const float maxDistance = 7000.0f;
 static const int fadeStep = 8;
+#ifdef TARGET_PC
+static const int streamFlags = SND_STREAM_ADPCM | SND_STREAM_INACTIVE | SND_STREAM_MANUALARAMUPD;
+#else
 static const int streamFlags = SND_STREAM_ADPCM;
+#endif
 static const int bg2012Volume = 127;
 #endif
 
@@ -115,6 +125,9 @@ static inline void playGroupImmediately(SndGroup& group, float gain, int pan)
 {
 	group.fading = false;
 	int volume = 127.0f * gain;
+#ifdef TARGET_PC
+	group.volume = volume;
+#endif
 	group.play(volume, pan);
 }
 
@@ -147,9 +160,17 @@ inline void SndStream::close()
 
 inline void SndStream::deactivate()
 {
+#ifdef TARGET_PC
+	AudioLock lock;
+	readPending = false;
+#endif
 	state = Idle;
 	sndStreamDeactivate(stream);
+#ifdef TARGET_PC
+	OSReport("Stream deactivate\n");
+#else
 	sys->getLog(0)->printf("Stream deactivate\n");
+#endif
 }
 
 inline void SndStream::mix(int vol)
@@ -159,6 +180,11 @@ inline void SndStream::mix(int vol)
 
 inline void SndStream::stop(bool immediate)
 {
+#ifdef TARGET_PC
+	AudioLock lock;
+	if (state == HeaderPending || state == BufferPending || state == BufferReady || volume == 0)
+		immediate = true;
+#endif
 	if (state != Idle) {
 		if (immediate) {
 			sndStreamMixParameterEx(stream, 0, 0, 0, 0, 0);
@@ -184,6 +210,17 @@ inline void SndStream::start()
 
 void MusyxMgr::update()
 {
+#ifdef TARGET_PC
+	{
+		AudioLock lock;
+		for (int i = 0; i < 3; ++i) {
+			if (streams[i].readPending && streams[i].file->checkRead()) {
+				streams[i].readPending = false;
+				SndStream::readCallback(i);
+			}
+		}
+	}
+#endif
 	if (!paused) {
 		for (int i = 1; i < 20; i++) {
 			if (groups[i].fading)
@@ -198,6 +235,10 @@ void MusyxMgr::init()
 	environmentGroup = 0;
 	environmentStream = 0;
 	stereo = true;
+#ifdef TARGET_PC
+	for (auto& effect : effects)
+		effect = SND_ID_ERROR;
+#endif
 	SND_HOOKS hooks = {sndAlloc, sndFree};
 	sndSetHooks(&hooks);
 	sndInit(64, 0, 60, 1, 0, 0xffbb00);
@@ -298,18 +339,33 @@ void SndStream::readCallback(int user)
 		checkSndStreamFile(s->file);
 		s->writeHalf = 1;
 		s->startOffset = 96;
+#ifdef TARGET_PC
+		s->fileBytes = OSRoundUp32B(s->file->getLength());
+#else
 		s->fileBytes = s->file->getLength();
+#endif
 		s->position = s->startOffset;
 		int bytes = s->bufLen;
+#ifdef TARGET_PC
+		if (bytes + s->position > s->fileBytes)
+			bytes = s->fileBytes - s->position;
+		s->readPending = true;
+#else
 		if (bytes + s->position > s->file->getLength())
 			bytes = (s->file->getLength() - s->position) & ~31;
+#endif
 		s->file->readBytesASync(s->position, s->buf, bytes);
 		s->position += bytes;
 		break;
 	}
 	case BufferPending:
 		if (s->partner) {
+#ifdef TARGET_PC
+			s->state = BufferReady;
+			if (s->partner->state == BufferReady) {
+#else
 			if (s->partner->state == BufferPending) {
+#endif
 				s->start();
 				s->partner->start();
 			}
@@ -377,6 +433,10 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 		if (static_cast<char>(s->buf[s->bufLen]) != 0x69 || static_cast<char>(s->buf[s->bufLen + 1]) != 0x69)
 			KYOJIN_LOG_ASSERT("sound.cpp", 301, 292,
 			                  "(s->buf[s->bufLen] == 0x69) && (s->buf[s->bufLen+1] == 0x69)");
+#ifdef TARGET_PC
+		if (s->readPending)
+			return 0;
+#endif
 		if (len1 + len2 < result)
 			return 0;
 
@@ -388,6 +448,9 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 		unsigned char* dst = s->writeHalf ? s->buf + s->halfBytes : s->buf;
 		if (bytes > 0) {
 			memset(dst, 0, s->halfBytes);
+#ifdef TARGET_PC
+			s->readPending = true;
+#endif
 			if (s->file->readBytesASync(s->position, dst, bytes))
 				s->position += bytes;
 		} else {
@@ -445,8 +508,16 @@ bool SndStream::getVolState()
 	if (volumeBlockCount != 0) {
 		if (volumeFile && !volumeFile->checkRead())
 			return false;
+#ifdef TARGET_PC
+		if (state != Playing && state != Draining && state != FadingOut)
+			return false;
+#endif
 		int elapsed = sys->frame - startFrame;
+#ifdef TARGET_PC
+		elapsed = static_cast<int>(static_cast<long long>(elapsed) * header->rate / DOSHIN_HZ);
+#else
 		elapsed *= header->rate / 60;
+#endif
 		int total = 0;
 		for (int i = 0; i < volumeBlockCount; i++) {
 #ifdef TARGET_PC
@@ -455,7 +526,11 @@ bool SndStream::getVolState()
 			total += volumeBlocks[i].samples;
 #endif
 			if (total > elapsed)
+#ifdef TARGET_PC
+				return pcReadAudioWord(&volumeBlocks[i].active) != 0;
+#else
 				return (bool)volumeBlocks[i].active;
+#endif
 		}
 		return false;
 	}
@@ -472,7 +547,8 @@ bool SndStream::open(char* filename, char* volumeName)
 	sys->getLog(0)->printf("Stream open: %s %s\n", filename, file ? "OK" : "NG");
 	if (file) {
 #ifdef TARGET_PC
-		file->setCallback(readCallback, this - sndMgr->streams);
+		readPending = true;
+		memset(buf, 0, bufLen);
 #else
 		file->setCallback(readCallback, reinterpret_cast<int>(this));
 #endif
@@ -493,8 +569,10 @@ bool SndStream::open(char* filename, char* volumeName)
 			sys->getLog(0)->printf("%d VolBlocks: %s\n", volumeBlockCount, volumeName);
 		}
 	}
+#ifndef TARGET_PC
 #ifdef VERSION_PAL
 	memset(buf, 0, bufLen);
+#endif
 #endif
 	return true;
 }
@@ -522,7 +600,7 @@ void SndGroup::load(int group, int effect, char* name)
 #endif
 		sys->getLog(1)->printf("Unable to load sound group: %s", name);
 #ifdef TARGET_PC
-	delete[] sample;
+	doshin_free(sample);
 #else
 	::operator delete(sample);
 #endif
@@ -584,6 +662,11 @@ bool MusyxMgr::setEnvGroup(int group, float gain)
 
 bool MusyxMgr::setEnvStream(int id)
 {
+#ifdef TARGET_PC
+	if (id == environmentStream)
+		return true;
+	AudioLock lock;
+#endif
 	if (id != environmentStream) {
 		if (environmentStream) {
 			streams[1].stop(false);
@@ -665,6 +748,9 @@ void MusyxMgr::stopAll()
 
 void MusyxMgr::pause()
 {
+#ifdef TARGET_PC
+	AudioLock lock;
+#endif
 	if (!paused) {
 		sys->getLog(0)->printf("Snd pause\n");
 		paused = true;
@@ -683,6 +769,11 @@ void MusyxMgr::pause()
 
 void MusyxMgr::restart()
 {
+#ifdef TARGET_PC
+	if (!paused)
+		return;
+	AudioLock lock;
+#endif
 	if (paused) {
 		sys->getLog(0)->printf("Snd restart\n");
 		paused = false;
@@ -692,7 +783,11 @@ void MusyxMgr::restart()
 		}
 		for (int i = 0; i < 20; i++) {
 			if (sndFXCheck(groups[i].voice) != SND_ID_ERROR)
+#ifdef TARGET_PC
+				sndFXVolume(groups[i].voice, groups[i].volume);
+#else
 				sndFXVolume(groups[i].volume, 0);
+#endif
 		}
 		sndVolume(127, 0, 255);
 	}

@@ -1,6 +1,10 @@
 #ifndef KYOJIN_SODORU_HPP
 #define KYOJIN_SODORU_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/map.hpp"
 
 class Gfx;
@@ -8,6 +12,9 @@ class Texture;
 
 class Sodoru {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	struct FileDef {
 		bool canPlay(int stat)
 		{

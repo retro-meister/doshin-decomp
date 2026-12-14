@@ -29,9 +29,30 @@ void doshin_init_input()
 		key(SDL_SCANCODE_DOWN, pad.down),
 		key(SDL_SCANCODE_LEFT, pad.left),
 		key(SDL_SCANCODE_RIGHT, pad.right),
+		key(SDL_SCANCODE_T, pad.rightY),
+		key(SDL_SCANCODE_G, pad.rightY, -1),
+		key(SDL_SCANCODE_F, pad.rightX, -1),
+		key(SDL_SCANCODE_H, pad.rightX),
 		key(SDL_SCANCODE_W, pad.leftY),
 		key(SDL_SCANCODE_S, pad.leftY, -1),
 		key(SDL_SCANCODE_A, pad.leftX, -1),
 		key(SDL_SCANCODE_D, pad.leftX),
 	});
 }
+
+static bool resetPressed;
+
+void doshin_read_pad(PADStatus* pads)
+{
+	PADRead(pads);
+	doshin_script_pad(pads);
+	constexpr u16 combo = PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_START;
+	static bool held;
+	bool pressed = (pads[0].button & combo) == combo;
+	resetPressed = pressed && !held;
+	held = pressed;
+	if (pressed)
+		pads[0].button &= ~combo;
+}
+
+bool doshin_reset_pressed() { return resetPressed; }

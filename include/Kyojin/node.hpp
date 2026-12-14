@@ -1,10 +1,17 @@
 #ifndef KYOJIN_NODE_HPP
 #define KYOJIN_NODE_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 class Gfx;
 
 class Node {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	Node()
 	{
 		next = parent = child = 0;

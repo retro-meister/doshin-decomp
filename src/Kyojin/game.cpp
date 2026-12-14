@@ -2,6 +2,7 @@
 #include <dolphin/dvd.h>
 #ifdef TARGET_PC
 #include <pc_gx.h>
+#include <pc_platform.h>
 #endif
 #include <dolphin/gx.h>
 #include <stdio.h>
@@ -880,10 +881,20 @@ int MainGameMode::go()
 		sys->resetTimer(1);
 		sys->startTimer(1);
 		sys->update();
+#ifdef TARGET_PC
+		if (doshin_reset_pressed()) {
+			paused = false;
+			save = false;
+			gameStatsLoaded = false;
+			state = 1;
+			break;
+		}
+#endif
 		if (!paused) {
 			int extra;
 			niceMap->numIcons = extra = 0;
 			updateScene();
+#ifndef TARGET_PC
 			sys->stopTimer(4);
 			float elapsed = sys->readTimer(4);
 			sys->resetTimer(4);
@@ -891,6 +902,7 @@ int MainGameMode::go()
 			if (elapsed > 1.5) {
 				extra = 1;
 			}
+#endif
 			if (fastForward) {
 				extra = fastForward;
 				fastForward = 0;

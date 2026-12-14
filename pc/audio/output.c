@@ -1,4 +1,6 @@
 #include "audio.h"
+#include "wav.h"
+#include <stdlib.h>
 #include <SDL3/SDL.h>
 #include <dolphin/ai.h>
 #include <musyx/sal.h>
@@ -6,6 +8,8 @@
 
 static SDL_AudioStream* stream;
 static SDL_Mutex* mutex;
+static FILE* dump;
+static u32 dumpBytes;
 static SDL_Thread* silentThread;
 static SDL_AtomicInt silentRunning;
 static SND_SOME_CALLBACK synth;
@@ -23,8 +27,19 @@ void pcAudioOffline(bool value) { offline = value; }
 bool pcAudioPlaying(void) { return stream != NULL; }
 
 void AIInit(u8* stack) {
-  if (!mutex)
+  if (!mutex) {
     mutex = SDL_CreateMutex();
+    const char* path = getenv("DOSHIN_WAV");
+    if (path) {
+      dump = fopen(path, "wb");
+      if (dump) {
+        dumpBytes = 0;
+        wavHeader(dump, 0);
+      } else {
+        perror(path);
+      }
+    }
+  }
 }
 
 void hwDisableIrq(void) { SDL_LockMutex(mutex); }
@@ -49,6 +64,12 @@ void hwExitIrq(void) {
     SDL_DestroyAudioStream(stream);
     stream = NULL;
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
+  }
+  if (dump) {
+    rewind(dump);
+    wavHeader(dump, dumpBytes);
+    fclose(dump);
+    dump = NULL;
   }
   SDL_DestroyMutex(mutex);
   mutex = NULL;
@@ -103,6 +124,8 @@ void pcAudioTick(s16* stereo) {
     }
     ++dma.pos;
   }
+  if (dump && dumpBytes <= UINT32_MAX - 36 - sizeof(music))
+    dumpBytes += (u32)fwrite(stereo, 1, sizeof(music), dump);
   hwEnableIrq();
 }
 

@@ -1,6 +1,10 @@
 #ifndef KYOJIN_SHAPE_HPP
 #define KYOJIN_SHAPE_HPP
 
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
+
 #include "Kyojin/node.hpp"
 #include "Kyojin/vector.hpp"
 
@@ -9,6 +13,10 @@ class Matrix;
 
 class Shape {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+	virtual ~Shape() = default;
+#endif
 	Shape()
 	{
 		unused = 0;
