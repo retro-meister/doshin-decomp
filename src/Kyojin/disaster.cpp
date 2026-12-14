@@ -10,8 +10,6 @@
 #include "Kyojin/town.hpp"
 #include "Kyojin/water.hpp"
 
-extern "C" void C_QUATRotAxisRad(Quaternion*, Vec*, float);
-extern "C" void PSQUATMultiply(Quaternion*, Quaternion*, Quaternion*);
 Material Tornado::mat;
 Material Rain::mat;
 

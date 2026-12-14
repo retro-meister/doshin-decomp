@@ -14,7 +14,6 @@
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/window.hpp"
 
-extern "C" s32 CARDGetSerialNo(s32 chan, u64* serialNo);
 
 static char* months[12] = {
 	"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",

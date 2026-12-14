@@ -20,9 +20,6 @@
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
 
-extern "C" void C_QUATRotAxisRad(Quaternion*, Vec*, float);
-extern "C" void PSQUATMultiply(Quaternion*, Quaternion*, Quaternion*);
-extern "C" float PSQUATDotProduct(Quaternion*, Quaternion*);
 
 char* stage1Types = "hou*";
 char* stage2Types = "far*|mil*|mar*";

@@ -210,6 +210,10 @@ f32 PSVECDotProduct(Vec* vec1, Vec* vec2);
 void PSVECCrossProduct(Vec* vec1, Vec* vec2, Vec* dst);
 f32 PSVECSquareDistance(Vec* vec1, Vec* vec2);
 
+void PSQUATMultiply(Quaternion* p, Quaternion* q, Quaternion* pq);
+f32 PSQUATDotProduct(Quaternion* p, Quaternion* q);
+void C_QUATRotAxisRad(Quaternion* r, Vec* axis, f32 rad);
+
 #ifdef __cplusplus
 }
 #endif
