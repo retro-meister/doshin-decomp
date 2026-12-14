@@ -10,6 +10,11 @@ class Texture;
 
 class Water : public Node {
 public:
+	Water()
+	{
+		phase = level = 0;
+		alphaF = 0;
+	}
 	virtual void update();
 	virtual void initGfx(Gfx& gfx);
 	virtual void draw(Gfx& gfx);

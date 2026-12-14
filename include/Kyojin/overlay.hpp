@@ -10,10 +10,8 @@ public:
 	virtual ~Overlay() {}
 	virtual void draw(Gfx& gfx)
 	{
-		int x = 10;
-		int y = 20;
 		gfx.useMaterial(gfx.material);
-		gfx.drawString(name, x, y);
+		gfx.drawString(name, 10, 20);
 	}
 	virtual void switched() {}
 

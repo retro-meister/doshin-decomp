@@ -12,8 +12,17 @@ class Plane;
 class Stream;
 class Texture;
 
-class Map {
+class Map : public Node {
 public:
+	Map(int, int, class Camera*);
+	virtual void update();
+	virtual void initGfx(Gfx&);
+	virtual void draw(Gfx&);
+	void load(char*, bool);
+	void setTreasure(int);
+	void setColourIndex(int, int);
+	void updateStats(class Stats*);
+	void copyObjectParms(Object*, unsigned int);
 	void drawShadow(Gfx&, float, float);
 	void drawReflection(Gfx&);
 	float getHeight(float, float, Plane*);
@@ -28,18 +37,24 @@ public:
 	void loadOverlay(Stream*);
 	void saveOverlay(Stream*);
 
-	char pad0[0xc1c];
+	Node surface;
+	char pad38[0xBE4];
 	Texture* skirtTex;
-	char padC20[0x1c];
+	int _C20;
+	int grain;
+	char padC28[0x14];
 	Vector3 min;
 	Vector3 max;
-	char padC54[0x2030];
+	char padC54[0x2028];
+	int _2C7C;
+	int _2C80;
 	float wallTop;
 	char pad2C88[0x10];
 };
 
 class Sky : public Node {
 public:
+	Sky();
 	void setFog(Gfx&, float);
 
 	char pad1C[0x104];
@@ -49,6 +64,8 @@ public:
 
 class Sun : public Node {
 public:
+	Sun();
+	void setTimeInSeconds(float);
 	float timeInSeconds();
 
 	char pad1C[0x8];

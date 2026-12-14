@@ -139,6 +139,7 @@ public:
 
 class ObjectMgr : public Node {
 public:
+	ObjectMgr() { searches = 0; }
 	virtual ~ObjectMgr() {}
 	virtual void update();
 	virtual void draw(Gfx&) {}

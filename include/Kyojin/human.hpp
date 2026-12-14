@@ -5,6 +5,7 @@
 
 class Human : public Biped {
 public:
+	static void loadIcons(Gfx&);
 	Human(int);
 	bool isDead();
 	static Human* create(int, float, float);

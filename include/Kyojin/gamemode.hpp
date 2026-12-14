@@ -15,6 +15,8 @@ public:
 	virtual bool isDebugMode() { return false; }
 	virtual void setSafetyFade() { safetyFade = 60; }
 
+	void initSysObjects();
+	void checkScreenGrab();
 	static int checkSavePhoto(bool);
 	static int checkSaveGame(int, bool);
 	static bool triedToMakeNewData;
@@ -44,10 +46,26 @@ public:
 	virtual void procEvent(int);
 	virtual bool isDebugMode();
 
-	bool init(int);
 	int go();
+	void startPause();
+	bool init(int);
+	bool initMap(int);
+	void initModeObjects();
+	void addModeObjects(Node*, Node*);
 
-	char pad10[0x14];
+	class Texture* menuTex;
+	Fader* fader;
+	bool exiting;
+	bool done;
+	bool save;
+	bool rendering;
+	bool endDay;
+	bool temporary;
+	bool takePhoto;
+	bool statsUpdated;
+	bool canPause;
+	bool gameOver;
+	bool saveMap;
 };
 
 extern GameMode* currGameMode;

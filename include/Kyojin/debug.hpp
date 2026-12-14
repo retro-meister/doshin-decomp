@@ -36,6 +36,14 @@ public:
 
 class TimerView {
 public:
+	TimerView()
+	{
+		for (int i = 0; i < 32; i++) {
+			colours[i] = Colour::WHITE;
+			times[i] = 0;
+			names[i] = 0;
+		}
+	}
 	void draw(Gfx&, int);
 
 	Colour colours[32];

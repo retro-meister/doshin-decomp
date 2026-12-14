@@ -25,11 +25,11 @@ public:
 		view.lookAt(pos, target);
 	}
 
-	void setPersp()
+	void setPersp(float farPlane = 10000.0f)
 	{
 		fov = 60.0f;
 		nearZ = 1.0f;
-		farZ = 10000.0f;
+		farZ = farPlane;
 		top = 0.3325f;
 		bottom = -0.3325f;
 		left = -0.5f;
@@ -75,7 +75,14 @@ public:
 
 class DoshCamera : public Camera {
 public:
-	char pad98[0x40];
+	DoshCamera();
+	void setDefaultMode(int, class Object*);
+	void setMode(int, class Object*);
+
+	class Doshin* subject;
+	char pad9C[0x30];
+	int currentMode;
+	char padD0[8];
 	int mode;
 	bool outside;
 	bool underwater;

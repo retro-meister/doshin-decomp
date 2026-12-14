@@ -121,6 +121,7 @@ public:
 
 class FlockMgr : public Node {
 public:
+	FlockMgr() { numFish = numBirds = numCows = numDolphins = 0; }
 	FlockObj* add(int, Vector3&);
 
 	Bird birds[32];

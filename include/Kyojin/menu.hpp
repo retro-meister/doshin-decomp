@@ -7,6 +7,14 @@ class Texture;
 
 class Menu : public Node {
 public:
+	void show()
+	{
+		visible = true;
+		confirmed = false;
+		blinkSelection = false;
+	}
+	int getSelection() { return ids[selection]; }
+
 	Menu(int x, int y, int w, int h)
 	{
 		selection = 0;

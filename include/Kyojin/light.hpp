@@ -26,6 +26,11 @@ public:
 
 class LightMgr : public Node {
 public:
+	LightMgr() { reset(); }
+	virtual void update();
+	virtual void draw(Gfx&);
+	void reset();
+	char pad1C[0x84];
 	Light* getClosest(Vector3&);
 	void addLight(Light*);
 };
