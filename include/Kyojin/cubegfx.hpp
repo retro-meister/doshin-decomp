@@ -108,8 +108,8 @@ public:
 	void drawROMString(char*, float, float);
 	void drawROMChar(unsigned int, float, float);
 	void drawBitmapString(char*, float, float);
-	void setHangDiag(bool);
-	void printHangDiag();
+	static void setHangDiag(bool);
+	static void printHangDiag();
 	void setRenderMode(int);
 	void useVtxBuffer(VtxBuffer*);
 
