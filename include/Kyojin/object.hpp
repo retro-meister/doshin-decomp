@@ -50,7 +50,8 @@ public:
 	void doShapeTick();
 
 	Matrix mtx;
-	char pad4C[0x18];
+	Vector3 front;
+	Vector3 side;
 	int id;
 	float yOffset;
 	Vector3 pos;
@@ -76,11 +77,16 @@ public:
 	char padE8[0x8];
 	bool onGround;
 	bool held;
+	unsigned char _F2;
 	float groundY;
 	int flags;
 	char padFC[0x10];
 	int lodIdx;
-	char pad110[0x2C];
+	char pad110[0x4];
+	float friction;
+	float friction2;
+	float friction3;
+	char pad120[0x1C];
 	CollObj coll;
 };
 

@@ -6,7 +6,6 @@
 class Doshin : public Biped {
 public:
 	Doshin();
-	Object* heldObj;
 	char pad26C[0xCC];
 	bool angry;
 };
