@@ -27,6 +27,7 @@ public:
 
 	void drawLine(Gfx& gfx, int line, int& y)
 	{
+#ifdef VERSION_PAL
 		int lang = gameOptions.language;
 		if (lang != 1) {
 			Texture::Tile tile;
@@ -34,6 +35,9 @@ public:
 			text->tile = line;
 			drawComment(gfx, &tile, y += 40, fade[line]);
 		} else {
+#else
+		if (tiles[line]) {
+#endif
 			drawComment(gfx, tiles[line], y += 40, fade[line]);
 		}
 	}
@@ -44,7 +48,9 @@ public:
 	int timer;
 	float fade[5];
 	Texture::Tile* tiles[5];
+#ifdef VERSION_PAL
 	int values[5];
+#endif
 };
 
 #endif

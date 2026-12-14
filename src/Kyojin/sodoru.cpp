@@ -243,6 +243,7 @@ Sodoru::FileDef* Sodoru::loadMsg(FileDef* f, int idx)
 		char bin[32];
 		sprintf(dsp, "%04d.dsp", msgId);
 		sprintf(bin, "%04d.bin", msgId);
+#ifdef VERSION_PAL
 		Path path;
 		if (gameOptions.textLanguage == 1) {
 			sys->changeDir("/doshin/audio/na");
@@ -250,14 +251,21 @@ Sodoru::FileDef* Sodoru::loadMsg(FileDef* f, int idx)
 			path = gameOptions.getLangDir("/doshin/audio/na");
 			sys->changeDir(path.str);
 		}
+#else
+		sys->changeDir("/doshin/audio/na/");
+#endif
 		sndLoaded = sndMgr->playStream(0, dsp, bin);
 		blinkTimer = 0;
 		mouth = 0;
 		if (!sndLoaded) {
 			sys->getLog(0)->printf("Msg Snd: %04d NG\n", msgId);
 		}
+#ifdef VERSION_PAL
 		path = gameOptions.getLangDir("/doshin/textures/sodoru/na");
 		sys->changeDir(path.str);
+#else
+		sys->changeDir("/doshin/textures/sodoru/na");
+#endif
 		sprintf(dsp, "%04d.tpl", msgId);
 		texLoaded = msgTex->loadASync(dsp);
 		if (!texLoaded) {
@@ -283,16 +291,25 @@ void Sodoru::drawMemo(Gfx& g, int n)
 		g.useMaterial(&back);
 		short bx = 75;
 		short by = 45;
+#ifdef VERSION_PAL
 		short bw = 500;
+#else
+		short bw = 490;
+#endif
 		short bh = 385;
 		g.drawRectangle(bx, by, bw, bh);
 		if (n != memoId) {
 			memoTex->free();
+#ifdef VERSION_PAL
 			Path path;
 			path = gameOptions.getLangDir("/doshin/textures/sodoru/memo");
 			sys->changeDir(path.str);
 			Path name;
 			sprintf(name.str, "sdrmm%03d.tpl", n);
+#else
+			Path name;
+			sprintf(name.str, "/doshin/textures/sodoru/memo/sdrmm%03d.tpl", n);
+#endif
 			memoId = n;
 			memoTex->loadASync(name.str);
 			memoTex->syncLoad();
@@ -304,7 +321,11 @@ void Sodoru::drawMemo(Gfx& g, int n)
 		g.useMaterial(&m);
 		Texture::Tile tile = {1, 0, 0, 0, 0};
 		tile.y0 = memoScroll;
+#ifdef VERSION_PAL
 		tile.x1 = memoTex->getWidth();
+#else
+		tile.x1 = 480;
+#endif
 		tile.y1 = memoScroll + 375;
 		int pressed = sys->getController(0)->buttons;
 		int held = sys->getController(0)->held;
@@ -413,9 +434,11 @@ void Sodoru::drawAuto(Gfx& g)
 					current = next;
 					timer = 1;
 				}
+#ifdef VERSION_PAL
 			} else {
 				next->count++;
 				timer = 0;
+#endif
 			}
 			break;
 		}
@@ -436,6 +459,10 @@ void Sodoru::drawAuto(Gfx& g)
 		}
 	}
 	if (timer < 180) {
+#ifdef VERSION_JP
+		char name[32];
+		sprintf(name, "file: %04d", msgId);
+#endif
 		drawMsg(g);
 		timer++;
 	} else {
@@ -448,6 +475,7 @@ void Sodoru::drawAuto(Gfx& g)
 
 void Sodoru::drawDebug(Gfx& g)
 {
+#ifdef VERSION_PAL
 	if (current) {
 		Controller* c = sys->getController(0);
 		bool changed = false;
@@ -490,4 +518,21 @@ void Sodoru::drawDebug(Gfx& g)
 		}
 		drawMsg(g);
 	}
+#else
+	if (sys->getController(0)->buttons & 0x10) {
+		if (next->count >= next->numMsgs - 1) {
+			next++;
+		} else {
+			next->count++;
+		}
+		if (!next->event) {
+			next = files;
+		}
+		current = next;
+		loadMsg(current, current->count);
+	}
+	char name[32];
+	sprintf(name, "file: %04d", msgId);
+	drawMsg(g);
+#endif
 }

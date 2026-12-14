@@ -739,6 +739,7 @@ static u8 font1Tex[] ATTRIBUTE_ALIGN(32) = {
 	0,
 };
 
+#ifdef VERSION_PAL
 static u8 ninLogo[] ATTRIBUTE_ALIGN(32) = {
 	0, 32, 175, 48, 0, 0, 0, 1,
 	0, 0, 0, 12, 0, 0, 0, 20,
@@ -3213,6 +3214,9 @@ GXRenderModeObj Pal574IntDfScale = {
 	},
 	{ 8, 8, 10, 12, 10, 8, 8 },
 };
+#else
+#include "Kyojin/ninLogo.inc"
+#endif
 
 CubeGfx cubeGfx;
 CPDataFileMgr cpFileMgr;
@@ -3565,6 +3569,7 @@ void CubeGfx::drawMsg(char* msg)
 	endFrame();
 }
 
+#ifdef VERSION_PAL
 void CubeGfx::drawROMChar(unsigned int ch, float x, float y)
 {
 	if (!ch) {
@@ -3642,6 +3647,7 @@ void CubeGfx::drawROMString(char* str, float x, float y)
 		x += (float)width;
 	}
 }
+#endif
 
 void CubeGfx::drawTitles()
 {
@@ -3649,14 +3655,21 @@ void CubeGfx::drawTitles()
 		startDraw();
 		setupDraw2D();
 		Material mat;
+#ifdef VERSION_PAL
 		mat.mode = 3;
 		mat.addTexture(ninLogoTex);
 		mat.colour.set(220, 0, 0, 255);
+#else
+		mat.mode = 5;
+		mat.addTexture(ninLogoTex);
+#endif
 		useMaterial(&mat);
 		int w = ninLogoTex->getWidth();
 		int h = ninLogoTex->getHeight();
 		drawRectangle(320 - w / 2, 224 - h / 2, w, h);
+#ifdef VERSION_PAL
 		curFont = &smallFont;
+#endif
 		endDraw();
 		endFrame();
 	}
@@ -3759,6 +3772,7 @@ void CubeGfx::loadTextures()
 
 void CubeGfx::init()
 {
+#ifdef VERSION_PAL
 	int mode;
 	switch (VIGetTvFormat()) {
 	case VI_NTSC:
@@ -3778,6 +3792,9 @@ void CubeGfx::init()
 		break;
 	}
 	setRenderMode(mode);
+#else
+	setRenderMode(1);
+#endif
 	fifoBuf = new u8[0x40000];
 	GXInit(fifoBuf, 0x40000);
 	VISetPreRetraceCallback(VIPreCallback);
@@ -3798,16 +3815,25 @@ void CubeGfx::init()
 	PSMTXIdentity(identMtx.m);
 	tinyFont.w = 10.0f;
 	tinyFont.h = 10.0f;
+#ifdef VERSION_PAL
 	tinyFont.type = 0;
+#endif
 	smallFont.w = 16.0f;
 	smallFont.h = 16.0f;
+#ifdef VERSION_PAL
 	smallFont.type = 0;
+#endif
 	bigFont.w = 64.0f;
 	bigFont.h = 64.0f;
+#ifdef VERSION_PAL
 	bigFont.type = 0;
 	font32.w = 32.0f;
 	font32.h = -32.0f;
 	font32.type = 0;
+#else
+	font.w = 32.0f;
+	font.h = -32.0f;
+#endif
 	fontTex = createTexture();
 	fontTex->loadFromRAM(font1Tex);
 	ninLogoTex = createTexture();
@@ -3818,6 +3844,7 @@ void CubeGfx::init()
 	material->mode = 3;
 	material->colour = Colour::WHITE;
 	debugDrawReady = true;
+#ifdef VERSION_PAL
 	if (OSGetFontEncode() == OS_FONT_ENCODE_SJIS) {
 		fontHeader = (OSFontHeader*)new u8[OS_FONT_SIZE_SJIS];
 	} else {
@@ -3833,6 +3860,7 @@ void CubeGfx::init()
 	font.h = ch;
 	font.type = 0;
 	font.type = 1;
+#endif
 	initGame();
 	cubeSys.setBlack(false);
 }
@@ -4477,7 +4505,11 @@ void CubeTexture::setWrap(bool wrapS, bool wrapT)
 
 void CubeTexture::setPixel(Colour& col, int x, int y)
 {
+#ifdef VERSION_PAL
 	if (format != GX_TF_RGBA8) {
+#else
+	if (format != 4) {
+#endif
 		sys->getLog(1)->printf("setPixel format not supported");
 	}
 	int tx = x >> 2;
@@ -4529,6 +4561,7 @@ Texture* CubeGfx::createTexture(int fmt, int w, int h, void* buf)
 		sys->getLog(1)->printf("Bad tex format");
 		break;
 	}
+#ifdef VERSION_PAL
 	u32 size = 0;
 	if (!buf) {
 		size = GXGetTexBufferSize(w, h, gxFmt, GX_FALSE, 0);
@@ -4537,6 +4570,16 @@ Texture* CubeGfx::createTexture(int fmt, int w, int h, void* buf)
 	tex->bufSize = size;
 	tex->data = buf;
 	tex->format = gxFmt;
+#else
+	if (!buf) {
+		tex->bufSize = GXGetTexBufferSize(w, h, gxFmt, GX_FALSE, 0);
+		tex->data = OSAlloc(tex->bufSize);
+	} else {
+		tex->bufSize = 0;
+		tex->data = buf;
+	}
+	tex->format = fmt;
+#endif
 	tex->width = w;
 	tex->height = h;
 	GXInitTexObj(&tex->texObj, tex->data, w, h, gxFmt, GX_CLAMP, GX_CLAMP, GX_FALSE);
@@ -5018,7 +5061,11 @@ void CubeGfx::loadSpecularMatrix(Matrix* mtx, float scale)
 	PSMTXTranspose(invMvMtx, nrmMtx);
 	GXLoadNrmMtxImm(nrmMtx, GX_PNMTX0);
 	Mtx m1, m2, m3;
+#ifdef VERSION_PAL
 	PSMTXScale(m1, scale * texScaleX, -(scale * texScaleX), 0.0f);
+#else
+	PSMTXScale(m1, scale * texScaleX, -scale * texScaleX, 0.0f);
+#endif
 	PSMTXTrans(m2, 0.5 + specLight->halfDir.x * texScaleX, 0.5 - specLight->halfDir.y * texScaleY, 1.0f);
 	PSMTXConcat(m1, nrmMtx, m3);
 	PSMTXConcat(m2, m3, m3);
@@ -5057,6 +5104,7 @@ void CubeGfx::drawCube()
 void CubeGfx::setRenderMode(int mode)
 {
 	switch (mode) {
+#ifdef VERSION_PAL
 	case 5:
 		renderMode = GXEurgb60Hz480IntDf;
 		renderMode.viWidth = 660;
@@ -5074,6 +5122,7 @@ void CubeGfx::setRenderMode(int mode)
 		renderMode.viWidth = 660;
 		renderMode.viXOrigin = 30;
 		break;
+#endif
 	case 1:
 		renderMode = GXNtsc480IntDf;
 		renderMode.viWidth = 660;
@@ -5092,9 +5141,11 @@ void CubeGfx::setRenderMode(int mode)
 		sys->getLog(1)->printf("Bad render mode");
 		break;
 	}
+#ifdef VERSION_PAL
 	OSReport("vi = %dx%d\n", renderMode.viWidth, renderMode.viHeight);
 	OSReport("efb = %dx%d\n", renderMode.fbWidth, renderMode.efbHeight);
 	OSReport("xfb = %dx%d\n", renderMode.fbWidth, renderMode.xfbHeight);
+#endif
 	VIConfigure(&renderMode);
 	VIFlush();
 	VIWaitForRetrace();
@@ -5291,6 +5342,7 @@ void CubeGfx::drawRectangleGrad(float x, float y, float w, float h, Colour& topC
 	endPrim();
 }
 
+#ifdef VERSION_PAL
 void CubeGfx::drawString(char* str, float x, float y)
 {
 	switch (curFont->type) {
@@ -5304,6 +5356,9 @@ void CubeGfx::drawString(char* str, float x, float y)
 }
 
 void CubeGfx::drawBitmapString(char* str, float x, float y)
+#else
+void CubeGfx::drawString(char* str, float x, float y)
+#endif
 {
 	GXClearVtxDesc();
 	GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_POS, GX_POS_XY, GX_F32, 0);
@@ -5435,7 +5490,11 @@ void CubeShape::setSeq(int s)
 Matrix* CubeShape::getBoneMtx(int bone)
 {
 	if (!actor) {
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubegfx.cpp", 3283, "actor");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubegfx.cpp", 3054, "actor");
+#endif
 	}
 	return (Matrix*)actor->bones[bone]->world;
 }

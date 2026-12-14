@@ -64,7 +64,11 @@ public:
 	virtual int getPos() { return pos; }
 	virtual void writeBytes(int, void*, int) = 0;
 	virtual void readBytes(int, void*, int) = 0;
+#ifdef VERSION_PAL
 	virtual bool readBytesASync(int, void*, int) { return false; }
+#else
+	virtual bool readBytesASync(int, void*, int) {}
+#endif
 	virtual void* getFileInfo() = 0;
 	virtual char* getFilename() = 0;
 	virtual void setCallback(void (*)(int), int) {}

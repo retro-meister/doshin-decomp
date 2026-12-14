@@ -56,7 +56,9 @@ public:
 	Tree* tree;
 	Fish* targetFish;
 	Fish* carriedFish;
+#ifdef VERSION_PAL
 	bool deadFish;
+#endif
 };
 
 class Fish : public FlockObj {

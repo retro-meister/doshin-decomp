@@ -195,31 +195,41 @@ bool CommentsGameMode::init(int mode)
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[0] = &heightLoveTiles[v];
+#ifdef VERSION_PAL
 	values[0] = v;
+#endif
 
 	v = stats.humanLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[1] = &humanLoveTiles[v];
+#ifdef VERSION_PAL
 	values[1] = v;
+#endif
 
 	v = stats.natureLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[2] = &natureLoveTiles[v];
+#ifdef VERSION_PAL
 	values[2] = v;
+#endif
 
 	v = stats.walkLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[3] = &walkLoveTiles[v];
+#ifdef VERSION_PAL
 	values[3] = v;
+#endif
 
 	v = stats.actionLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[4] = &actionLoveTiles[v];
+#ifdef VERSION_PAL
 	values[4] = v;
+#endif
 
 	sndMgr->playStereoGroup(18, 0.5f);
 	return true;
@@ -229,16 +239,24 @@ bool CommentsGameMode::init(int mode)
 
 void CommentsGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures/comment");
 	sys->changeDir(dir.str);
 	background = gfx.loadTexture("cmntbg.tpl");
 	text = gfx.loadTexture("cmntmsg.tpl");
+#else
+	background = gfx.loadTexture("/doshin/textures/comment/cmntbg01.tpl");
+	text = gfx.loadTexture("/doshin/textures/comment/cmntmsg.tpl");
+#endif
 }
 
 void CommentsGameMode::draw(Gfx& gfx)
 {
 	Material mat;
+#ifdef VERSION_JP
+	char padding[4];
+#endif
 	mat.addTexture(background);
 	mat.mode = 2;
 	gfx.useMaterial(&mat);

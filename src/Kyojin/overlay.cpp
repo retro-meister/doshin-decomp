@@ -103,6 +103,7 @@ Texture::Tile NiceMap::msgTiles[] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+#ifdef VERSION_PAL
 Texture::Tile NiceMap::msgTilesEN[] = {
 	{ 0, 0, 64, 395, 96 },
 	{ 1, 0, 96, 460, 128 },
@@ -112,6 +113,7 @@ Texture::Tile NiceMap::msgTilesEN[] = {
 	{ 5, 0, 128, 156, 160 },
 	{ 0, 0, 0, 0, 0 },
 };
+#endif
 
 Texture::Tile NiceMap::icoTiles[] = {
 	{ 0, 0, 0, 16, 16 },
@@ -186,10 +188,14 @@ void NiceMap::setMark(Object* obj, int msg)
 
 void NiceMap::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	msgTex = gfx.loadTexture("demotex.tpl");
+#else
+	msgTex = gfx.loadTexture("/doshin/textures/demotex.tpl");
+#endif
 	msgMat.addTexture(msgTex);
 	msgMat.type = 2;
 	msgMat.mode = 3;
@@ -220,6 +226,7 @@ static inline int halfWidth(Texture::Tile& tile)
 	return tile.getWidth() / 2;
 }
 
+#ifdef VERSION_PAL
 void NiceMap::drawMsg(Gfx& gfx, int msg, int x, int y)
 {
 	Texture::Tile* tiles;
@@ -232,6 +239,7 @@ void NiceMap::drawMsg(Gfx& gfx, int msg, int x, int y)
 	gfx.useMaterial(&msgMat);
 	msgTex->drawTile(gfx, &tiles[msg], x, y, 1, 1);
 }
+#endif
 
 inline Vector2 NiceMap::mapPos(Vector3& pos)
 {
@@ -439,7 +447,13 @@ void NiceMap::draw(Gfx& gfx)
 		}
 	}
 	if (zooming) {
+#ifdef VERSION_PAL
 		drawMsg(gfx, message, 320, 20);
+#else
+		gfx.useMaterial(&msgMat);
+		int x = 320 - halfWidth(msgTiles[message]);
+		msgTex->drawTile(gfx, &msgTiles[message], x, 20, 1, 1);
+#endif
 	}
 }
 
@@ -596,15 +610,23 @@ Vector2 DoshinOverlay::getIconPos(int i, float radius, bool giving)
 	Vector2 p;
 	p.x = radius * (352.0 * sinf(a)) + 320.0;
 	p.y = radius * (264.0 * -cosf(a)) + 240.0;
+#ifdef VERSION_PAL
 	float margin = 35.0f;
-	if (p.x > 610.0f) {
-		p.x = 610;
+	const float maxX = 610.0f;
+	const float maxY = 455.0f;
+#else
+	float margin = 20.0f;
+	const float maxX = 620.0f;
+	const float maxY = 460.0f;
+#endif
+	if (p.x > maxX) {
+		p.x = maxX;
 	}
 	if (p.x < margin) {
 		p.x = margin;
 	}
-	if (p.y > 455.0f) {
-		p.y = 455;
+	if (p.y > maxY) {
+		p.y = maxY;
 	}
 	if (p.y < margin) {
 		p.y = margin;
@@ -621,9 +643,11 @@ Vector2 DoshinOverlay::getIconPos(int i, float radius, bool giving)
 
 bool DoshinOverlay::canGive(int type)
 {
+#ifdef VERSION_PAL
 	if (clearing) {
 		return false;
 	}
+#endif
 	for (int i = 0; i < 21; i++) {
 		if (icons[i].target != type) {
 			return true;
@@ -745,8 +769,13 @@ void OverlaySwitch::draw(Gfx& gfx)
 	if (num) {
 		gfx.setFog(0, 0, Colour::WHITE);
 		gfx.setCamera(&camera);
-		gfx.setViewport(0, 0, 640, 480);
-		gfx.setScissor(0, 0, 640, 480);
+#ifdef VERSION_PAL
+		const int height = 480;
+#else
+		const int height = 448;
+#endif
+		gfx.setViewport(0, 0, 640, height);
+		gfx.setScissor(0, 0, 640, height);
 		Matrix m;
 		m.identity();
 		gfx.loadMatrix(&m, true);

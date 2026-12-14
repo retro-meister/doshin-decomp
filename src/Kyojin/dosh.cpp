@@ -410,7 +410,9 @@ void Doshin::updateLight()
 		light.pos.x += 10.0f;
 		light.nearDist = 200.0f;
 		light.farDist = 2000.0f;
+#ifdef VERSION_PAL
 		light.flags |= 4;
+#endif
 		lightMgr->addLight(&light);
 	}
 }
@@ -510,7 +512,11 @@ void Doshin::checkNA()
 		Sodoru::trigger(52);
 	}
 	float minutes = sun->timeInSeconds() / 60.0f;
+#ifdef VERSION_PAL
 	if (minutes >= 29.15) {
+#else
+	if (minutes >= 29.25) {
+#endif
 		Sodoru::trigger(2);
 	}
 	if (minutes > 29.66) {
@@ -576,7 +582,11 @@ void Doshin::update()
 	if (sun->lunchTime) {
 		Sodoru::trigger(70);
 		if (!sunsetGift) {
+#ifdef VERSION_PAL
 			if (objMgr->numObjects(buildTypes) >= 200 || objMgr->numObjects(stage4Types) > 10) {
+#else
+			if (objMgr->numObjects(buildTypes) >= 200) {
+#endif
 				quakeFrame = 1;
 			}
 			Vector3 gift = pos;
@@ -1117,9 +1127,11 @@ void Doshin::s_magic()
 	bool down = controller->held & 128;
 	bool raise = up;
 	bool lower = down;
+#ifdef VERSION_PAL
 	if (sun->timeInSeconds() >= 1770.0) {
 		raise = lower = false;
 	}
+#endif
 	if (raise && lower && heightIndex >= 4) {
 		float reach = reachPerScale * scale;
 		if (reach < minReach) {
@@ -2015,7 +2027,11 @@ void DoshStartObject::update()
 	if (blockActive) {
 		Object::update();
 	}
+#ifdef VERSION_PAL
 	if (mapBlockIdx != 64 && onGround) {
+#else
+	if (mapBlockIdx != 64) {
+#endif
 		startPos = pos;
 	}
 	if (pos.y < -10000.0f) {

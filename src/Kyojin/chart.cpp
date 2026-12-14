@@ -36,6 +36,7 @@ static Texture::Tile chartTiles[] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+#ifdef VERSION_PAL
 static Texture::Tile chartTilesEN[] = {
 	{ 1, 5, 206, 13, 217 },
 	{ 2, 0, 0, 139, 39 },
@@ -58,6 +59,7 @@ static Texture::Tile chartTilesEN[] = {
 	{ 19, 148, 222, 162, 240 },
 	{ 0, 0, 0, 0, 0 },
 };
+#endif
 
 static inline void updateView(Camera& cam)
 {
@@ -112,6 +114,7 @@ void ChartGameMode::initGfx(Gfx& gfx)
 {
 	cardBgTex = gfx.loadTexture("/doshin/textures/card/cardbg.tpl");
 	bgTex = gfx.loadTexture("/doshin/textures/chart/chrtbg.tpl");
+#ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures/chart");
 	sys->changeDir(dir.str);
@@ -123,6 +126,12 @@ void ChartGameMode::initGfx(Gfx& gfx)
 	}
 	chartManualTex = gfx.loadTexture("chrtmnl.tpl");
 	cardManualTex = gfx.loadTexture("crdmnl.tpl");
+#else
+	tileTex = gfx.loadTexture("/doshin/textures/chart/chrttrp.tpl");
+	tileTex->setTiles(chartTiles);
+	chartManualTex = gfx.loadTexture("/doshin/textures/chart/chrtmnl.tpl");
+	cardManualTex = gfx.loadTexture("/doshin/textures/chart/crdmnl.tpl");
+#endif
 }
 
 void ChartGameMode::drawGraph(Gfx& gfx, Stats* st, Colour& col)
@@ -139,7 +148,9 @@ void ChartGameMode::drawGraph(Gfx& gfx, Stats* st, Colour& col)
 		pts[i] = calcPos(150.0f * v, (float)a);
 	}
 	Material mat;
+#ifdef VERSION_PAL
 	mat.blend = 0;
+#endif
 	mat.type = 7;
 	mat.flags |= 1;
 	gfx.useMaterial(&mat);
@@ -163,7 +174,9 @@ void ChartGameMode::drawGraph(Gfx& gfx, Stats* st, Colour& col)
 void ChartGameMode::drawChart(Gfx& gfx)
 {
 	Material mat;
+#ifdef VERSION_PAL
 	mat.blend = 0;
+#endif
 	mat.addTexture(tileTex, 0);
 	mat.mode = 3;
 	mat.type = 2;
@@ -191,13 +204,17 @@ void ChartGameMode::drawDayList(Gfx& gfx)
 	int x = 440;
 	int y = 20;
 	Material mat;
+#ifdef VERSION_PAL
 	mat.blend = 0;
+#endif
 	mat.addTexture(bgTex, 0);
 	mat.mode = 2;
 	gfx.useMaterial(&mat);
 	gfx.drawRectangle(x, y, bgTex->getWidth(), bgTex->getHeight());
 	Material mat2;
+#ifdef VERSION_PAL
 	mat2.blend = 0;
+#endif
 	mat2.addTexture(tileTex, 0);
 	mat2.mode = 3;
 	mat2.type = 2;
@@ -213,17 +230,21 @@ void ChartGameMode::drawDayList(Gfx& gfx)
 		if (dayEnabled[day]) {
 			tileTex->drawTile(gfx, 1, 470, y, 1.0f, 1.0f);
 		}
+#ifdef VERSION_PAL
 		if (gameOptions.language == 1) {
+#endif
 			if (day == 1) {
 				tileTex->drawTile(gfx, 7, 530, y, 1.0f, 1.0f);
 			} else {
 				tileTex->drawNum(gfx, 10, day, 500, y, 1.0f, 1.0f);
 				tileTex->drawTile(gfx, 8, 530, y, 1.0f, 1.0f);
 			}
+#ifdef VERSION_PAL
 		} else {
 			tileTex->drawTile(gfx, 9, 500, y, 1.0f, 1.0f);
 			tileTex->drawNum(gfx, 10, day, 585, y + 2, 1.0f, 1.0f);
 		}
+#endif
 		day++;
 		y += 22;
 		if (day > maxDay) {
@@ -268,27 +289,38 @@ void ChartGameMode::Card::drawFront(Gfx& gfx, Texture* tileTex, Texture* bgTex)
 	mat2.type = 9;
 	mat2.blend = 0;
 	gfx.useMaterial(&mat2);
+#ifdef VERSION_PAL
 	if (gameOptions.language == 1) {
+#endif
 		if (day == 1) {
 			tileTex->drawTile(gfx, 7, 100, 30, 1.5f, 1.5f);
 		} else {
 			tileTex->drawNum(gfx, 10, day, 100, 33, 1.5f, 1.5f);
 			tileTex->drawTile(gfx, 8, 130, 30, 1.5f, 1.5f);
 		}
+#ifdef VERSION_PAL
 	} else {
 		tileTex->drawTile(gfx, 9, 80, 30, 1.5f, 1.5f);
 		tileTex->drawNum(gfx, 10, day, 200, 33, 1.5f, 1.5f);
 	}
-	tileTex->drawTile(gfx, 2, 20, 85, 1.0f, 1.0f);
-	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(0), 190, 88, 1.5f, 1.5f);
-	tileTex->drawTile(gfx, 3, 20, 125, 1.0f, 1.0f);
-	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(1), 190, 128, 1.5f, 1.5f);
-	tileTex->drawTile(gfx, 4, 20, 165, 1.0f, 1.0f);
-	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(2), 190, 168, 1.5f, 1.5f);
-	tileTex->drawTile(gfx, 5, 20, 205, 1.0f, 1.0f);
-	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(3), 190, 208, 1.5f, 1.5f);
-	tileTex->drawTile(gfx, 6, 20, 245, 1.0f, 1.0f);
-	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(4), 190, 248, 1.5f, 1.5f);
+#endif
+#ifdef VERSION_PAL
+	const float scale = 1.0f;
+	const int numberX = 190;
+#else
+	const float scale = 1.5f;
+	const int numberX = 120;
+#endif
+	tileTex->drawTile(gfx, 2, 20, 85, scale, scale);
+	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(0), numberX, 88, 1.5f, 1.5f);
+	tileTex->drawTile(gfx, 3, 20, 125, scale, scale);
+	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(1), numberX, 128, 1.5f, 1.5f);
+	tileTex->drawTile(gfx, 4, 20, 165, scale, scale);
+	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(2), numberX, 168, 1.5f, 1.5f);
+	tileTex->drawTile(gfx, 5, 20, 205, scale, scale);
+	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(3), numberX, 208, 1.5f, 1.5f);
+	tileTex->drawTile(gfx, 6, 20, 245, scale, scale);
+	tileTex->drawNum(gfx, 10, Stats::getDay(day)->getLove(4), numberX, 248, 1.5f, 1.5f);
 }
 
 void ChartGameMode::setRot(Gfx& gfx, float rot)
@@ -328,7 +360,11 @@ static void getChartCardParams(float* camera, double* rotation, float* card)
 
 void ChartGameMode::draw(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	chartX = 250;
+#else
+	chartX = 200;
+#endif
 	chartY = 200;
 	Controller* pad = sys->getController(0);
 	int pressed = pad->buttons;
@@ -405,7 +441,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		drawCard(gfx, 2);
 		if (pressed & 0x20) {
 			state = 2;
-			if (pad4 == 20) {
+			if (pad4 == MODE_DAY_CHART) {
 				state = 6;
 			}
 		}

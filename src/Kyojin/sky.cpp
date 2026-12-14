@@ -419,7 +419,10 @@ void LightMgr::draw(Gfx& g)
 		if (lights[i]->type != 1) {
 			Vector3 p = l->pos;
 			PSMTXMultVec(g.getViewMtx()->m, &p, &p);
-			if (!(l->flags & 4)) {
+#ifdef VERSION_PAL
+			if (!(l->flags & 4))
+#endif
+			{
 				if (p.z > range) {
 					continue;
 				}

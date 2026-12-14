@@ -74,6 +74,9 @@ public:
 	void s_byebye();
 	void s_eatFish();
 	void s_eatMeat();
+#ifdef VERSION_JP
+	void s_eat();
+#endif
 	void s_killCow();
 	void s_killFish();
 	void s_sleep();

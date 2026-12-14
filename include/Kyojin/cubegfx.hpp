@@ -117,9 +117,11 @@ public:
 	void loadTextures();
 	void drawMsg(char*);
 	void resetGP();
+#ifdef VERSION_PAL
 	void drawROMString(char*, float, float);
 	void drawROMChar(unsigned int, float, float);
 	void drawBitmapString(char*, float, float);
+#endif
 	static void setHangDiag(bool);
 	static void printHangDiag();
 	void setRenderMode(int);
@@ -163,7 +165,9 @@ public:
 	Light* shadowLight;
 	Light* specLight;
 	int matFlags;
+#ifdef VERSION_PAL
 	OSFontHeader* fontHeader;
+#endif
 	u8* dlBuf;
 	int dlPos;
 	int numShapes;
@@ -236,8 +240,13 @@ public:
 	FileStream* file;
 	int width;
 	int height;
+#ifdef VERSION_PAL
 	int bufSize;
 	GXTexFmt format;
+#else
+	int format;
+	int bufSize;
+#endif
 };
 
 class CubeShape : public Shape {

@@ -33,7 +33,11 @@ inline ShapeNode::ShapeNode(unsigned int id)
 {
 	shape = shpMgr.getShape(id);
 	if (!shape)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "monscreen.cpp", 24, "shp");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "monscreen.cpp", 15, "shp");
+#endif
 	rotation = 0.0f;
 	position.x = 0.0f;
 	position.y = 0.0f;
@@ -118,11 +122,16 @@ bool MonumentGameMode::init(int mode)
 
 void MonumentGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	selectionTexture = gfx.loadTexture("mnmntlst.tpl");
 	infoTexture = gfx.loadTexture("memtxt.tpl");
+#else
+	selectionTexture = gfx.loadTexture("/doshin/textures/mnmntlst.tpl");
+	infoTexture = gfx.loadTexture("/doshin/textures/memtxt.tpl");
+#endif
 }
 
 void MonumentGameMode::draw(Gfx& gfx)
@@ -329,13 +338,18 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	else
 		step = 1;
 	int next = selection;
-	if (controller->buttons & 0x1004)
+#ifdef VERSION_PAL
+	int buttons = controller->buttons;
+#else
+	int buttons = controller->buttons | controller->repeatButtons;
+#endif
+	if (buttons & 0x1004)
 		next -= step;
-	if (controller->buttons & 0x2008)
+	if (buttons & 0x2008)
 		next += step;
-	if ((controller->buttons & 0x4001) && next - 8 >= 0)
+	if ((buttons & 0x4001) && next - 8 >= 0)
 		next -= 8;
-	if ((controller->buttons & 0x8002) && next + 8 < 32)
+	if ((buttons & 0x8002) && next + 8 < 32)
 		next += 8;
 	if (monumentCount(next >> 1) == 1) {
 		if (!(next & 1) && monumentType(next) != 1)

@@ -676,7 +676,9 @@ DoshShock::DoshShock(float r) : Object('shck')
 	frame = 0;
 	scale = 0.0f;
 	extraParticles = true;
+#ifdef VERSION_PAL
 	gravity = 0.0f;
+#endif
 }
 
 void DoshShock::loadTextures(Gfx& gfx)
@@ -750,7 +752,10 @@ void DoshShock::update()
 		force.scale(30.0f);
 		object->applyForce(force, this);
 	}
-	if (dosh->shock != this) {
+#ifdef VERSION_PAL
+	if (dosh->shock != this)
+#endif
+	{
 		if (pos.y < water->level) {
 			life -= 4;
 		} else {

@@ -250,7 +250,9 @@ float Bird::applyForce(Vector3 force, Object* other)
 
 void Bird::s_flee()
 {
+#ifdef VERSION_PAL
 	deadFish = false;
+#endif
 	if (speed < 10.0f) {
 		speed += 0.2;
 	}
@@ -298,7 +300,11 @@ void Bird::s_findFish()
 {
 	if (!carriedFish) {
 		targetFish = (Fish*)objMgr->findRandom(pos, 5000.0f, "fish");
+#ifdef VERSION_PAL
 		if (targetFish) {
+#else
+		if (targetFish && !targetFish->held) {
+#endif
 			stateAnim.setState(&Bird::s_toFish);
 			return;
 		}
@@ -314,6 +320,7 @@ void Bird::s_toFish()
 		target.y = 300.0f;
 	}
 	if (flyTo(target) < 100.0f) {
+#ifdef VERSION_PAL
 		if (!targetFish->held) {
 			if (targetFish->groundY >= -50.0f) {
 				stateAnim.setState(&Bird::s_pickup);
@@ -324,6 +331,17 @@ void Bird::s_toFish()
 			stateAnim.setState(&Bird::s_findFish);
 		}
 	}
+#else
+		if (targetFish->groundY >= -50.0f) {
+			stateAnim.setState(&Bird::s_pickup);
+		} else {
+			stateAnim.setState(&Bird::s_dive);
+		}
+	}
+	if (targetFish->held) {
+		stateAnim.setState(&Bird::s_findFish);
+	}
+#endif
 }
 
 void Bird::s_pickup()
@@ -395,11 +413,14 @@ void Bird::s_flyTree()
 	} else {
 		if (flyTo(tree->bushPos()) < 50.0f) {
 			if (carriedFish) {
+#ifdef VERSION_PAL
 				deadFish = carriedFish->shapeId == 'fis0';
+#endif
 				carriedFish->held = false;
 				carriedFish->active = false;
 				carriedFish = 0;
 			}
+#ifdef VERSION_PAL
 			if (tree->held && deadFish) {
 				Vector3 spawn = tree->bushPos();
 				Human* person = Human::create((rand() & 1) ? 'mang' : 'womg', spawn.x, spawn.z);
@@ -408,8 +429,11 @@ void Bird::s_flyTree()
 				}
 				deadFish = false;
 			}
+#endif
 			if (timer-- == 0 || !tree->isGenki()) {
+#ifdef VERSION_PAL
 				deadFish = false;
+#endif
 				if (rand() & 1) {
 					stateAnim.setState(&Bird::s_findFish);
 				} else {
@@ -533,7 +557,9 @@ void Bird::init(Vector3& position, int)
 	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	setShape(type, false);
 	scale = 5.0f;
+#ifdef VERSION_PAL
 	deadFish = false;
+#endif
 	carriedFish = 0;
 	targetFish = 0;
 	timer = 180;
@@ -564,14 +590,22 @@ void Fish::init(Vector3& position, int kind)
 	active = true;
 	type = kind;
 	flags |= 8;
+#ifdef VERSION_PAL
 	scale = 4.0f + (rand() & 127) / 127.0f;
+#else
+	scale = 2.0f + (rand() & 255) / 80.0f;
+#endif
 	yOffset = 6.0f * scale;
 	radius = 12.0f * scale;
 
 	unsigned int model;
 	switch (kind) {
 	case 'fish':
+#ifdef VERSION_PAL
 		model = ('fis0' & ~0xff) | (rand() % 6 + '1');
+#else
+		model = ('fis0' & ~0xff) | (rand() % 5 + '1');
+#endif
 		break;
 	case 'dolp':
 		model = 'fis7';
@@ -589,6 +623,7 @@ void Fish::init(Vector3& position, int kind)
 	moveTo(position);
 }
 
+#ifdef VERSION_PAL
 void Fish::beEaten()
 {
 	flags &= ~4;
@@ -610,6 +645,7 @@ void Fish::s_beDead()
 		vel.y = -1.0f;
 	}
 }
+#endif
 
 void Fish::s_flee()
 {
@@ -672,7 +708,11 @@ void Fish::s_onGnd()
 {
 	if (pos.y > water->level) {
 		gravity = -0.8f;
+#ifdef VERSION_PAL
 		speed = 0.1f;
+#else
+		speed = 0.5f;
+#endif
 		anim->play(0, 2.0f);
 		if (onGround && !(rand() & 7)) {
 			vel.y = 5.0f;

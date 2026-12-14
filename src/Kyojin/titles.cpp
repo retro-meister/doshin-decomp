@@ -1,3 +1,4 @@
+#include "Kyojin/showmsg.hpp"
 #include "Kyojin/titles.hpp"
 
 #include "Kyojin/controller.hpp"
@@ -11,6 +12,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef VERSION_PAL
+static const int titleHeight = 480;
+#else
+static const int titleHeight = 448;
+#endif
+
 Texture::Tile titleTiles[8] = {
 	{ 1, 0, 0, 200, 33 },
 	{ 2, 0, 35, 150, 68 },
@@ -22,6 +29,7 @@ Texture::Tile titleTiles[8] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+#ifdef VERSION_PAL
 Texture::Tile titleTilesEN[9] = {
 	{ 1, 0, 0, 256, 32 },
 	{ 2, 0, 35, 256, 64 },
@@ -33,6 +41,7 @@ Texture::Tile titleTilesEN[9] = {
 	{ 8, 0, 224, 256, 256 },
 	{ 0, 0, 0, 0, 0 },
 };
+#endif
 
 Texture::Tile optionTiles[8] = {
 	{ 1, 0, 0, 64, 24 },
@@ -45,6 +54,7 @@ Texture::Tile optionTiles[8] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+#ifdef VERSION_PAL
 Texture::Tile optionTilesEN[8] = {
 	{ 1, 0, 0, 93, 32 },
 	{ 2, 103, 0, 171, 32 },
@@ -55,7 +65,9 @@ Texture::Tile optionTilesEN[8] = {
 	{ 7, 0, 93, 183, 139 },
 	{ 0, 0, 0, 0, 0 },
 };
+#endif
 
+#ifdef VERSION_PAL
 int optionTilesPos[7][2] = {
 	{ 284, 193 },
 	{ 378, 193 },
@@ -75,6 +87,7 @@ int optionTilesPosEN[7][2] = {
 	{ 395, 240 },
 	{ 236, 365 },
 };
+#endif
 
 Texture::Tile newmapTiles[5] = {
 	{ 1, 0, 0, 216, 44 },
@@ -84,6 +97,7 @@ Texture::Tile newmapTiles[5] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+#ifdef VERSION_PAL
 Texture::Tile newmapTilesEN[5] = {
 	{ 1, 0, 0, 214, 34 },
 	{ 2, 0, 34, 214, 68 },
@@ -106,6 +120,7 @@ Texture::Tile langselTiles[12] = {
 	{ 14, 0, 320, 247, 340 },
 	{ 0, 0, 0, 0, 0 },
 };
+#endif
 
 TitleGameMode::TitleGameMode()
 {
@@ -113,12 +128,12 @@ TitleGameMode::TitleGameMode()
 	backgroundTile.x0 = 0;
 	backgroundTile.y0 = 0;
 	backgroundTile.x1 = 640;
-	backgroundTile.y1 = 480;
+	backgroundTile.y1 = titleHeight;
 }
 
 bool TitleGameMode::init(int mode)
 {
-	if (checkSaveGame(46, false) == 0) {
+	if (checkSaveGame(MSG_ASK_CONTINUE, false) == 0) {
 		getGameStats(true);
 	}
 	if (BasicGameMode::init(mode)) {
@@ -143,6 +158,7 @@ bool TitleGameMode::init(int mode)
 
 void TitleGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
@@ -160,16 +176,28 @@ void TitleGameMode::initGfx(Gfx& gfx)
 	} else {
 		logo = gfx.loadTexture("/doshin/textures/tpmnulgEU.tpl");
 	}
+#else
+	char padding[8];
+	menuTexture = gfx.loadTexture("/doshin/textures/topmenu.tpl");
+	menuTexture->tiles = titleTiles;
+	background = gfx.loadTexture("/doshin/textures/tpmnubg01.tpl");
+	copyright = gfx.loadTexture("/doshin/textures/cpyrght.tpl");
+	logo = gfx.loadTexture("/doshin/textures/tpmnulg.tpl");
+#endif
 }
 
 Menu* TitleGameMode::createMenu()
 {
 	Menu* menu;
+#ifdef VERSION_PAL
 	if (gameOptions.language != 1) {
 		menu = new Menu(370, 210, 256, 220);
 	} else {
 		menu = new Menu(390, 210, 220, 220);
 	}
+#else
+	menu = new Menu(390, 210, 220, 220);
+#endif
 	menu->texture = menuTexture;
 	menu->add("Start Game", 0, 1);
 	if (gameOptions.newMap) {
@@ -186,11 +214,13 @@ Menu* TitleGameMode::createMenu()
 		menu->add("Delete data", 8, 7);
 	}
 	menu->add("Options", 7, 6);
+#ifdef VERSION_PAL
 	if (gameOptions.language != 1) {
 		menu->add("Language", 10, 8);
 	} else {
 		menu->add("Language", 10, 0);
 	}
+#endif
 	menu->h = menu->num * 32;
 	menu->y = 430 - menu->h;
 	return menu;
@@ -208,18 +238,18 @@ void TitleGameMode::onMenu(int id)
 			if (noSave) {
 				state = 4;
 			} else {
-				state = 23;
+				state = MODE_OPENING;
 			}
 		} else {
-			state = 23;
+			state = MODE_OPENING;
 		}
 		break;
 	}
 	case 1:
-		state = 22;
+		state = MODE_NEW_MAP;
 		break;
 	case 4:
-		state = 19;
+		state = MODE_CHART;
 		break;
 	case 5:
 		state = 12;
@@ -228,14 +258,16 @@ void TitleGameMode::onMenu(int id)
 		state = 14;
 		break;
 	case 7:
-		state = 16;
+		state = MODE_OPTIONS;
 		break;
 	case 8:
-		state = 21;
+		state = MODE_FORMAT;
 		break;
+#ifdef VERSION_PAL
 	case 10:
-		state = 17;
+		state = MODE_LANGUAGE;
 		break;
+#endif
 	}
 }
 
@@ -262,13 +294,13 @@ void TitleGameMode::draw(Gfx& gfx)
 			}
 			if (backgroundTile.y1 >= background->getHeight()) {
 				scrollStepY = -2;
-				backgroundTile.y0 = background->getHeight() - 480;
+				backgroundTile.y0 = background->getHeight() - titleHeight;
 			}
 		}
 		backgroundTile.x0 += scrollStepX;
 		backgroundTile.y0 += scrollStepY;
 		backgroundTile.x1 = backgroundTile.x0 + 640;
-		backgroundTile.y1 = backgroundTile.y0 + 480;
+		backgroundTile.y1 = backgroundTile.y0 + titleHeight;
 		if (frame >= 1800 || sys->getController(0)->buttons) {
 			frame = 0;
 			phase = 1;
@@ -296,7 +328,9 @@ void TitleGameMode::draw(Gfx& gfx)
 	}
 
 	menu->scale = fade;
+#ifdef VERSION_PAL
 	char upperPadding[4];
+#endif
 
 	Material backgroundMaterial;
 	backgroundMaterial.blend = 0;
@@ -309,7 +343,11 @@ void TitleGameMode::draw(Gfx& gfx)
 	copyrightMaterial.blend = 0;
 	copyrightMaterial.addTexture(copyright);
 	copyrightMaterial.mode = 2;
+#ifdef VERSION_PAL
 	copyrightMaterial.type = 6;
+#else
+	copyrightMaterial.type = 5;
+#endif
 	gfx.useMaterial(&copyrightMaterial);
 	const float copyrightHeight = copyright->getHeight();
 	const float copyrightWidth = copyright->getWidth();
@@ -419,6 +457,7 @@ void StatsGameMode::onMenu(int id)
 
 void OptionsGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures/options");
@@ -430,6 +469,12 @@ void OptionsGameMode::initGfx(Gfx& gfx)
 	} else {
 		items->tiles = optionTilesEN;
 	}
+#else
+	char padding[8];
+	background = gfx.loadTexture("/doshin/textures/options/optnbg.tpl");
+	items = gfx.loadTexture("/doshin/textures/options/optnitm.tpl");
+	items->tiles = optionTiles;
+#endif
 	bgMaterial.numTex = 0;
 	bgMaterial.addTexture(background);
 	bgMaterial.mode = 2;
@@ -447,6 +492,7 @@ void OptionsGameMode::draw(Gfx& gfx)
 	gfx.useMaterial(&bgMaterial);
 	gfx.drawRectangle(x, 0.0f, background->getWidth(), background->getHeight());
 
+#ifdef VERSION_PAL
 	int* pos;
 	if (gameOptions.language == 1) {
 		pos = optionTilesPos[0];
@@ -456,18 +502,30 @@ void OptionsGameMode::draw(Gfx& gfx)
 
 	float scale = selection == 0 ? 1.2 : 1.0;
 	float shift = selection == 0 ? 6 : 0;
+#else
+	float scale = selection == 0 ? 1.5 : 1.0;
+	float shift = selection == 0 ? 12 : 0;
+#endif
 	if (options.stereo) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 1, pos[0] + 32, pos[1] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 1, 316, 193 - shift, scale, scale);
+#endif
 	if (!options.stereo) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 2, pos[2] + 32, pos[3] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 2, 410, 193 - shift, scale, scale);
+#endif
 
 	scale = selection == 1 ? 1.5 : 1.0;
 	shift = selection == 1 ? 12 : 0;
@@ -476,13 +534,21 @@ void OptionsGameMode::draw(Gfx& gfx)
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 3, pos[4] + 32, pos[5] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 3, 316, 256 - shift, scale, scale);
+#endif
 	if (!options.rumble) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 4, pos[6] + 32, pos[7] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 4, 410, 256 - shift, scale, scale);
+#endif
 
 	scale = selection == 2 ? 1.5 : 1.0;
 	shift = selection == 2 ? 12 : 0;
@@ -491,18 +557,30 @@ void OptionsGameMode::draw(Gfx& gfx)
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 5, pos[8] + 32, pos[9] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 5, 316, 319 - shift, scale, scale);
+#endif
 	if (options.subtitles != 0) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 6, pos[10] + 32, pos[11] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 6, 410, 319 - shift, scale, scale);
+#endif
 
 	scale = selection == 3 ? 1.5 : 1.0;
 	shift = selection == 3 ? 12 : 0;
 	gfx.useMaterial(&offMaterial);
+#ifdef VERSION_PAL
 	items->drawTile(gfx, 7, pos[12] + 32, pos[13] - shift, scale, scale);
+#else
+	items->drawTile(gfx, 7, 316, 362 - shift, scale, scale);
+#endif
 
 	int buttons = sys->getController(0)->buttons;
 	if (buttons & 0x8002) {
@@ -545,7 +623,7 @@ void OptionsGameMode::draw(Gfx& gfx)
 			gameOptions.configure();
 			state = 2;
 			if (checkSaveGame(0, true) == 0) {
-				sys->showMsg(27, 1);
+				sys->showMsg(MSG_SAVING, 1);
 				if (!gameFile.saveSection(0)) {
 					sys->askMsg(10, 0);
 				}
@@ -577,6 +655,7 @@ bool FormatGameMode::init(int mode)
 
 void FormatGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	no = gfx.loadTexture("/doshin/textures/format/no.tpl");
 	yes = gfx.loadTexture("/doshin/textures/format/yes.tpl");
 	message = gfx.loadTexture("/doshin/textures/format/msg.tpl");
@@ -584,6 +663,12 @@ void FormatGameMode::initGfx(Gfx& gfx)
 	dir = gameOptions.getLangDir("/doshin/textures/format");
 	sys->changeDir(dir.str);
 	background = gfx.loadTexture("frmtbg.tpl");
+#else
+	background = gfx.loadTexture("/doshin/textures/format/frmtbg.tpl");
+	no = gfx.loadTexture("/doshin/textures/format/no.tpl");
+	yes = gfx.loadTexture("/doshin/textures/format/yes.tpl");
+	message = gfx.loadTexture("/doshin/textures/format/msg.tpl");
+#endif
 	selection = 0;
 }
 
@@ -623,20 +708,24 @@ void FormatGameMode::draw(Gfx& gfx)
 	if (buttons & 0x10) {
 		if (checkSaveGame(0, false) == 0 && !triedToMakeNewData) {
 			sndMgr->playFX(2, false, 0);
-			if (sys->askMsg(44, 0)) {
+			if (sys->askMsg(MSG_ASK_DELETE, 0)) {
 				int loveMask = gameOptions.loveMask;
 				int hateMask = gameOptions.hateMask;
+#ifdef VERSION_PAL
 				int language = gameOptions.language;
 				int textLanguage = gameOptions.textLanguage;
-				sys->showMsg(38, 1);
+#endif
+				sys->showMsg(MSG_ACCESS_GAME, 1);
 				clearGameStats();
 				gameOptions.setDefaults();
 				if (selection == 0) {
 					gameOptions.loveMask = loveMask;
 					gameOptions.hateMask = hateMask;
 				}
+#ifdef VERSION_PAL
 				gameOptions.language = language;
 				gameOptions.textLanguage = textLanguage;
+#endif
 				bool saved = gameFile.erase();
 				if (saved) {
 					saved = gameFile.create();
@@ -655,6 +744,7 @@ void FormatGameMode::draw(Gfx& gfx)
 
 void NewMapGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
@@ -666,6 +756,12 @@ void NewMapGameMode::initGfx(Gfx& gfx)
 	} else {
 		items->tiles = newmapTilesEN;
 	}
+#else
+	char padding[8];
+	background = gfx.loadTexture("/doshin/textures/nwmpbg.tpl");
+	items = gfx.loadTexture("/doshin/textures/nwmpitm.tpl");
+	items->tiles = newmapTiles;
+#endif
 }
 
 Menu* NewMapGameMode::createMenu()
@@ -710,6 +806,7 @@ void NewMapGameMode::onMenu(int id)
 	}
 }
 
+#ifdef VERSION_PAL
 void LangSelGameMode::initGfx(Gfx& gfx)
 {
 	char padding[76];
@@ -764,7 +861,7 @@ void LangSelGameMode::draw(Gfx& gfx)
 		gameOptions.configure();
 		state = 2;
 		if (checkSaveGame(0, true) == 0) {
-			sys->showMsg(27, 1);
+			sys->showMsg(MSG_SAVING, 1);
 			if (!gameFile.saveSection(0)) {
 				sys->askMsg(10, 0);
 			}
@@ -795,3 +892,4 @@ bool LangSelGameMode::init(int mode)
 	}
 	return false;
 }
+#endif

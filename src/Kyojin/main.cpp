@@ -36,6 +36,7 @@ CommentsGameMode cm;
 ChartGameMode chm;
 FormatGameMode fm;
 NewMapGameMode nm;
+#ifdef VERSION_PAL
 LangSelGameMode lsm;
 
 static char commentsJP[2][32] = {"\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93", "\x83\x5a\x81\x5b\x83\x75\x83\x66\x81\x5b\x83\x5e"};
@@ -44,6 +45,7 @@ static char commentsDE[2][32] = {"Doshin the Giant", "Spieldaten"};
 static char commentsIT[2][32] = {"Doshin the Giant", "Dati di gioco"};
 static char commentsES[2][32] = {"Doshin the Giant", "Datos"};
 static char commentsFR[2][32] = {"Doshin the Giant", "Donn\xe9" "es"};
+#endif
 
 static inline void resetStats()
 {
@@ -52,6 +54,7 @@ static inline void resetStats()
 		current->reset();
 }
 
+#ifdef VERSION_PAL
 static inline int movieAudioTrack()
 {
 	int track = 0;
@@ -74,6 +77,7 @@ static inline int movieAudioTrack()
 	}
 	return track;
 }
+#endif
 
 int allStatsOR(int stat)
 {
@@ -108,6 +112,7 @@ void clearGameStats()
 	}
 }
 
+#ifdef VERSION_PAL
 void GameFileHandler::setBannerLang()
 {
 	int format = 6;
@@ -147,6 +152,7 @@ void GameFileHandler::setBannerLang()
 	sprintf(banner, "%s %s", description, time.str);
 	setBanner(title, banner, sys->getGfx().cardBanner);
 }
+#endif
 
 void GameFileHandler::setMap(Map* newMap)
 {
@@ -167,7 +173,11 @@ void GameFileHandler::readSection(Stream& stream, int section)
 	case 1:
 	case 2:
 		if (!saveMap)
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 210, "saveMap");
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 135, "saveMap");
+#endif
 		if (stream.readInt() != 'D005')
 			throw CorruptError();
 		saveMap->loadOverlay(&stream);
@@ -179,7 +189,9 @@ void GameFileHandler::writeSection(Stream& stream, int section)
 {
 	switch (section) {
 	case 0:
+#ifdef VERSION_PAL
 		setBannerLang();
+#endif
 		writeBanner(stream);
 		gameOptions.write(&stream);
 		for (int i = 0; i < 50; i++)
@@ -188,7 +200,11 @@ void GameFileHandler::writeSection(Stream& stream, int section)
 	case 1:
 	case 2: {
 		if (!saveMap)
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 232, "saveMap");
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 156, "saveMap");
+#endif
 
 		objMgr->limitSaveObjects(buildTypes, 250);
 		objMgr->limitSaveObjects(treeTypes, 500);
@@ -207,6 +223,18 @@ void GameFileHandler::writeSection(Stream& stream, int section)
 	}
 }
 
+#ifdef VERSION_JP
+static inline void setGameBanner()
+{
+	static char line1[] = "\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93";
+	static char line2[] = "\x83\x5a\x81\x5b\x83\x75\x83\x66\x81\x5b\x83\x5e";
+	TimeString time = sys->getTimeStr(3, 0);
+	char banner[64];
+	sprintf(banner, "%s %s", line2, time.str);
+	gameFile.setBanner(line1, banner, sys->getGfx().cardBanner);
+}
+#endif
+
 int main()
 {
 	CubeSys::init();
@@ -217,12 +245,16 @@ int main()
 	gameFile.addSection(0x4000);
 	gameFile.addSection(0x26000);
 	gameFile.addSection(0x26000);
+#ifdef VERSION_JP
+	setGameBanner();
+#endif
 	gameFile.saveMap = 0;
 	gameFile.optionsOnly = false;
 	gameFile.loadedCardID = -1;
 	tmpSaveSize = gameFile.getSectionSize(1);
 	tmpSaveBuf = new unsigned char[tmpSaveSize];
 
+#ifdef VERSION_PAL
 	sys->changeDir("/doshin");
 	int language = sys->getDefaults(1);
 	switch (language) {
@@ -257,37 +289,44 @@ int main()
 		gameFile.loadSection(0);
 		gameFile.optionsOnly = false;
 	}
+#endif
 
 	int mode = 1;
+#ifdef VERSION_PAL
 	if (gameOptions.language == 0)
-		mode = 17;
+		mode = MODE_LANGUAGE;
+#endif
 	for (;;) {
+#ifdef VERSION_PAL
 		sys->getLog(0)->printf("New Game Mode: %d\n", mode);
+#endif
 		int next = 2;
 		switch (mode) {
-		case 22:
+		case MODE_NEW_MAP:
 			if (nm.init(mode))
 				next = nm.go();
 			break;
-		case 21:
+		case MODE_FORMAT:
 			if (fm.init(mode))
 				next = fm.go();
 			break;
-		case 20:
+		case MODE_DAY_CHART:
 			next = 6;
-		case 19:
+		case MODE_CHART:
 			if (chm.init(mode))
 				next = chm.go();
 			break;
-		case 18:
+		case MODE_COMMENTS:
 			if (cm.init(mode))
 				next = cm.go();
 			break;
-		case 17:
+#ifdef VERSION_PAL
+		case MODE_LANGUAGE:
 			if (lsm.init(mode))
 				next = lsm.go();
 			break;
-		case 16:
+#endif
+		case MODE_OPTIONS:
 			if (om.init(mode))
 				next = om.go();
 			break;
@@ -323,28 +362,48 @@ int main()
 			if (gm.init(mode))
 				next = gm.go();
 			break;
-		case 27:
+		case MODE_CREDITS:
 			sys->initGame();
+#ifdef VERSION_PAL
 			playMovie("/doshin/thp/stfrlf30.thp", 0);
+#else
+			playMovie("/doshin/thp/stfrl.thp");
+#endif
 			break;
-		case 24:
+		case MODE_ENDING_1:
 			sys->initGame();
+#ifdef VERSION_PAL
 			playMovie("/doshin/thp/ending01f30.thp", movieAudioTrack());
+#else
+			playMovie("/doshin/thp/ending01.thp");
+#endif
 			next = 8;
 			break;
-		case 25:
+		case MODE_ENDING_2:
 			sys->initGame();
+#ifdef VERSION_PAL
 			playMovie("/doshin/thp/ending02f30.thp", movieAudioTrack());
+#else
+			playMovie("/doshin/thp/ending02.thp");
+#endif
 			next = 8;
 			break;
-		case 26:
+		case MODE_ENDING_3:
 			sys->initGame();
+#ifdef VERSION_PAL
 			playMovie("/doshin/thp/ending03f30.thp", movieAudioTrack());
+#else
+			playMovie("/doshin/thp/ending03.thp");
+#endif
 			next = 8;
 			break;
-		case 23:
+		case MODE_OPENING:
 			sys->initGame();
+#ifdef VERSION_PAL
 			playMovie("/doshin/thp/opening01f30.thp", movieAudioTrack());
+#else
+			playMovie("/doshin/thp/opening01.thp");
+#endif
 			next = 7;
 			break;
 		}

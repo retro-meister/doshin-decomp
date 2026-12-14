@@ -104,10 +104,14 @@ inline void Human::die()
 static void checkMeal(Human* h)
 {
 	if (mealTime() && h->action != 5) {
+#ifdef VERSION_PAL
 		if ((h->seed & 3) <= 1)
 			h->stateAnim.setState(&Human::s_killFish);
 		else
 			h->stateAnim.setState(&Human::s_killCow);
+#else
+		h->stateAnim.setState(&Human::s_killCow);
+#endif
 	}
 }
 
@@ -379,6 +383,7 @@ void Human::s_sleep()
 	setRef(house, (WorkPlace*)0);
 }
 
+#ifdef VERSION_PAL
 void Human::s_killFish()
 {
 	action = 5;
@@ -407,10 +412,13 @@ void Human::s_killFish()
 		humanFlags &= ~2;
 	}
 }
+#endif
 
 void Human::s_killCow()
 {
+#ifdef VERSION_PAL
 	action = 5;
+#endif
 	Cow* cow = (Cow*)objMgr->findClosest(pos, 3000.0f, getCattleType(), 0);
 	if (cow) {
 		if (walkTo(cow, 100.0f, false) < 10.0f) {
@@ -419,22 +427,39 @@ void Human::s_killCow()
 			stopWalk();
 			stateAnim.play(29, 1.0f);
 			timer++;
-			if (timer > 900)
+			if (timer > 900) {
+#ifdef VERSION_PAL
 				stateAnim.setState(&Human::s_eatMeat);
+#else
+				stateAnim.setState(&Human::s_eat);
+#endif
+			}
 		} else {
 			playWalk(this);
 			timer = 0;
 		}
 	} else {
+#ifdef VERSION_PAL
 		stateAnim.setState(&Human::s_killFish);
+#else
+		humanFlags &= ~2;
+		stopWalk();
+		stateAnim.play(27, 1.0f);
+#endif
 	}
 	if (!mealTime()) {
 		stateAnim.setState(&Human::s_idle);
+#ifdef VERSION_PAL
 		humanFlags &= ~2;
+#endif
 	}
 }
 
+#ifdef VERSION_PAL
 void Human::s_eatMeat()
+#else
+void Human::s_eat()
+#endif
 {
 	action = 5;
 	Object* other = objMgr->findClosest(pos, 5000.0f, "man*|wom*", this);
@@ -455,6 +480,7 @@ void Human::s_eatMeat()
 	}
 }
 
+#ifdef VERSION_PAL
 void Human::s_eatFish()
 {
 	action = 5;
@@ -467,6 +493,7 @@ void Human::s_eatFish()
 		tool = 0;
 	}
 }
+#endif
 
 void Human::s_byebye()
 {

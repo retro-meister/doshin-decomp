@@ -25,6 +25,14 @@ struct DSPHeader {
 	unsigned short pad3C[18];
 };
 
+#ifdef VERSION_PAL
+static const float maxDistance = 4500.0f;
+static const int fadeStep = 16;
+#else
+static const float maxDistance = 7000.0f;
+static const int fadeStep = 8;
+#endif
+
 static int _aramPtr = 0x4500;
 
 inline bool ARAMStream::newData(int bytes)
@@ -199,26 +207,26 @@ void MusyxMgr::init()
 		sys->getLog(1)->printf("ARAM overflow");
 	sndVolume(127, 0, 255);
 
-	groups[3].fadeIn = 16;
-	groups[3].fadeOut = -16;
-	groups[4].fadeIn = 16;
-	groups[4].fadeOut = -16;
-	groups[5].fadeIn = 16;
-	groups[5].fadeOut = -16;
-	groups[6].fadeIn = 16;
-	groups[6].fadeOut = -16;
-	groups[7].fadeIn = 16;
-	groups[7].fadeOut = -16;
-	groups[8].fadeIn = 16;
-	groups[8].fadeOut = -16;
-	groups[9].fadeIn = 16;
-	groups[9].fadeOut = -16;
-	groups[10].fadeIn = 16;
-	groups[10].fadeOut = -16;
-	groups[11].fadeIn = 16;
-	groups[11].fadeOut = -16;
-	groups[12].fadeIn = 16;
-	groups[12].fadeOut = -16;
+	groups[3].fadeIn = fadeStep;
+	groups[3].fadeOut = -fadeStep;
+	groups[4].fadeIn = fadeStep;
+	groups[4].fadeOut = -fadeStep;
+	groups[5].fadeIn = fadeStep;
+	groups[5].fadeOut = -fadeStep;
+	groups[6].fadeIn = fadeStep;
+	groups[6].fadeOut = -fadeStep;
+	groups[7].fadeIn = fadeStep;
+	groups[7].fadeOut = -fadeStep;
+	groups[8].fadeIn = fadeStep;
+	groups[8].fadeOut = -fadeStep;
+	groups[9].fadeIn = fadeStep;
+	groups[9].fadeOut = -fadeStep;
+	groups[10].fadeIn = fadeStep;
+	groups[10].fadeOut = -fadeStep;
+	groups[11].fadeIn = fadeStep;
+	groups[11].fadeOut = -fadeStep;
+	groups[12].fadeIn = fadeStep;
+	groups[12].fadeOut = -fadeStep;
 	groups[13].fading = false;
 	groups[13].pan = 64;
 
@@ -253,7 +261,11 @@ void SndStream::readCallback(int user)
 	case HeaderPending: {
 		s->state = BufferPending;
 		if (!s->file)
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 417, "file");
+#endif
 		s->writeHalf = 1;
 		s->startOffset = 96;
 		s->fileBytes = s->file->getLength();
@@ -322,13 +334,21 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 			s->mix(s->volume);
 		}
 		if (static_cast<char>(s->buf[s->bufLen]) != 0x69 || static_cast<char>(s->buf[s->bufLen + 1]) != 0x69)
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 301,
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 292,
+#endif
 			                      "(s->buf[s->bufLen] == 0x69) && (s->buf[s->bufLen+1] == 0x69)");
 		if (len1 + len2 < result)
 			return 0;
 
 		if (!s->file)
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 306, "s->file");
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 297, "s->file");
+#endif
 		int bytes = s->halfBytes;
 		if (s->position + bytes > s->fileBytes)
 			bytes = (s->fileBytes - s->position) & ~31;
@@ -372,7 +392,11 @@ void SndStream::init()
 	buf[bufLen + 1] = 0x69;
 	sys->getLog(0)->printf("init %d %d\n", bufLen, samples);
 	stream = sndStreamAllocEx(255, buf, samples, 0, 0, 64, 0, 0, 0, 0,
+#ifdef VERSION_PAL
 	                          SND_STREAM_ADPCM | SND_STREAM_INACTIVE | SND_STREAM_MANUALARAMUPD,
+#else
+	                          SND_STREAM_ADPCM,
+#endif
 	                          updateCallback, reinterpret_cast<unsigned long>(this), 0);
 	if (stream == SND_ID_ERROR)
 		sys->getLog(1)->printf("Cant alloc snd Stream");
@@ -381,7 +405,11 @@ void SndStream::init()
 static void checkSndStreamFile(FileStream* file)
 {
 	if (!file)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 417, "file");
+#endif
 }
 
 bool SndStream::getVolState()
@@ -429,7 +457,9 @@ bool SndStream::open(char* filename, char* volumeName)
 			sys->getLog(0)->printf("%d VolBlocks: %s\n", volumeBlockCount, volumeName);
 		}
 	}
+#ifdef VERSION_PAL
 	memset(buf, 0, bufLen);
+#endif
 	return true;
 }
 
@@ -530,8 +560,13 @@ bool MusyxMgr::setEnvStream(int id)
 		case 2:
 			left = "/doshin/audio/bgm/bg2012l.dsp";
 			right = "/doshin/audio/bgm/bg2012r.dsp";
+#ifdef VERSION_PAL
 			streams[1].targetVolume = 80;
 			streams[2].targetVolume = 80;
+#else
+			streams[1].targetVolume = 127;
+			streams[2].targetVolume = 127;
+#endif
 			break;
 		}
 		if (stereo) {
@@ -628,7 +663,7 @@ static inline bool calcVolPan(Object* object, int* volume, int* pan, Vector3& de
 	if (object) {
 		Vector3& pos = object->pos;
 		float distance = PSVECDistance(&pos, &doshCam->pos);
-		if (distance < 4500.0f) {
+		if (distance < maxDistance) {
 			float* row = doshCam->view.m[0];
 			right.x = row[0];
 			right.y = row[1];
@@ -637,7 +672,7 @@ static inline bool calcVolPan(Object* object, int* volume, int* pan, Vector3& de
 			delta -= doshCam->pos;
 			delta.normalize();
 			float dot = PSVECDotProduct(&delta, &right);
-			*volume = 127.0f * (float)(1.0 - distance / 4500.0f);
+			*volume = 127.0f * (float)(1.0 - distance / maxDistance);
 			*pan = (int)(63.0f * dot) + 63;
 			return true;
 		}
@@ -681,7 +716,7 @@ bool MusyxMgr::getVolPan(Object* object, int* volume, int* pan)
 	char paddingLow[12];
 	if (object) {
 		float distance = PSVECDistance(&object->pos, &doshCam->pos);
-		if (distance < 4500.0f) {
+		if (distance < maxDistance) {
 			float* row = doshCam->view.m[0];
 			right.x = row[0];
 			right.y = row[1];
@@ -690,7 +725,7 @@ bool MusyxMgr::getVolPan(Object* object, int* volume, int* pan)
 			delta -= doshCam->pos;
 			delta.normalize();
 			float dot = PSVECDotProduct(&delta, &right);
-			*volume = 127.0f * (float)(1.0 - distance / 4500.0f);
+			*volume = 127.0f * (float)(1.0 - distance / maxDistance);
 			*pan = (int)(63.0f * dot) + 63;
 			return true;
 		}

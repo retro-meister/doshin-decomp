@@ -58,7 +58,11 @@ public:
 	virtual void updateGame() {}
 	virtual int changeDir(char*) { return 0; }
 	virtual void getHeapInfo(int, int*, int*) {}
+#ifdef VERSION_PAL
 	virtual MemStream getTempBuf(int) = 0;
+#else
+	virtual MemStream getTempBuf() = 0;
+#endif
 	virtual Gfx& getGfx() { return *(Gfx*)0; }
 	virtual void sleep(int) {}
 	virtual void resetTimer(int) {}
@@ -68,7 +72,11 @@ public:
 	virtual float readTimerSeconds(int) { return 0.0f; }
 	virtual void showMsg(char*) {}
 	virtual void showMsg(int, int) {}
+#ifdef VERSION_PAL
 	virtual bool askMsg(int, int) { return false; }
+#else
+	virtual bool askMsg(int, int) {}
+#endif
 	virtual void checkDisk(bool) {}
 	virtual TxtStream* getLog(int) = 0;
 	virtual int mountCards(bool) { return 0; }

@@ -1,3 +1,4 @@
+#include "Kyojin/showmsg.hpp"
 #include <dolphin/dvd.h>
 #include <dolphin/gx.h>
 #include <stdio.h>
@@ -100,10 +101,13 @@ void GameOptions::setDefaults()
 	newMap = false;
 	gameStarted = 0;
 	pad1C = 1;
+#ifdef VERSION_PAL
 	language = 0;
 	textLanguage = 0;
+#endif
 }
 
+#ifdef VERSION_PAL
 Path GameOptions::getLangDir(char* base)
 {
 	Path dir;
@@ -121,6 +125,7 @@ Path GameOptions::getLangDir(char* base)
 	}
 	return dir;
 }
+#endif
 
 void GameOptions::write(Stream* s)
 {
@@ -137,9 +142,11 @@ void GameOptions::write(Stream* s)
 	s->writeInt(hateMask);
 	s->writeInt('MAPN');
 	s->writeInt(pad1C);
+#ifdef VERSION_PAL
 	s->writeInt('LANG');
 	s->writeInt(language);
 	s->writeInt(textLanguage);
+#endif
 	s->writeInt(0);
 }
 
@@ -164,10 +171,12 @@ void GameOptions::read(Stream* s)
 		case 'MAPN':
 			pad1C = s->readInt();
 			break;
+#ifdef VERSION_PAL
 		case 'LANG':
 			language = s->readInt();
 			textLanguage = s->readInt();
 			break;
+#endif
 		}
 	}
 	if (!sys->getDefaults(0)) {
@@ -190,13 +199,19 @@ static inline void setTimerColour(int index, Colour colour)
 
 void GameMode::initSysObjects()
 {
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("GameMode: initSys()\n");
 	sys->getLog(0)->printf("Stopping sound\n");
+#endif
 	sndMgr->stopAll();
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("Init game\n");
+#endif
 	sys->initGame();
-	sys->showMsg(39, 1);
+	sys->showMsg(MSG_ACCESS_SAVE, 1);
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("Resetting\n");
+#endif
 	debug.reset();
 	shpMgr.init();
 	stats = gameStats;
@@ -205,10 +220,14 @@ void GameMode::initSysObjects()
 	setTimerColour(1, Colour::LTBLUE);
 	setTimerColour(2, Colour::GREEN);
 	setTimerColour(3, Colour::YELLOW);
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("Restarting sound\n");
+#endif
 	sndMgr->restart();
 	currGameMode = this;
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("initSys OK\n");
+#endif
 }
 
 void GameMode::checkScreenGrab()
@@ -250,7 +269,7 @@ int GameMode::checkSaveGame(int message, bool checkID)
 			if (error) {
 				step = 3;
 				int format = sys->askMsg(error, 0);
-				if (error == 50 && format && sys->askMsg(45, 0)) {
+				if (error == MSG_ASK_FORMAT_CARD && format && sys->askMsg(MSG_ASK_FORMAT, 0)) {
 					step = 1;
 				}
 			} else {
@@ -261,13 +280,13 @@ int GameMode::checkSaveGame(int message, bool checkID)
 		case 4:
 			step = 3;
 			if (!gameFile.exists()) {
-				sys->showMsg(23, 120);
-				if (sys->askMsg(41, 0)) {
+				sys->showMsg(MSG_NO_SAVE_DATA, 120);
+				if (sys->askMsg(MSG_ASK_CREATE_SAVE, 0)) {
 					int size = gameFile.getTotalSize();
 					if (sys->getCardFreeBytes(0) < size) {
-						sys->askMsg(28, 0);
+						sys->askMsg(MSG_NO_SPACE, 0);
 					} else if (!sys->getCardFreeFiles(0)) {
-						sys->askMsg(29, 0);
+						sys->askMsg(MSG_NO_FILE_SLOTS, 0);
 					} else {
 						step = 2;
 					}
@@ -276,36 +295,36 @@ int GameMode::checkSaveGame(int message, bool checkID)
 				cardIsOK = true;
 				step = 7;
 				if (checkID) {
-					if (gameFile.cardID != gameFile.loadedCardID && !sys->askMsg(48, 0)) {
+					if (gameFile.cardID != gameFile.loadedCardID && !sys->askMsg(MSG_ASK_CHANGE_CARD, 0)) {
 						result = 2;
 						step = 6;
 					}
 				} else {
 					gameFile.loadedCardID = gameFile.cardID;
 				}
-			} else if (sys->askMsg(49, 0)) {
-				sys->showMsg(25, 120);
+			} else if (sys->askMsg(MSG_ASK_RECREATE, 0)) {
+				sys->showMsg(MSG_ERASING_CORRUPT, 120);
 				gameFile.erase();
 				step = 2;
 			}
 			break;
 		case 1:
 			step = 3;
-			sys->showMsg(26, 1);
+			sys->showMsg(MSG_FORMATTING, 1);
 			if (!(unsigned char)sys->formatCard(0)) {
 				sys->showMsg(2, 120);
 			} else {
-				sys->showMsg(21, 120);
-				if (sys->askMsg(41, 0)) {
+				sys->showMsg(MSG_FORMATTED, 120);
+				if (sys->askMsg(MSG_ASK_CREATE_SAVE, 0)) {
 					step = 2;
 				}
 			}
 			break;
 		case 2:
-			sys->showMsg(24, 1);
+			sys->showMsg(MSG_CREATING, 1);
 			gameOptions.gameStarted = 0;
 			if (gameFile.create()) {
-				sys->showMsg(22, 120);
+				sys->showMsg(MSG_CREATED, 120);
 				step = 7;
 			} else {
 				sys->showMsg(9, 120);
@@ -318,7 +337,7 @@ int GameMode::checkSaveGame(int message, bool checkID)
 				if (sys->askMsg(message, 0)) {
 					result = 1;
 					step = 6;
-				} else if (message == 47) {
+				} else if (message == MSG_ASK_QUIT) {
 					result = 2;
 					step = 6;
 				} else {
@@ -330,8 +349,8 @@ int GameMode::checkSaveGame(int message, bool checkID)
 			}
 			break;
 		case 7:
-			if (message == 47) {
-				sys->showMsg(27, 1);
+			if (message == MSG_ASK_QUIT) {
+				sys->showMsg(MSG_SAVING, 1);
 			}
 			cardIsOK = true;
 			step = 6;
@@ -357,16 +376,16 @@ int GameMode::checkSavePhoto(bool checkSpace)
 			if (error) {
 				int format = sys->askMsg(error, 0);
 				step = 2;
-				if (error == 50 && format && sys->askMsg(45, 0)) {
+				if (error == MSG_ASK_FORMAT_CARD && format && sys->askMsg(MSG_ASK_FORMAT, 0)) {
 					step = 1;
 				}
 			} else if (checkSpace) {
 				step = 2;
 				int size = file.getTotalSize();
 				if (sys->getCardFreeBytes(0) < size) {
-					sys->askMsg(28, 0);
+					sys->askMsg(MSG_NO_SPACE, 0);
 				} else if (!sys->getCardFreeFiles(0)) {
-					sys->askMsg(29, 0);
+					sys->askMsg(MSG_NO_FILE_SLOTS, 0);
 				} else {
 					step = 4;
 				}
@@ -376,23 +395,23 @@ int GameMode::checkSavePhoto(bool checkSpace)
 			break;
 		}
 		case 3:
-			sys->showMsg(24, 1);
+			sys->showMsg(MSG_CREATING, 1);
 			if (gameFile.create()) {
 				gameFile.loadedCardID = gameFile.cardID;
-				sys->showMsg(22, 120);
+				sys->showMsg(MSG_CREATED, 120);
 			} else {
 				sys->showMsg(9, 120);
 			}
 			step = 4;
 			break;
 		case 1:
-			sys->showMsg(26, 1);
+			sys->showMsg(MSG_FORMATTING, 1);
 			if (!(unsigned char)sys->formatCard(0)) {
 				sys->showMsg(2, 120);
 				step = 5;
 			} else {
-				sys->showMsg(21, 120);
-				if (sys->askMsg(41, 0)) {
+				sys->showMsg(MSG_FORMATTED, 120);
+				if (sys->askMsg(MSG_ASK_CREATE_SAVE, 0)) {
 					step = 3;
 				} else {
 					step = 4;
@@ -598,14 +617,14 @@ bool MainGameMode::initMap(int mode)
 				sys->askMsg(13, 0);
 			} else {
 				sys->askMsg(12, 0);
-				if (sys->askMsg(49, 0)) {
-					sys->showMsg(25, 120);
+				if (sys->askMsg(MSG_ASK_RECREATE, 0)) {
+					sys->showMsg(MSG_ERASING_CORRUPT, 120);
 					gameFile.erase();
-					sys->showMsg(24, 1);
+					sys->showMsg(MSG_CREATING, 1);
 					gameOptions.gameStarted = 0;
 					if (gameFile.create()) {
 						gameFile.loadedCardID = gameFile.cardID;
-						sys->showMsg(22, 120);
+						sys->showMsg(MSG_CREATED, 120);
 					} else {
 						sys->showMsg(9, 120);
 					}
@@ -625,7 +644,11 @@ bool MainGameMode::initMap(int mode)
 	}
 	if (stats->get(36) >= 4) {
 		if (map->grain != 256) {
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "game.cpp", 846, "map->grain==256");
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "game.cpp", 780, "map->grain==256");
+#endif
 		}
 		for (int i = 0; i < 30; i++) {
 			map->setColourIndex(randomMapIndex(), 15);
@@ -685,10 +708,15 @@ bool MainGameMode::init(int mode)
 	state = 0;
 	initSysObjects();
 	Gfx& gfx = sys->getGfx();
+#ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures");
 	int result = sys->changeDir(dir.str);
 	menuTex = gfx.loadTexture("mnu.tpl");
+#else
+	char padding[8];
+	menuTex = gfx.loadTexture("/doshin/textures/mnu.tpl");
+#endif
 	menuTex->setTiles(pauseTiles);
 	initModeObjects();
 	if (!initMap(mode)) {
@@ -725,7 +753,9 @@ void MainGameMode::procEvent(int event)
 		canPause = false;
 		break;
 	case 5:
+#ifdef VERSION_PAL
 		sys->getLog(0)->printf("Goto credits\n");
+#endif
 		gameOptions.gameStarted = 0;
 		save = true;
 		saveMap = false;
@@ -734,7 +764,7 @@ void MainGameMode::procEvent(int event)
 			exiting = true;
 		}
 		gameOptions.newMap = true;
-		state = 27;
+		state = MODE_CREDITS;
 		break;
 	case 3:
 		sndMgr->pause();
@@ -899,7 +929,13 @@ int MainGameMode::go()
 			}
 			v2->draw();
 			if (gameOver) {
+#ifdef VERSION_PAL
 				niceMap->drawMsg(gfx, 5, 320, 220);
+#else
+				gfx.useMaterial(&niceMap->msgMat);
+				int x = 320 - NiceMap::msgTiles[5].getWidth() / 2;
+				niceMap->msgTex->drawTile(gfx, &NiceMap::msgTiles[5], x, 220, 1.0f, 1.0f);
+#endif
 			}
 			sys->stopTimer(0);
 			gfx.endDraw();
@@ -909,7 +945,11 @@ int MainGameMode::go()
 		}
 		Controller* pad = sys->getController(0);
 		if (!overlay->current) {
+#ifdef VERSION_PAL
 			if (doshCam->currentMode == 1 && !dosh->slowTime()) {
+#else
+			if (doshCam->currentMode == 1) {
+#endif
 				if (!paused && canPause) {
 					sndMgr->restart();
 					if ((pad->buttons & 0x200) && !(pad->held & 0x400) && !cooldown) {
@@ -999,13 +1039,13 @@ int MainGameMode::go()
 						save = true;
 						exiting = true;
 						done = true;
-						state = 20;
+						state = MODE_DAY_CHART;
 						temporary = true;
 						break;
 					}
 					if (exiting && save && !temporary) {
 						checkedSave = true;
-						switch (checkSaveGame(47, true)) {
+						switch (checkSaveGame(MSG_ASK_QUIT, true)) {
 						case 2:
 							exiting = false;
 							done = false;
@@ -1067,7 +1107,7 @@ int MainGameMode::go()
 				if (checkSavePhoto(true) == 0) {
 					sys->getGfx().setClearScreen(false, true);
 					sndMgr->playFX(136, false, 0);
-					sys->showMsg(32, 1);
+					sys->showMsg(MSG_SAVING_PHOTO, 1);
 					sys->getGfx().setClearScreen(true, true);
 					Path path;
 					TimeString time;
@@ -1097,7 +1137,7 @@ int MainGameMode::go()
 	if (save && !temporary && !checkedSave) {
 		int result;
 		do {
-			result = checkSaveGame(47, true);
+			result = checkSaveGame(MSG_ASK_QUIT, true);
 			switch (result) {
 			case 1:
 				save = false;
@@ -1120,16 +1160,16 @@ int MainGameMode::go()
 			gameStats[0].set(36, day);
 			if ((love | hate) & 0x8000) {
 				if (allStatsOR(34) == 0xffff) {
-					state = 25;
+					state = MODE_ENDING_2;
 				} else if (allStatsOR(35) == 0xffff) {
-					state = 26;
+					state = MODE_ENDING_3;
 				} else {
-					state = 24;
+					state = MODE_ENDING_1;
 				}
 				gameOptions.pad1C = 2;
 				saveMap = false;
 			} else {
-				state = 18;
+				state = MODE_COMMENTS;
 			}
 		} else {
 			gameStats[0].set(33, sun->timeInSeconds());

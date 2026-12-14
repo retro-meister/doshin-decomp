@@ -189,7 +189,11 @@ public:
 	virtual void updateGame();
 	virtual int changeDir(char*);
 	virtual void getHeapInfo(int, int*, int*);
+#ifdef VERSION_PAL
 	virtual MemStream getTempBuf(int);
+#else
+	virtual MemStream getTempBuf();
+#endif
 	virtual Gfx& getGfx();
 	virtual void sleep(int);
 	virtual void resetTimer(int);
@@ -206,6 +210,9 @@ public:
 	virtual Controller* getController(int);
 
 	static void init();
+#ifdef VERSION_JP
+	void initGfx();
+#endif
 	int numOpenDVDFiles();
 	MemHeap* getHeap(int);
 	DVDFileStream* getFreeFile();

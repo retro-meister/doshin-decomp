@@ -117,7 +117,9 @@ public:
 	void drawChartManual(Gfx& gfx)
 	{
 		Material mat;
+#ifdef VERSION_PAL
 		mat.blend = 0;
+#endif
 		mat.mode = 2;
 		mat.addTexture(chartManualTex, 0);
 		gfx.useMaterial(&mat);
@@ -126,7 +128,9 @@ public:
 	void drawCardManual(Gfx& gfx)
 	{
 		Material mat;
+#ifdef VERSION_PAL
 		mat.blend = 0;
+#endif
 		mat.mode = 2;
 		mat.addTexture(cardManualTex, 0);
 		gfx.useMaterial(&mat);

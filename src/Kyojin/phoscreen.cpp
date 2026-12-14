@@ -1,3 +1,4 @@
+#include "Kyojin/showmsg.hpp"
 #include "Kyojin/phoscreen.hpp"
 
 #include "Kyojin/controller.hpp"
@@ -16,15 +17,19 @@
 extern "C" int read_JPEG(void*, int, void*, int);
 extern "C" int write_JPEG(void*, int, int, void*, int, int);
 
+#ifdef VERSION_PAL
 static char commentsJP[2][32] = {"\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93", "\x8e\xca\x90\x5e\x83\x66\x81\x5b\x83\x5e"};
 static char commentsEN[2][32] = {"Doshin the Giant", "Photo Data"};
 static char commentsDE[2][32] = {"Doshin the Giant", "Foto"};
 static char commentsIT[2][32] = {"Doshin the Giant", "Dati Foto"};
 static char commentsES[2][32] = {"Doshin the Giant", "Foto"};
 static char commentsFR[2][32] = {"Doshin the Giant", "Photo"};
+#endif
 
 Texture::Tile msgTiles[3] = {{1, 0, 0, 169, 24}, {2, 0, 24, 46, 46}, {3, 73, 24, 185, 49}};
+#ifdef VERSION_PAL
 Texture::Tile msgTilesEN[3] = {{1, 0, 0, 138, 18}, {2, 0, 21, 137, 35}, {3, 0, 36, 118, 49}};
+#endif
 
 inline bool PhotoGameMode::checkCard()
 {
@@ -51,9 +56,17 @@ void Photo::init(int w, int h)
 void Photo::grab(Gfx& gfx)
 {
 	if (width != 320)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 83, "width == 320");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 33, "width == 320");
+#endif
 	if (height != 224)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 84, "height == 224");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 34, "height == 224");
+#endif
 	sys->getLog(0)->printf("Grabbing photo %dx%d.\n", width, height);
 	int x;
 	int iconY, iconX;
@@ -63,7 +76,9 @@ void Photo::grab(Gfx& gfx)
 	int columnStep;
 	int row, rowStep;
 
+#ifdef VERSION_PAL
 	for (int wait = 0; wait < 10; wait++)
+#endif
 		gfx.waitDrawDone();
 
 	columnStep = 640 / width;
@@ -91,7 +106,11 @@ void Photo::grab(Gfx& gfx)
 void Photo::writeJPEG(Stream& stream, int capacity)
 {
 	if (!rawData)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 132, "rawData");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 80, "rawData");
+#endif
 	int size;
 	int quality;
 	for (quality = 100; quality != 0; quality--) {
@@ -175,6 +194,7 @@ PhotoFileHandler::PhotoFileHandler(char* name, Photo* image)
 	init(name);
 	addSection(32768);
 
+#ifdef VERSION_PAL
 	int format = 3;
 	char* title;
 	char* description;
@@ -211,13 +231,25 @@ PhotoFileHandler::PhotoFileHandler(char* name, Photo* image)
 	char banner[64];
 	sprintf(banner, "%s %s", description, time.str);
 	setBanner(title, banner, sys->getGfx().cardIcon);
+#else
+	static char line1[] = "\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93";
+	static char line2[] = "\x8e\xca\x90\x5e\x83\x66\x81\x5b\x83\x5e";
+	TimeString time = sys->getTimeStr(1, 0);
+	char banner[64];
+	sprintf(banner, "%s %s", line2, time.str);
+	setBanner(line1, banner, sys->getGfx().cardIcon);
+#endif
 	photo = image;
 }
 
 void PhotoFileHandler::readSection(Stream& stream, int section)
 {
 	if (!photo)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 313, "photo");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 229, "photo");
+#endif
 	skipBanner(stream);
 	int size = getSectionSize(section);
 	photo->readJPEG(stream, size - bannerSize());
@@ -226,7 +258,11 @@ void PhotoFileHandler::readSection(Stream& stream, int section)
 void PhotoFileHandler::writeSection(Stream& stream, int section)
 {
 	if (!photo)
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 321, "photo");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 237, "photo");
+#endif
 	writeBanner(stream);
 	int size = getSectionSize(section);
 	photo->writeJPEG(stream, size - bannerSize());
@@ -251,6 +287,7 @@ bool PhotoGameMode::init(int mode)
 
 void PhotoGameMode::initGfx(Gfx& gfx)
 {
+#ifdef VERSION_PAL
 	Path dir;
 	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
@@ -261,6 +298,12 @@ void PhotoGameMode::initGfx(Gfx& gfx)
 	else
 		buttons->tiles = msgTilesEN;
 	background = gfx.loadTexture("album2.tpl");
+#else
+	char padding[8];
+	buttons = gfx.loadTexture("/doshin/textures/album1.tpl");
+	buttons->tiles = msgTiles;
+	background = gfx.loadTexture("/doshin/textures/album2.tpl");
+#endif
 }
 
 void PhotoGameMode::drawOverlay(Gfx& gfx)
@@ -277,7 +320,11 @@ void PhotoGameMode::drawOverlay(Gfx& gfx)
 	labels.mode = 2;
 	gfx.useMaterial(&labels);
 	buttons->drawTile(gfx, 1, 30, 30, 1.0f, 1.0f);
+#ifdef VERSION_PAL
 	buttons->drawTile(gfx, 2, 290, 30, 1.0f, 1.0f);
+#else
+	buttons->drawTile(gfx, 2, 390, 30, 1.0f, 1.0f);
+#endif
 	buttons->drawTile(gfx, 3, 500, 30, 1.0f, 1.0f);
 
 	gfx.curFont = &gfx.smallFont;
@@ -328,7 +375,7 @@ void PhotoGameMode::draw(Gfx& gfx)
 	sys->mountCards(true);
 	if (!checkCard()) {
 		if (count == 0) {
-			sys->showMsg(31, 120);
+			sys->showMsg(MSG_NO_PHOTOS, 120);
 			state = 2;
 			if (pad4 == 15)
 				state = 6;
@@ -355,7 +402,7 @@ void PhotoGameMode::startLoadThumbs()
 	count = 0;
 	for (int i = 0; i < 12; i++)
 		thumbnails[i].fileIndex = -1;
-	sys->showMsg(39, 1);
+	sys->showMsg(MSG_ACCESS_SAVE, 1);
 	while (loading) {
 		if (checkCard())
 			return;
@@ -434,9 +481,9 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 			sndMgr->playFX(0, false, 0);
 		}
 		if ((controller->buttons & 0x400) && selected->fileIndex >= 0) {
-			if (sys->askMsg(44, 0) != 0) {
+			if (sys->askMsg(MSG_ASK_DELETE, 0) != 0) {
 				sys->deleteCardFile(selected->file.name);
-				sys->showMsg(30, 120);
+				sys->showMsg(MSG_PHOTO_DELETED, 120);
 				startLoadThumbs();
 				if (count == 0) {
 					pageStart -= 12;
@@ -516,9 +563,9 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 	}
 
 	if ((controller->buttons & 0x400) && loadedIndex >= 0) {
-		if (sys->askMsg(44, 0) != 0) {
+		if (sys->askMsg(MSG_ASK_DELETE, 0) != 0) {
 			sys->deleteCardFile(current.file.name);
-			sys->showMsg(30, 120);
+			sys->showMsg(MSG_PHOTO_DELETED, 120);
 			startLoadThumbs();
 			if (count == 0) {
 				pageStart -= 12;

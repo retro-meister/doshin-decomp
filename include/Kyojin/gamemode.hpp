@@ -7,6 +7,23 @@ class Gfx;
 class Menu;
 class Window;
 
+enum GameModeID {
+	MODE_OPTIONS = 16,
+#ifdef VERSION_PAL
+	MODE_LANGUAGE,
+#endif
+	MODE_COMMENTS,
+	MODE_CHART,
+	MODE_DAY_CHART,
+	MODE_FORMAT,
+	MODE_NEW_MAP,
+	MODE_OPENING,
+	MODE_ENDING_1,
+	MODE_ENDING_2,
+	MODE_ENDING_3,
+	MODE_CREDITS
+};
+
 class GameMode {
 public:
 	GameMode() { safetyFade = 0; }

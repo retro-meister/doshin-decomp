@@ -39,7 +39,9 @@ public:
 struct Font {
 	float w;
 	float h;
+#ifdef VERSION_PAL
 	int type;
+#endif
 };
 
 class Geo {
@@ -65,7 +67,11 @@ public:
 	virtual void startDraw() {}
 	virtual void endDraw() {}
 	virtual void endFrame() {}
+#ifdef VERSION_PAL
 	virtual int waitDrawDone() { return 0; }
+#else
+	virtual int waitDrawDone() {}
+#endif
 	virtual void setClearScreen(bool, bool) {}
 	virtual void update() {}
 	virtual void setupDraw2D() {}
@@ -73,7 +79,11 @@ public:
 	virtual void setViewport(float, float, float, float) {}
 	virtual void setScissor(float, float, float, float) {}
 	virtual void setPixel(Colour&, int, int) {}
+#ifdef VERSION_PAL
 	virtual Colour getPixel(int, int) { return Colour::WHITE; }
+#else
+	virtual Colour getPixel(int, int) {}
+#endif
 	virtual void beginPrim(int, int, int) {}
 	virtual void primPos(float, float, float) {}
 	virtual void primNrm(float, float, float) {}
@@ -97,7 +107,11 @@ public:
 	virtual void printStats() {}
 	virtual void drawCube() {}
 	virtual void drawSphere(int, int) {}
+#ifdef VERSION_PAL
 	virtual Shape* loadShape(char*, char*, char*) { return 0; }
+#else
+	virtual Shape* loadShape(char*, char*, char*) {}
+#endif
 	virtual void unloadShape(Shape*) {}
 	virtual Texture* loadTexture(char*) { return 0; }
 	virtual Geo* createGeo() { return 0; }
@@ -151,13 +165,21 @@ public:
 	Texture* cardBanner;
 	Texture* cardIcon;
 	Texture* ninLogoTex;
+#ifdef VERSION_PAL
 	Texture* romFontTex;
+#endif
 	Material* material;
+#ifdef VERSION_PAL
 	Font font32;
+#else
+	Font font;
+#endif
 	Font smallFont;
 	Font tinyFont;
 	Font bigFont;
+#ifdef VERSION_PAL
 	Font font;
+#endif
 	Font* curFont;
 	float viewW;
 	float viewH;

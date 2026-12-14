@@ -27,7 +27,11 @@ public:
 	virtual void setTime(float) {}
 	virtual void setSeq(int) {}
 	virtual int numSeq() { return 0; }
+#ifdef VERSION_PAL
 	virtual Matrix* getBoneMtx(int) { return 0; }
+#else
+	virtual Matrix* getBoneMtx(int) {}
+#endif
 	virtual int numBones() { return 0; }
 	virtual int numFrames(int) { return 0; }
 	virtual void buildMatrices(Matrix*) {}

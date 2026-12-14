@@ -320,7 +320,9 @@ void Tree::applyTorque(Vector3 force, Object*)
 		}
 		axis.scale(0.001 * -mag);
 		torque += axis;
+#ifdef VERSION_PAL
 		limitLength(torque, 0.25f);
+#endif
 	}
 }
 
@@ -1832,7 +1834,11 @@ static inline void releaseBuildShapes(WorkPlace* w)
 
 void WorkPlace::update()
 {
+#ifdef VERSION_PAL
 	if (progress >= 0 && isEvery(1)) {
+#else
+	if (progress > 0 && isEvery(1)) {
+#endif
 		if (!held) {
 			checkObstruction();
 			if (!map->isGrass(pos.x, pos.z) && progress > 10) {
@@ -1842,7 +1848,9 @@ void WorkPlace::update()
 				}
 			}
 		}
+#ifdef VERSION_PAL
 		calcBuildNum(true);
+#endif
 	}
 	if (blockActive) {
 		stateAnim.update();
@@ -1854,6 +1862,9 @@ void WorkPlace::update()
 			sndMgr->playFX(150, false, this);
 		}
 		if (progress >= 0) {
+#ifdef VERSION_JP
+			calcBuildNum(true);
+#endif
 			if (buildNum) {
 				friction = 0.2f;
 			} else {
@@ -2022,7 +2033,9 @@ GrudgeFlower::GrudgeFlower(int t) : Object(t)
 	gravity *= 0.25;
 	flags |= 0x300;
 	flags2 = 1;
+#ifdef VERSION_PAL
 	collisionMask &= ~2;
+#endif
 	timer = 0;
 }
 
@@ -2210,7 +2223,11 @@ void Flower::update()
 			rotY -= 0.02;
 			moveFlower(pos, startPos, 800.0f);
 			if (isEvery(1)) {
+#ifdef VERSION_PAL
 				WorkPlace* monument = (WorkPlace*)objMgr->findClosest(pos, 2000.0f, "mem*|Mem*", 0);
+#else
+				WorkPlace* monument = (WorkPlace*)objMgr->findClosest(pos, 1000.0f, "mem*|Mem*", 0);
+#endif
 				if (monument) {
 					if (monument->isBuilt() || monument->progress < 0) {
 						state = 3;

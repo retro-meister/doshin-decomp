@@ -16,7 +16,7 @@ public:
 	void startAuto();
 	bool isDone();
 	void drawRow(Gfx&, int, int, int, int = 1);
-	void drawTitle(Gfx&, int, int, int);
+	void drawTitle(Gfx&, int, int, int, int);
 
 	int frame;
 	int page;

@@ -32,7 +32,11 @@ void FileHandler::addSection(int size)
 void FileHandler::setBanner(char* c1, char* c2, Texture* tex)
 {
 	if (!(c1 && c2 && tex)) {
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 43, "c1 && c2 && tex");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 34, "c1 && c2 && tex");
+#endif
 	}
 	strcpy(comment1, c1);
 	strcpy(comment2, c2);
@@ -84,7 +88,11 @@ void FileHandler::writeBanner(Stream& s)
 	strcpy(buf + 32, comment2);
 	s.write(buf, 64);
 	if (!iconTex) {
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 104, "iconTex");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 95, "iconTex");
+#endif
 	}
 	iconTex->write(s);
 }
@@ -189,7 +197,11 @@ bool FileHandler::check()
 				if (sectionValid[i]) {
 					sys->getLog(0)->printf("OK\n");
 				} else {
+#ifdef VERSION_PAL
 					sys->getLog(0)->printf("BAD (%x/%x)\n", stored, calc);
+#else
+					sys->getLog(0)->printf("BAD\n");
+#endif
 				}
 			}
 			s->close();
@@ -316,7 +328,11 @@ bool FileStream::eof()
 int FileStream::read(void* dest, int count)
 {
 	if (!contents.length) {
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 385, "memBuf.len");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 376, "memBuf.len");
+#endif
 	}
 	mode = 2;
 	int total;
@@ -359,7 +375,11 @@ int FileStream::read(void* dest, int count)
 int FileStream::write(void* src, int count)
 {
 	if (!contents.length) {
+#ifdef VERSION_PAL
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 430, "memBuf.len");
+#else
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 421, "memBuf.len");
+#endif
 	}
 	mode = 3;
 	int total;

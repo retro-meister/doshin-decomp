@@ -146,7 +146,7 @@ ShapeDir dirs[31] = {
 	{ 0, 0 },
 };
 
-ShapeFile files[221] = {
+ShapeFile files[] = {
 	{ 3, 'mil1', '/mil', "mil10", 0, 0 },
 	{ 3, 'mil2', '/mil', "mil20", 0, 0 },
 	{ 23, 'fla1', '/fla', "fla10", 0, 0 },
@@ -272,13 +272,19 @@ ShapeFile files[221] = {
 	{ 5, 'e067', '/eff', "e067", 0, 0 },
 	{ 21, 'e065', '/eff', "e065", 0, 0 },
 	{ 17, 'bird', '/eff', "e036", 0, 0 },
+#ifdef VERSION_PAL
 	{ 21, 'fis0', '/fis', "fish00", 0, 0 },
+#endif
 	{ 17, 'fis1', '/fis', "fish01", 0, 0 },
 	{ 17, 'fis2', '/fis', "fish02", 0, 0 },
 	{ 17, 'fis3', '/fis', "fish03", 0, 0 },
 	{ 17, 'fis4', '/fis', "fish04", 0, 0 },
 	{ 17, 'fis5', '/fis', "fish05", 0, 0 },
+#ifdef VERSION_PAL
 	{ 21, 'fis6', '/fis', "fish06", 0, 0 },
+#else
+	{ 17, 'fis6', '/fis', "fish06", 0, 0 },
+#endif
 	{ 17, 'fis7', '/fis', "fish07", 0, 0 },
 	{ 1, 'anm1', '/fil', "cow00", 0, 0 },
 	{ 1, 'anm2', '/fil', "hos00", 0, 0 },
@@ -356,12 +362,21 @@ ShapeFile files[221] = {
 	{ 4, 'conK', '/con', "con71", 0, 0 },
 	{ 4, 'conL', '/con', "con72", 0, 0 },
 	{ 4, 'conM', '/con', "con73", 0, 0 },
+#ifdef VERSION_PAL
 	{ 16, 'boxS', '/box', "box01", 0, 0 },
 	{ 16, 'box1', '/box', "box01", 0, 0 },
 	{ 16, 'box2', '/box', "box02", 0, 0 },
 	{ 16, 'box3', '/box', "box03", 0, 0 },
 	{ 16, 'box4', '/box', "box04", 0, 0 },
 	{ 16, 'box5', '/box', "box05", 0, 0 },
+#else
+	{ 0, 'boxS', '/box', "box01", 0, 0 },
+	{ 0, 'box1', '/box', "box01", 0, 0 },
+	{ 0, 'box2', '/box', "box02", 0, 0 },
+	{ 0, 'box3', '/box', "box03", 0, 0 },
+	{ 0, 'box4', '/box', "box04", 0, 0 },
+	{ 0, 'box5', '/box', "box05", 0, 0 },
+#endif
 	{ 1, 'nou1', '/nou', "nou10001", 0, 0 },
 	{ 1, 'nou2', '/nou', "nou10001", 0, 0 },
 	{ 9, 'rain', '/dis', "dis30", 0, 0 },

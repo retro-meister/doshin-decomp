@@ -10,3 +10,11 @@ symbols_known: false
 fill_gaps: true
 write_asm: true
 mw_comment_version: 10
+block_relocations:
+  - source: 0x800E5780
+    end: 0x800E92E1
+extract:
+  - symbol: ninLogo
+    header: Kyojin/ninLogo.inc
+  - symbol: errmsgTex
+    header: errmsgTex.inc

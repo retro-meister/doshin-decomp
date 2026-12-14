@@ -264,8 +264,10 @@ int CubeSys::getDefaults(int id)
 	switch (id) {
 	case 0:
 		return (bool)(OSGetSoundMode() == 1);
+#ifdef VERSION_PAL
 	case 1:
 		return OSGetLanguage();
+#endif
 	}
 	return 0;
 }
@@ -289,6 +291,13 @@ void CubeSys::checkDisk(bool force)
 			if (sndMgr) {
 				sndMgr->pause();
 			}
+#ifdef VERSION_PAL
+			const int diskError = 16;
+			const int diskOK = 39;
+#else
+			const int diskError = 15;
+			const int diskOK = 38;
+#endif
 			int last = 100000;
 			bool done = false;
 			while (!done) {
@@ -299,30 +308,30 @@ void CubeSys::checkDisk(bool force)
 					switch (status) {
 					case 5:
 						sys->getLog(0)->printf("Disk Cover open\n");
-						sys->showMsg(18, 1);
+						sys->showMsg(diskError + 2, 1);
 						break;
 					case 4:
 						sys->getLog(0)->printf("No disk\n");
-						sys->showMsg(20, 1);
+						sys->showMsg(diskError + 4, 1);
 						break;
 					case 6:
 						sys->getLog(0)->printf("Wrong disk\n");
-						sys->showMsg(19, 1);
+						sys->showMsg(diskError + 3, 1);
 						break;
 					case 11:
 						sys->getLog(0)->printf("Disk retry\n");
-						sys->showMsg(17, 1);
+						sys->showMsg(diskError + 1, 1);
 						break;
 					case -1:
 						sys->getLog(0)->printf("Disk fatal error\n");
-						sys->showMsg(16, 1);
+						sys->showMsg(diskError, 1);
 						break;
 					case 1:
 						sys->getLog(0)->printf("Disk Busy\n");
 						break;
 					case 0:
 						sys->getLog(0)->printf("Disk OK\n");
-						sys->showMsg(39, 1);
+						sys->showMsg(diskOK, 1);
 						done = true;
 						break;
 					default:
@@ -670,6 +679,7 @@ TimeString CubeSys::getTimeStr(int format, long long seconds)
 	case 0:
 		sprintf(s.str, "%02d%02d%02d%02d%02d%02d", t.year, t.mon + 1, t.mday, t.hour, t.min, t.sec);
 		break;
+#ifdef VERSION_PAL
 	case 1:
 		sprintf(s.str, "%d %s %d %02d:%02d:%02d", t.year, months[t.mon], t.mday, t.hour, t.min, t.sec);
 		break;
@@ -694,6 +704,17 @@ TimeString CubeSys::getTimeStr(int format, long long seconds)
 	case 8:
 		sprintf(s.str, "%d.%d", t.mday, t.mon + 1);
 		break;
+#else
+	case 2:
+		sprintf(s.str, "%d %s %d %02d:%02d:%02d", t.year, months[t.mon], t.mday, t.hour, t.min, t.sec);
+		break;
+	case 1:
+		sprintf(s.str, "%d/%d %02d:%02d:%02d", t.mon + 1, t.mday, t.hour, t.min, t.sec);
+		break;
+	case 3:
+		sprintf(s.str, "%d/%d/%d", t.year, t.mon + 1, t.mday);
+		break;
+#endif
 	}
 	return s;
 }
@@ -705,26 +726,39 @@ TxtStream* CubeSys::getLog(int level)
 	return stream;
 }
 
+#ifdef VERSION_PAL
 MemStream CubeSys::getTempBuf(int size)
 {
 	if (cubeGfx.frameBuffer[0]->size < size) {
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubesys.cpp", 780, "cubeGfx.frameBuffer[0]->size >= size");
 	}
+#else
+MemStream CubeSys::getTempBuf()
+{
+#endif
 	return MemStream(cubeGfx.frameBuffer[0]->ptr, cubeGfx.frameBuffer[0]->size);
 }
 
 void CubeSys::initGame()
 {
 	sys->getLog(0)->printf("CubeSys::initGame()\n");
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("DVD Cancel\n");
+#endif
 	DVDCancelAll();
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("DVD Cancel OK\n");
+#endif
 	PADControlMotor(0, 2);
 	mainHeap.reset();
 	useHeap(1);
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("GFX Init\n");
+#endif
 	cubeGfx.initGame();
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("GFX OK\n");
+#endif
 	int i;
 	for (i = 0; i < 32; i++) {
 		memTrack[i].reset();
@@ -747,7 +781,9 @@ void CubeSys::initGame()
 	OSStopStopwatch(&sw);
 	frameTicks = OSCheckStopwatch(&sw);
 	update();
+#ifdef VERSION_PAL
 	sys->getLog(0)->printf("initGame() OK\n");
+#endif
 }
 
 void CubeSys::sleep(int frames)
@@ -791,7 +827,11 @@ static inline void initHeaps()
 	void* lo = (void*)OSRoundUp32B(OSGetArenaLo());
 	void* hi = (void*)OSRoundUp32B(OSGetArenaHi());
 	OSSetArenaLo(OSInitAlloc(lo, hi, 3));
+#ifdef VERSION_PAL
 	cubeSys.sysHeap.init("Sys", 0x500000);
+#else
+	cubeSys.sysHeap.init("Sys", 0x400000);
+#endif
 	cubeSys.jpegHeap.init("Jpeg", 0xC800);
 	lo = (void*)OSRoundUp32B(OSGetArenaLo());
 	cubeSys.mainHeap.init("Main", OSRoundUp32B(OSGetArenaHi()) - (u32)lo);
@@ -816,15 +856,51 @@ void CubeSys::init()
 	srand(OSGetTime());
 	initHeaps();
 	int previousHeap = ((Sys*)&cubeSys)->useHeap(0);
+#ifdef VERSION_PAL
 	cubeGfx.init();
 	cubeSys.errMsg.initGfx(cubeGfx);
 	cubeGfx.drawTitles();
 	cubeGfx.loadTextures();
+#else
+	cubeSys.initGfx();
+#endif
 	cubeSys.controllers[0].init(0);
 	initCards();
 	sndMgr = new MusyxMgr;
 	sndMgr->init();
 }
+
+#ifdef VERSION_JP
+void CubeSys::initGfx()
+{
+	cubeGfx.init();
+	errMsg.initGfx(cubeGfx);
+	if (VIGetDTVStatus()) {
+		sys->update();
+		if ((sys->getController(0)->held & 32) || OSGetProgressiveMode()) {
+			bool reset = OSGetResetCode() == 0x80000000;
+			if (OSGetProgressiveMode() && reset) {
+				cubeGfx.setRenderMode(2);
+			}
+			if (!reset) {
+				if (sys->askMsg(41, 300)) {
+					OSSetProgressiveMode(1);
+					cubeGfx.setRenderMode(2);
+					sys->showMsg(35, 120);
+				} else {
+					OSSetProgressiveMode(0);
+					cubeGfx.setRenderMode(1);
+					sys->showMsg(34, 120);
+				}
+			}
+		}
+	} else {
+		OSSetProgressiveMode(0);
+	}
+	cubeGfx.drawTitles();
+	cubeGfx.loadTextures();
+}
+#endif
 
 static void logTriggered(int ms)
 {
@@ -998,7 +1074,11 @@ void CardStream::skip(int count)
 	case 'w':
 		FileStream::skip(count);
 		if (getPos() & (card->sectorSize - 1)) {
+#ifdef VERSION_PAL
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubesys.cpp", 1209, "!(getPos() & (card->sectorSize-1))");
+#else
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubesys.cpp", 1176, "!(getPos() & (card->sectorSize-1))");
+#endif
 		}
 		break;
 	}
@@ -1140,6 +1220,7 @@ bool Card::mount()
 	if (!CARDProbe(chan)) {
 		sys->sleep(30);
 	}
+#ifdef VERSION_PAL
 	s32 memSize;
 	result = CARDProbeEx(chan, &memSize, &sectorSize);
 	if (result < CARD_RESULT_READY) {
@@ -1163,32 +1244,71 @@ bool Card::mount()
 		error = 4;
 		return false;
 	}
-	status = 1;
-	result = CARDMount(chan, workArea, 0);
-	while ((result = CARDGetResultCode(chan)) == CARD_RESULT_BUSY) {
+#else
+	if (CARDProbe(chan))
+#endif
+	{
+		status = 1;
+		result = CARDMount(chan, workArea, 0);
+		while ((result = CARDGetResultCode(chan)) == CARD_RESULT_BUSY) {
+		}
+		switch (result) {
+		case CARD_RESULT_NOCARD:
+			error = 3;
+			return false;
+#ifdef VERSION_PAL
+		case CARD_RESULT_IOERROR:
+		case CARD_RESULT_WRONGDEVICE:
+			error = 15;
+			return false;
+#endif
+		case CARD_RESULT_BROKEN:
+		case CARD_RESULT_ENCODING:
+			sys->getLog(0)->printf("Corrupt. (%d)\n", result);
+#ifdef VERSION_PAL
+			error = 50;
+#else
+			error = 49;
+#endif
+			return false;
+		default:
+			sys->getLog(0)->printf("Bad. (%d)\n", result);
+			error = 1;
+			return false;
+		case CARD_RESULT_READY:
+#ifdef VERSION_JP
+			sectorSize = 0;
+			result = CARDGetSectorSize(chan, (u32*)&sectorSize);
+			s32 sizeResult = result;
+			if (sizeResult < CARD_RESULT_READY) {
+				TxtStream* log = sys->getLog(0);
+				log->printf("Damaged (%d)\n", result);
+				CARDUnmount(chan);
+				if (result == CARD_RESULT_NOCARD) {
+					error = 3;
+				} else {
+					error = 1;
+				}
+				return false;
+			}
+			if ((u32)sectorSize != 0x2000) {
+				sys->getLog(0)->printf("Bad sector size (%d)\n", sectorSize);
+				error = 4;
+				return false;
+			}
+#endif
+			sys->getLog(0)->printf("OK\n");
+			status = 0;
+			return true;
+		}
 	}
-	switch (result) {
-	case CARD_RESULT_NOCARD:
+#ifdef VERSION_JP
+	else {
+		sys->getLog(0)->printf("N/A\n");
 		error = 3;
 		return false;
-	case CARD_RESULT_IOERROR:
-	case CARD_RESULT_WRONGDEVICE:
-		error = 15;
-		return false;
-	case CARD_RESULT_BROKEN:
-	case CARD_RESULT_ENCODING:
-		sys->getLog(0)->printf("Corrupt. (%d)\n", result);
-		error = 50;
-		return false;
-	default:
-		sys->getLog(0)->printf("Bad. (%d)\n", result);
-		error = 1;
-		return false;
-	case CARD_RESULT_READY:
-		sys->getLog(0)->printf("OK\n");
-		status = 0;
-		return true;
 	}
+#endif
 }
 
 Gfx& CubeSys::getGfx()

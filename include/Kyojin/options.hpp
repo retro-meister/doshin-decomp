@@ -11,7 +11,9 @@ struct Path {
 
 class GameOptions {
 public:
+#ifdef VERSION_PAL
 	Path getLangDir(char*);
+#endif
 	void configure();
 	void setDefaults();
 	void read(Stream*);
@@ -21,8 +23,10 @@ public:
 	bool stereo;
 	bool newMap;
 	unsigned char pad3;
+#ifdef VERSION_PAL
 	int language;
 	int textLanguage;
+#endif
 	int subtitles;
 	int loveMask;
 	int hateMask;
