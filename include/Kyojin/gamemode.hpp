@@ -2,12 +2,15 @@
 #define KYOJIN_GAMEMODE_HPP
 
 class Gfx;
+class Window;
 
 class GameMode {
 public:
 	virtual void procEvent(int) {}
 	virtual bool isDebugMode() { return false; }
 	virtual void setSafetyFade() { safetyFade = 60; }
+
+	static int checkSavePhoto(bool);
 
 	int pad4;
 	int state;
@@ -24,7 +27,9 @@ public:
 
 	void go();
 
-	int pad10[12];
+	int pad10;
+	Window* window;
+	int pad18[10];
 };
 
 #endif

@@ -5,8 +5,11 @@ class Controller {
 public:
 	virtual void setRumble(int, int);
 
-	int pad4;
+	int held;
 	int buttons;
+	char padC[0x18];
+	int stickX;
+	int stickY;
 };
 
 #endif

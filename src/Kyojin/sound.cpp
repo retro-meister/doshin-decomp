@@ -1,0 +1,701 @@
+#include "Kyojin/musyxmgr.hpp"
+
+#include "Kyojin/aramstream.hpp"
+#include "Kyojin/camera.hpp"
+#include "Kyojin/object.hpp"
+#include "Kyojin/sys.hpp"
+#include "Kyojin/txtstream.hpp"
+
+#include <dolphin/ar.h>
+#include <dolphin/os.h>
+#include <musyx/musyx.h>
+#include <string.h>
+
+extern Camera* doshCam;
+
+struct DSPHeader {
+	unsigned int sampleCount;
+	unsigned int nibbleCount;
+	unsigned int rate;
+	unsigned short looped;
+	unsigned short format;
+	unsigned int loopStart;
+	unsigned int loopEnd;
+	unsigned int current;
+	SND_ADPCMSTREAM_INFO adpcm;
+	unsigned short pad3C[18];
+};
+
+static int _aramPtr = 0x4500;
+
+inline int ARAMStream::newData(int bytes)
+{
+	ARStartDMAWrite(reinterpret_cast<unsigned int>(buffer), base + position, bytes);
+	position += bytes;
+	return position < length;
+}
+
+inline void ARAMStream::rewind()
+{
+	position = 0;
+}
+
+inline int ARAMStream::getLength()
+{
+	return 1024;
+}
+
+inline int ARAMStream::getBuffer()
+{
+	return reinterpret_cast<int>(buffer);
+}
+
+inline ARAMStream::ARAMStream(unsigned int address, unsigned int size)
+{
+	base = address;
+	length = size;
+	position = 0;
+	buffer = new unsigned char[1024];
+}
+
+static void* sndAlloc(unsigned long size)
+{
+	return new unsigned char[size];
+}
+
+static void sndFree(void* ptr)
+{
+	::operator delete(ptr);
+}
+
+inline void SndGroup::play(int vol, int balance)
+{
+	if (sndFXCheck(voice) == SND_ID_ERROR)
+		voice = sndFXStartEx(effectID, 127, 64, 0);
+	if (voice != SND_ID_ERROR) {
+		sndFXVolume(voice, vol);
+		sndFXPanning(voice, balance);
+	}
+}
+
+inline void SndGroup::update()
+{
+	if (volume < targetVolume) {
+		int next = volume + fadeIn;
+		volume = next;
+		if (next > targetVolume)
+			volume = targetVolume;
+	}
+	if (volume > targetVolume) {
+		int next = volume + fadeOut;
+		volume = next;
+		if (next < targetVolume)
+			volume = targetVolume;
+	}
+	play(volume, pan);
+	if (targetVolume)
+		targetVolume--;
+}
+
+inline void SndStream::close()
+{
+	if (file) {
+		file->close();
+		file = 0;
+	}
+	if (volumeFile) {
+		volumeFile->close();
+		volumeFile = 0;
+	}
+}
+
+inline void SndStream::deactivate()
+{
+	state = Idle;
+	sndStreamDeactivate(stream);
+	sys->getLog(0)->printf("Stream deactivate\n");
+}
+
+inline void SndStream::mix(int vol)
+{
+	sndStreamMixParameterEx(stream, vol, pan, 0, 0, 0);
+}
+
+inline void SndStream::stop(bool immediate)
+{
+	if (state != Idle) {
+		if (immediate) {
+			sndStreamMixParameterEx(stream, 0, 0, 0, 0, 0);
+			deactivate();
+		} else {
+			state = FadingOut;
+		}
+	}
+}
+
+inline void SndStream::start()
+{
+	mix(targetVolume);
+	sndStreamFrq(stream, header->rate);
+	sndStreamADPCMParameter(stream, &header->adpcm);
+	sndStreamARAMUpdate(stream, 0, samples, 0, 0);
+	writeHalf = 0;
+	state = Playing;
+	sndStreamActivate(stream);
+	sys->getLog(0)->printf("Stream Activate\n");
+	startFrame = sys->frame;
+}
+
+void MusyxMgr::update()
+{
+	if (!paused) {
+		for (int i = 1; i < 20; i++) {
+			if (groups[i].fading)
+				groups[i].update();
+		}
+	}
+}
+
+void MusyxMgr::init()
+{
+	paused = false;
+	environmentGroup = 0;
+	environmentStream = 0;
+	stereo = true;
+	SND_HOOKS hooks = {sndAlloc, sndFree};
+	sndSetHooks(&hooks);
+	sndInit(64, 0, 60, 1, 0, 0xffbb00);
+
+	for (int i = 0; i < 3; i++)
+		streams[i].init();
+
+	sys->changeDir("/doshin/audio/sfx");
+	groups[0].load(0, 0, "ysfx");
+	sys->changeDir("/doshin/audio/bgm");
+	groups[1].load(1, 198, "bg0001l");
+	groups[2].load(2, 199, "bg0001r");
+	groups[3].load(3, 200, "bg2001");
+	groups[4].load(4, 201, "bg2002");
+	groups[5].load(5, 202, "bg2003");
+	groups[6].load(6, 203, "bg2004");
+	groups[7].load(7, 204, "bg2005");
+	groups[8].load(8, 205, "bg2006");
+	groups[9].load(10, 207, "bg2008");
+	groups[10].load(11, 208, "bg2009");
+	groups[12].load(13, 210, "bg3015");
+	groups[11].load(14, 211, "bg3017");
+	groups[13].load(12, 209, "bg2014");
+	sys->changeDir("/doshin/audio/ev");
+	groups[14].load(16, 213, "ev0002l");
+	groups[15].load(17, 214, "ev0002r");
+	groups[18].load(23, 220, "ev0007l");
+	groups[19].load(24, 221, "ev0007r");
+	groups[16].load(25, 222, "ev0012l");
+	groups[17].load(26, 223, "ev0012r");
+	OSReport("%dk of ARAM used\n", _aramPtr / 1024);
+	if (_aramPtr > 0xffbb00)
+		sys->getLog(1)->printf("ARAM overflow");
+	sndVolume(127, 0, 255);
+
+	groups[3].fadeIn = 16;
+	groups[3].fadeOut = -16;
+	groups[4].fadeIn = 16;
+	groups[4].fadeOut = -16;
+	groups[5].fadeIn = 16;
+	groups[5].fadeOut = -16;
+	groups[6].fadeIn = 16;
+	groups[6].fadeOut = -16;
+	groups[7].fadeIn = 16;
+	groups[7].fadeOut = -16;
+	groups[8].fadeIn = 16;
+	groups[8].fadeOut = -16;
+	groups[9].fadeIn = 16;
+	groups[9].fadeOut = -16;
+	groups[10].fadeIn = 16;
+	groups[10].fadeOut = -16;
+	groups[11].fadeIn = 16;
+	groups[11].fadeOut = -16;
+	groups[12].fadeIn = 16;
+	groups[12].fadeOut = -16;
+	groups[13].fading = false;
+	groups[13].pan = 64;
+
+	groups[1].pan = 0;
+	groups[2].pan = 127;
+	groups[1].fading = false;
+	groups[2].fading = false;
+	groups[14].pan = 0;
+	groups[14].fadeIn = 2;
+	groups[14].fadeOut = -2;
+	groups[15].pan = 127;
+	groups[15].fadeIn = 2;
+	groups[15].fadeOut = -2;
+	groups[18].pan = 0;
+	groups[18].fadeIn = 4;
+	groups[18].fadeOut = -1;
+	groups[19].pan = 127;
+	groups[19].fadeIn = 4;
+	groups[19].fadeOut = -1;
+	groups[16].pan = 0;
+	groups[16].fadeIn = 127;
+	groups[16].fadeOut = -127;
+	groups[17].pan = 127;
+	groups[17].fadeIn = 127;
+	groups[17].fadeOut = -127;
+}
+
+void SndStream::readCallback(int user)
+{
+	SndStream* s = reinterpret_cast<SndStream*>(user);
+	switch (s->state) {
+	case HeaderPending: {
+		s->state = BufferPending;
+		if (!s->file)
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
+		s->writeHalf = 1;
+		s->startOffset = 96;
+		s->fileBytes = s->file->getLength();
+		s->position = s->startOffset;
+		int bytes = s->bufLen;
+		if (s->position + bytes > s->file->getLength())
+			bytes = (s->file->getLength() - s->position) & ~31;
+		s->file->readBytesASync(s->position, s->buf, bytes);
+		s->position += bytes;
+		break;
+	}
+	case BufferPending:
+		if (!s->partner) {
+			s->start();
+		} else if (s->partner->state == BufferPending) {
+			s->start();
+			s->partner->start();
+		}
+		break;
+	case Playing:
+	case FadingOut:
+	case Paused:
+		sndStreamARAMUpdate(s->stream, s->writeHalf ? 0 : s->halfSamples, s->halfSamples, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsigned long len2, unsigned long user)
+{
+	SndStream* s = reinterpret_cast<SndStream*>(user);
+	unsigned long result = s->halfSamples;
+	if (!s->file)
+		return 0;
+	switch (s->state) {
+	case Draining:
+		if (len1 + len2 >= result)
+			s->deactivate();
+		return 0;
+	case Playing:
+	case BufferPending:
+	case FadingOut:
+	case Paused: {
+		if (s->state == Paused) {
+			s->volume = 0;
+			s->mix(s->volume);
+		} else if (s->state == FadingOut) {
+			s->volume--;
+			s->mix(s->volume);
+			if (s->volume == 0) {
+				s->deactivate();
+				return 0;
+			}
+		} else {
+			if (s->volume < s->targetVolume)
+				s->volume++;
+			s->mix(s->volume);
+		}
+		if (s->buf[s->bufLen] != 0x69 || s->buf[s->bufLen + 1] != 0x69)
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 301,
+			                      "(s->buf[s->bufLen] == 0x69) && (s->buf[s->bufLen+1] == 0x69)");
+		if (len1 + len2 < result)
+			return 0;
+
+		if (!s->file)
+			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 306, "s->file");
+		int bytes = s->halfBytes;
+		if (s->position + bytes > s->fileBytes)
+			bytes = (s->fileBytes - s->position) & ~31;
+		unsigned char* dst = s->writeHalf ? s->buf + s->halfBytes : s->buf;
+		if (bytes <= 0) {
+			memset(dst, 0, s->halfBytes);
+			sndStreamARAMUpdate(s->stream, s->writeHalf ? s->halfSamples : 0, s->halfSamples, 0, 0);
+			s->state = Draining;
+		} else {
+			memset(dst, 0, s->halfBytes);
+			if (s->file->readBytesASync(s->position, dst, bytes))
+				s->position += bytes;
+		}
+		s->writeHalf ^= 1;
+		break;
+	}
+	default:
+		break;
+	}
+	return result;
+}
+
+void SndStream::init()
+{
+	file = 0;
+	volumeFile = 0;
+	state = Idle;
+	volumeBlocks = reinterpret_cast<VolumeBlock*>(new unsigned char[256]);
+	volumeBlockCount = 0;
+	partner = 0;
+	targetVolume = 127;
+	volume = 127;
+	pan = 64;
+	bufLen = 16384;
+	samples = bufLen / 8 * 14;
+	halfBytes = bufLen / 2;
+	halfSamples = samples / 2;
+	header = new DSPHeader;
+	buf = new unsigned char[bufLen + 4];
+	buf[bufLen] = 0x69;
+	buf[bufLen + 1] = 0x69;
+	sys->getLog(0)->printf("init %d %d\n", bufLen, samples);
+	stream = sndStreamAllocEx(255, buf, samples, 0, 0, 64, 0, 0, 0, 0,
+	                          SND_STREAM_ADPCM | SND_STREAM_INACTIVE | SND_STREAM_MANUALARAMUPD,
+	                          updateCallback, reinterpret_cast<unsigned long>(this), 0);
+	if (stream == SND_ID_ERROR)
+		sys->getLog(1)->printf("Cant alloc snd Stream");
+}
+
+bool SndStream::getVolState()
+{
+	if (volumeBlockCount != 0) {
+		if (volumeFile && !volumeFile->checkRead())
+			return false;
+		int elapsed = (sys->frame - startFrame) * (header->rate / 60);
+		int total = 0;
+		for (int i = 0; i < volumeBlockCount; i++) {
+			total += volumeBlocks[i].samples;
+			if (elapsed < total)
+				return volumeBlocks[i].active != 0;
+		}
+	}
+	return false;
+}
+
+bool SndStream::open(char* filename, char* volumeName)
+{
+	if (state != Idle)
+		return false;
+
+	close();
+	file = static_cast<FileStream*>(sys->openDVDFile(filename, 0));
+	sys->getLog(0)->printf("Stream open: %s %s\n", filename, file ? "OK" : "NG");
+	if (!file)
+		return false;
+	file->setCallback(readCallback, reinterpret_cast<int>(this));
+	state = HeaderPending;
+	file->readBytesASync(0, header, 96);
+	volumeBlockCount = 0;
+	if (volumeName) {
+		volumeFile = static_cast<FileStream*>(sys->openDVDFile(volumeName, 0));
+		if (volumeFile) {
+			unsigned int length = volumeFile->getLength();
+			if ((int)length > 256)
+				length = 256;
+			volumeBlockCount = length / 8;
+			volumeFile->readBytesASync(0, volumeBlocks, (length + 31) & ~31);
+			sys->getLog(0)->printf("%d VolBlocks: %s\n", volumeBlockCount, volumeName);
+		}
+	}
+	memset(buf, 0, bufLen);
+	return true;
+}
+
+void SndGroup::load(int group, int effect, char* name)
+{
+	groupID = group;
+	effectID = effect;
+	project = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".pro"))->contents;
+	sampleDir = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".sdi"))->contents;
+	pool = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".poo"))->contents;
+	int previousHeap = sys->useHeap(1);
+	FileStream* sampleFile = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".sam"));
+	unsigned char* sample = sampleFile->contents.buffer;
+	int length = sampleFile->contents.length;
+	aramAddress = _aramPtr;
+	sampleBytes = length;
+	_aramPtr += sampleBytes;
+	if (!sndPushGroup(project.buffer, groupID, sample, sampleDir.buffer, pool.buffer))
+		sys->getLog(1)->printf("Unable to load sound group: %s", name);
+	::operator delete(sample);
+	sys->useHeap(previousHeap);
+	aram = new ARAMStream(aramAddress, sampleBytes);
+	sequence = -1;
+}
+
+void enterAudioDirectory()
+{
+	sys->changeDir("/doshin/audio");
+}
+
+SndGroup::SndGroup()
+{
+	voice = SND_ID_ERROR;
+	volume = 0;
+	targetVolume = 0;
+	pan = 64;
+	fading = true;
+	fadeIn = 1;
+	fadeOut = -1;
+}
+
+inline bool MusyxMgr::startStream(int id, char* filename, char* volumeName)
+{
+	if (!paused) {
+		if (streams[id].state != SndStream::Idle)
+			return false;
+		streams[id].volume = streams[id].targetVolume;
+		return streams[id].open(filename, volumeName);
+	}
+	return false;
+}
+
+bool MusyxMgr::playStream(int id, char* filename, char* volumeName)
+{
+	return startStream(id, filename, volumeName);
+}
+
+void MusyxMgr::stopStream(int id, bool immediate)
+{
+	streams[id].stop(immediate);
+}
+
+bool MusyxMgr::setEnvGroup(int group, float gain)
+{
+	int volume = 110.0f * gain;
+	environmentGroup = group;
+	if (environmentGroup) {
+		groups[environmentGroup].fading = true;
+		groups[environmentGroup + 1].fading = true;
+		groups[environmentGroup].targetVolume = volume;
+		groups[environmentGroup + 1].targetVolume = volume;
+	}
+	return true;
+}
+
+bool MusyxMgr::setEnvStream(int id)
+{
+	if (id != environmentStream) {
+		if (environmentStream) {
+			streams[1].stop(false);
+			streams[2].stop(false);
+		}
+		char* left = 0;
+		char* right = 0;
+		switch (id) {
+		case 1:
+			left = "/doshin/audio/bgm/bg2011l.dsp";
+			right = "/doshin/audio/bgm/bg2011r.dsp";
+			streams[1].targetVolume = 110;
+			streams[2].targetVolume = 110;
+			break;
+		case 2:
+			left = "/doshin/audio/bgm/bg2012l.dsp";
+			right = "/doshin/audio/bgm/bg2012r.dsp";
+			streams[1].targetVolume = 80;
+			streams[2].targetVolume = 80;
+			break;
+		}
+		if (stereo) {
+			streams[1].pan = 0;
+			streams[2].pan = 127;
+		} else {
+			streams[1].pan = 64;
+			streams[2].pan = 64;
+		}
+		streams[1].partner = &streams[2];
+		streams[2].partner = &streams[1];
+		if (left && !startStream(1, left, 0))
+			return false;
+		if (right && !startStream(2, right, 0)) {
+			streams[1].stop(false);
+			return false;
+		}
+		environmentStream = id;
+	}
+	return true;
+}
+
+void MusyxMgr::setStereo(bool enable)
+{
+	sndOutputMode(enable ? SND_OUTPUTMODE_STEREO : SND_OUTPUTMODE_MONO);
+	stereo = enable;
+}
+
+void MusyxMgr::stopAll()
+{
+	for (int i = 0; i < 3; i++) {
+		streams[i].deactivate();
+		streams[i].close();
+	}
+	for (int i = 0; i < 20; i++) {
+		SND_VOICEID voice = sndFXCheck(groups[i].voice);
+		if (voice != SND_ID_ERROR) {
+			sndFXKeyOff(voice);
+			groups[i].voice = SND_ID_ERROR;
+		}
+		groups[i].targetVolume = 0;
+		groups[i].volume = 0;
+	}
+	for (int i = 0; i < 300; i++) {
+		SND_VOICEID voice = sndFXCheck(effects[i]);
+		if (voice != SND_ID_ERROR) {
+			sndFXKeyOff(voice);
+			effects[i] = SND_ID_ERROR;
+		}
+	}
+	environmentGroup = 0;
+	environmentStream = 0;
+	sndSilence();
+	sys->getLog(0)->printf("Snd stop\n");
+}
+
+void MusyxMgr::pause()
+{
+	if (!paused) {
+		sys->getLog(0)->printf("Snd pause\n");
+		paused = true;
+		for (int i = 0; i < 3; i++) {
+			if (streams[i].state == SndStream::Playing)
+				streams[i].state = SndStream::Paused;
+		}
+		for (int i = 0; i < 20; i++) {
+			SND_VOICEID voice = sndFXCheck(groups[i].voice);
+			if (voice != SND_ID_ERROR)
+				sndFXVolume(voice, 0);
+		}
+		sndVolume(0, 0, 255);
+	}
+}
+
+void MusyxMgr::restart()
+{
+	if (paused) {
+		sys->getLog(0)->printf("Snd restart\n");
+		paused = false;
+		for (int i = 0; i < 3; i++) {
+			if (streams[i].state == SndStream::Paused)
+				streams[i].state = SndStream::Playing;
+		}
+		for (int i = 0; i < 20; i++) {
+			if (sndFXCheck(groups[i].voice) != SND_ID_ERROR)
+				sndFXVolume(groups[i].volume, 0);
+		}
+		sndVolume(127, 0, 255);
+	}
+}
+
+static inline bool calcVolPan(Object* object, int* volume, int* pan)
+{
+	if (object) {
+		float distance = PSVECDistance(&object->pos, &doshCam->pos);
+		if (distance < 4500.0f) {
+			Vector3 delta;
+			Vector3 right;
+			float* row = doshCam->view.m[0];
+			right.x = row[0];
+			right.y = row[1];
+			right.z = row[2];
+			delta = object->pos;
+			delta -= doshCam->pos;
+			delta.normalize();
+			float dot = PSVECDotProduct(&delta, &right);
+			*volume = 127.0f * (float)(1.0 - distance / 4500.0f);
+			*pan = (int)(63.0f * dot) + 63;
+			return true;
+		}
+	}
+	return false;
+}
+
+void MusyxMgr::playGroup(int group, Object* object)
+{
+	if (!paused) {
+		int volume;
+		int pan;
+		if (calcVolPan(object, &volume, &pan)) {
+			groups[group].fading = true;
+			groups[group].targetVolume = volume;
+			groups[group].pan = pan;
+		}
+	}
+}
+
+void MusyxMgr::playStereoGroup(int group, float gain)
+{
+	if (!paused) {
+		groups[group].fading = false;
+		groups[group].play(127.0f * gain, 0);
+	}
+	if (!paused) {
+		groups[group + 1].fading = false;
+		groups[group + 1].play(127.0f * gain, 126);
+	}
+}
+
+bool MusyxMgr::getVolPan(Object* object, int* volume, int* pan)
+{
+	return calcVolPan(object, volume, pan);
+}
+
+void MusyxMgr::loopFX(int id, Object* object)
+{
+	if (sndFXCheck(effects[id]) == SND_ID_ERROR) {
+		if (object) {
+			int volume;
+			int pan;
+			if (getVolPan(object, &volume, &pan))
+				effects[id] = sndFXStartEx(id, volume, pan, 0);
+		} else {
+			effects[id] = sndFXStartEx(id, 127, 64, 0);
+		}
+	}
+	if (object) {
+		SND_VOICEID voice = sndFXCheck(effects[id]);
+		if (voice != SND_ID_ERROR) {
+			int volume;
+			int pan;
+			if (calcVolPan(object, &volume, &pan)) {
+				sndFXVolume(voice, volume);
+				sndFXPanning(voice, pan);
+			} else {
+				sndFXVolume(voice, 0);
+			}
+		}
+	}
+}
+
+void MusyxMgr::playFX(int id, bool force, Object* object)
+{
+	if (sndFXCheck(effects[id]) == SND_ID_ERROR || force) {
+		if (object) {
+			int volume;
+			int pan;
+			if (calcVolPan(object, &volume, &pan))
+				effects[id] = sndFXStartEx(id, volume, pan, 0);
+		} else {
+			effects[id] = sndFXStartEx(id, 127, 64, 0);
+		}
+	}
+}
+
+void MusyxMgr::stopFX(int id)
+{
+	SND_VOICEID voice = sndFXCheck(effects[id]);
+	if (voice != SND_ID_ERROR) {
+		sndFXKeyOff(voice);
+		effects[id] = SND_ID_ERROR;
+	}
+}

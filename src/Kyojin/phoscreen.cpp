@@ -1,0 +1,524 @@
+#include "Kyojin/phoscreen.hpp"
+
+#include "Kyojin/controller.hpp"
+#include "Kyojin/filestream.hpp"
+#include "Kyojin/gfx.hpp"
+#include "Kyojin/material.hpp"
+#include "Kyojin/musyxmgr.hpp"
+#include "Kyojin/options.hpp"
+#include "Kyojin/texture.hpp"
+#include "Kyojin/txtstream.hpp"
+
+#include <stdio.h>
+#include <string.h>
+
+extern "C" int read_JPEG(void*, int, void*, int);
+extern "C" int write_JPEG(void*, int, int, void*, int, int);
+
+extern unsigned char* tmpSaveBuf;
+
+static char commentsJP[2][32] = {"\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93", "\x8e\xca\x90\x5e\x83\x66\x81\x5b\x83\x5e"};
+static char commentsEN[2][32] = {"Doshin the Giant", "Photo Data"};
+static char commentsDE[2][32] = {"Doshin the Giant", "Foto"};
+static char commentsIT[2][32] = {"Doshin the Giant", "Dati Foto"};
+static char commentsES[2][32] = {"Doshin the Giant", "Foto"};
+static char commentsFR[2][32] = {"Doshin the Giant", "Photo"};
+
+Texture::Tile msgTiles[3] = {{1, 0, 0, 169, 24}, {2, 0, 24, 46, 46}, {3, 73, 24, 185, 49}};
+Texture::Tile msgTilesEN[3] = {{1, 0, 0, 138, 18}, {2, 0, 21, 137, 35}, {3, 0, 36, 118, 49}};
+
+inline bool PhotoGameMode::checkCard()
+{
+	int result = sys->getCardStatus(0);
+	if (result != 0) {
+		sys->getLog(0)->printf("Photo card fail: %d\n", result);
+		int message = sys->mountCards(true);
+		if (message != 0) {
+			sys->askMsg(message, 0);
+			state = 2;
+			if (pad4 == 15)
+				state = 6;
+			return true;
+		}
+	}
+	return false;
+}
+
+void Photo::init(int w, int h)
+{
+	reset(w, h);
+}
+
+void Photo::grab(Gfx& gfx)
+{
+	if (width != 320)
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 83, "width == 320");
+	if (height != 224)
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 84, "height == 224");
+	sys->getLog(0)->printf("Grabbing photo %dx%d.\n", width, height);
+	rawData = new unsigned char[width * height * 3];
+	unsigned char* dst = rawData;
+
+	for (int i = 0; i < 10; i++)
+		gfx.waitDrawDone();
+
+	int w = width;
+	int h = height;
+	for (int y = 0; y < 448; y += 448 / h) {
+		for (int x = 0; x < 640; x += 640 / w) {
+			Colour pixel = gfx.getPixel(x, y);
+			dst[0] = pixel.r;
+			dst[1] = pixel.g;
+			dst[2] = pixel.b;
+			dst += 3;
+		}
+	}
+	for (int y = 0, row = 0; y < 448; y += 14, row++) {
+		for (int x = 0, col = 0; x < 640; x += 20, col++) {
+			Colour pixel = gfx.getPixel(x, y);
+			gfx.setPixel(pixel, col, row);
+		}
+	}
+	gfx.copyTexture(gfx.cardIcon, 0, 0, 32, 32, 4);
+}
+
+void logWritingPhoto(int width, int height)
+{
+	sys->getLog(0)->printf("Writing Photo %dx%d\n", width, height);
+}
+
+void Photo::writeJPEG(Stream& stream, int capacity)
+{
+	if (!rawData)
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 132, "rawData");
+	int size;
+	int quality;
+	for (quality = 100; quality != 0; quality--) {
+		sys->resetHeap(2);
+		int previousHeap = sys->useHeap(2);
+		size = write_JPEG(rawData, width, height, tmpSaveBuf, capacity, quality);
+		sys->useHeap(previousHeap);
+		if (size <= capacity)
+			break;
+	}
+	if (quality == 0) {
+		NoSpaceError error;
+		error.error = 0;
+		throw error;
+	}
+	stream.write(tmpSaveBuf, size);
+	sys->getLog(0)->printf("jpeg size: %d bytes, quality = %d\n", size, quality);
+}
+
+void logReadingPhoto(int width, int height)
+{
+	sys->getLog(0)->printf("Reading Photo %dx%d\n", width, height);
+}
+
+void Photo::readJPEG(Stream& stream, int size)
+{
+	MemStream decoded;
+	decoded.allocate(320 * 224 * 3);
+	unsigned char* jpeg = 0;
+	int bytes = 0;
+	if (size != 0) {
+		jpeg = new unsigned char[size];
+		bytes = size;
+	}
+	loaded = 0;
+	stream.read(jpeg, bytes);
+	if (!texture)
+		texture = sys->getGfx().createTexture(4, width, height, 0);
+
+	sys->resetHeap(2);
+	int previousHeap = sys->useHeap(2);
+	int result = read_JPEG(jpeg, bytes, decoded.buffer, decoded.length);
+	sys->useHeap(previousHeap);
+	if (result) {
+		loaded = 1;
+		int w = width;
+		int h = height;
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				Colour colour;
+				colour.r = decoded.Stream::readByte();
+				colour.g = decoded.Stream::readByte();
+				colour.b = decoded.Stream::readByte();
+				colour.a = 255;
+				texture->setPixel(colour, x, y);
+				decoded.position += (320 / w - 1) * 3;
+			}
+			decoded.position += (224 / h - 1) * 960;
+		}
+		texture->invalidate();
+	}
+	::operator delete(jpeg);
+	::operator delete(decoded.buffer);
+}
+
+void Photo::free()
+{
+	if (rawData) {
+		delete[] rawData;
+		rawData = 0;
+	}
+}
+
+PhotoFileHandler::PhotoFileHandler(char* name, Photo* image)
+{
+	init(name);
+	addSection(32768);
+
+	int format = 3;
+	char* title;
+	char* description;
+	switch (gameOptions.language) {
+	case 1:
+		title = commentsJP[0];
+		description = commentsJP[1];
+		break;
+	case 3:
+		title = commentsDE[0];
+		description = commentsDE[1];
+		format = 4;
+		break;
+	case 4:
+		title = commentsFR[0];
+		description = commentsFR[1];
+		break;
+	case 5:
+		title = commentsES[0];
+		description = commentsES[1];
+		break;
+	case 6:
+		title = commentsIT[0];
+		description = commentsIT[1];
+		break;
+	default:
+		title = commentsEN[0];
+		description = commentsEN[1];
+		break;
+	}
+
+	TimeString time;
+	char banner[64];
+	time = sys->getTimeStr(format, 0);
+	sprintf(banner, "%s %s", description, time.str);
+	setBanner(title, banner, sys->getGfx().cardIcon);
+	photo = image;
+}
+
+void PhotoFileHandler::readSection(Stream& stream, int section)
+{
+	if (!photo)
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 313, "photo");
+	skipBanner(stream);
+	int size = getSectionSize(section);
+	photo->readJPEG(stream, size - bannerSize());
+}
+
+void PhotoFileHandler::writeSection(Stream& stream, int section)
+{
+	if (!photo)
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 321, "photo");
+	writeBanner(stream);
+	int size = getSectionSize(section);
+	photo->writeJPEG(stream, size - bannerSize());
+}
+
+bool PhotoGameMode::init(int mode)
+{
+	if (BasicGameMode::init(mode) && checkSavePhoto(false) == 0) {
+		pageStart = 0;
+		loadedIndex = -1;
+		photo.reset(320, 224);
+		for (int i = 0; i < 12; i++)
+			thumbnails[i].reset(160, 112);
+		screen = 0;
+		startLoadThumbs();
+		selection = 0;
+		sndMgr->playStereoGroup(18, 0.5f);
+		return true;
+	}
+	return false;
+}
+
+void PhotoGameMode::initGfx(Gfx& gfx)
+{
+	Path dir;
+	dir = gameOptions.getLangDir("/doshin/textures");
+	sys->changeDir(dir.str);
+	buttons = gfx.loadTexture("album1.tpl");
+	if (gameOptions.language == 1)
+		buttons->tiles = msgTiles;
+	else
+		buttons->tiles = msgTilesEN;
+	background = gfx.loadTexture("album2.tpl");
+}
+
+void PhotoGameMode::drawOverlay(Gfx& gfx)
+{
+	Material backing;
+	backing.init();
+	backing.addTexture(background);
+	backing.mode = 2;
+	gfx.useMaterial(&backing);
+	float height = background->getHeight();
+	gfx.drawRectangle(162.0f, 390.0f, background->getWidth(), height);
+
+	Material labels;
+	labels.init();
+	labels.addTexture(buttons);
+	labels.mode = 2;
+	gfx.useMaterial(&labels);
+	buttons->drawTile(gfx, 1, 30, 30, 1.0f, 1.0f);
+	buttons->drawTile(gfx, 2, 290, 30, 1.0f, 1.0f);
+	buttons->drawTile(gfx, 3, 500, 30, 1.0f, 1.0f);
+
+	gfx.curFont = &gfx.smallFont;
+	gfx.useMaterial(gfx.material);
+
+	int files = sys->getCardFreeBytes(0) / 32768;
+	int maxFiles = sys->getCardFreeFiles(0);
+	if (files < 0)
+		files = 0;
+	if (files > maxFiles)
+		files = maxFiles;
+	char text[32];
+	sprintf(text, "%d", files);
+	gfx.drawString(text, 445.0f, 30.0f);
+}
+
+bool PhotoGameMode::tryLoad(Photo* image, int index)
+{
+	if (index >= 0 && index < 127) {
+		CardFileInfo info;
+		info = sys->getCardFileInfo(index);
+		if (strstr(info.name, ".JPG")) {
+			PhotoFileHandler handler(info.name, image);
+			if (!handler.check()) {
+				sys->getLog(0)->printf("Corrupt JPG, deleting: %s\n", info.name);
+				sys->deleteCardFile(info.name);
+				return false;
+			}
+			handler.loadSection(0);
+			if (image->loaded == 1) {
+				loadedIndex = index;
+				image->fileIndex = index;
+				image->file = info;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void PhotoGameMode::draw(Gfx& gfx)
+{
+	sys->mountCards(true);
+	if (!checkCard()) {
+		if (count == 0) {
+			sys->showMsg(31, 120);
+			state = 2;
+			if (pad4 == 15)
+				state = 6;
+		} else {
+			switch (screen) {
+			case 0:
+				drawThumbs(gfx);
+				break;
+			case 1:
+				drawPhoto(gfx);
+				break;
+			}
+			if (count != 0)
+				drawOverlay(gfx);
+		}
+	}
+}
+
+void PhotoGameMode::startLoadThumbs()
+{
+	loading = true;
+	loadedIndex = -1;
+	scanned = -1;
+	count = 0;
+	for (int i = 0; i < 12; i++)
+		thumbnails[i].fileIndex = -1;
+	sys->showMsg(39, 1);
+	while (loading) {
+		if (checkCard())
+			return;
+		if (scanned < 127 && count < 12) {
+			scanned++;
+			if (tryLoad(&thumbnails[count], pageStart + scanned))
+				count++;
+		} else {
+			loading = false;
+		}
+	}
+}
+
+void PhotoGameMode::drawThumbs(Gfx& gfx)
+{
+	Controller* controller = sys->getController(0);
+	if (controller->buttons & 0x820) {
+		state = 2;
+		if (pad4 == 15)
+			state = (controller->buttons & 0x800) ? 5 : 6;
+	}
+	if (count != 0) {
+		Photo* selected = &thumbnails[selection];
+		if (controller->buttons & 0x10) {
+			sndMgr->playFX(0, false, 0);
+			if (tryLoad(&photo, selected->fileIndex))
+				screen = 1;
+		}
+
+		int pressed = controller->buttons;
+		int next = selection;
+		if (pressed & 0x1004)
+			next--;
+		if (pressed & 0x2008)
+			next++;
+		if (pressed & 0x4001)
+			next -= 4;
+		if (pressed & 0x8002)
+			next += 4;
+		if (next < 0) {
+			if (pageStart > 0) {
+				pageStart -= 12;
+				startLoadThumbs();
+			} else {
+				next = selection;
+			}
+			next = (next + 12) % 12;
+		}
+		if (next > count - 1) {
+			if (count == 12) {
+				if (pageStart < 127) {
+					pageStart += 12;
+					startLoadThumbs();
+					if (count == 0) {
+						pageStart -= 12;
+						startLoadThumbs();
+						next = selection;
+					}
+				}
+			} else {
+				next = selection;
+			}
+			next %= 12;
+		}
+		if (next < 0)
+			next = 0;
+		if (next > count - 1)
+			next = count - 1;
+		if (next != selection) {
+			selection = next;
+			sndMgr->playFX(0, false, 0);
+		}
+		if ((controller->buttons & 0x400) && selected->fileIndex >= 0) {
+			if (sys->askMsg(44, 0) != 0) {
+				sys->deleteCardFile(selected->file.name);
+				sys->showMsg(30, 120);
+				startLoadThumbs();
+				if (count == 0) {
+					pageStart -= 12;
+					if (pageStart < 0)
+						pageStart = 0;
+					startLoadThumbs();
+				}
+			} else {
+				startLoadThumbs();
+			}
+		} else {
+			for (int i = 0; i < count; i++) {
+				Photo& thumbnail = thumbnails[i];
+				if (thumbnail.fileIndex >= 0) {
+					Material image;
+					image.init();
+					image.addTexture(thumbnail.texture);
+					image.mode = 2;
+					gfx.useMaterial(&image);
+					int x = 35 + i % 4 * 144;
+					int y = 70 + i / 4 * 102;
+					int w = 140;
+					int h = 98;
+					gfx.drawRectangle(x, y, w, h);
+				}
+			}
+
+			int x = selection % 4 * 144;
+			int y = selection / 4 * 102;
+			Material frame;
+			frame.init();
+			gfx.useMaterial(&frame);
+			int w = 142;
+			int h = 100;
+			gfx.drawFrame(x + 34, y + 69, w, h);
+			w = 144;
+			h = 102;
+			gfx.drawFrame(x + 33, y + 68, w, h);
+		}
+	}
+}
+
+void PhotoGameMode::drawPhoto(Gfx& gfx)
+{
+	if (photo.texture && loadedIndex >= 0) {
+		Material image;
+		image.init();
+		image.addTexture(photo.texture);
+		image.mode = 2;
+		gfx.useMaterial(&image);
+		gfx.drawRectangle(160.0f, 112.0f, photo.width, photo.height);
+
+		Material frame;
+		frame.init();
+		gfx.useMaterial(&frame);
+		for (int i = 0; i < 8; i++) {
+			Colour colour;
+			int shade = 255 - i * 32;
+			colour.set(shade, shade, shade, 255);
+			gfx.setColour(colour);
+			gfx.drawFrame(160 - i, 112 - i, photo.width + i * 2, photo.height + i * 2);
+		}
+	} else {
+		sys->showMsg("No file");
+	}
+
+	Controller* controller = sys->getController(0);
+	if (controller->buttons & 0x30) {
+		screen = 0;
+		sndMgr->playFX(0, false, 0);
+	}
+
+	int next = selection;
+	if ((controller->buttons & 0x1004) && next > 0)
+		next--;
+	if ((controller->buttons & 0x2008) && next < count - 1)
+		next++;
+	if (next != selection) {
+		sndMgr->playFX(0, false, 0);
+		selection = next;
+		tryLoad(&photo, thumbnails[selection].fileIndex);
+	}
+
+	if ((controller->buttons & 0x400) && loadedIndex >= 0) {
+		if (sys->askMsg(44, 0) != 0) {
+			sys->deleteCardFile(photo.file.name);
+			sys->showMsg(30, 120);
+			startLoadThumbs();
+			if (count == 0) {
+				pageStart -= 12;
+				if (pageStart < 0)
+					pageStart = 0;
+				startLoadThumbs();
+			}
+			screen = 0;
+		} else {
+			startLoadThumbs();
+		}
+	}
+}

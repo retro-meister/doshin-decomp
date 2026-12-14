@@ -1,6 +1,9 @@
 #ifndef KYOJIN_SHAPE_HPP
 #define KYOJIN_SHAPE_HPP
 
+#include "Kyojin/node.hpp"
+#include "Kyojin/vector.hpp"
+
 class Matrix;
 
 class Shape {
@@ -28,6 +31,18 @@ public:
 	int pad4[4];
 	int flags;
 	int refs;
+};
+
+class ShapeNode : public Node {
+public:
+	ShapeNode(unsigned int);
+	virtual ~ShapeNode() {}
+	virtual void draw(Gfx&);
+	void drawAt(Gfx&, Vector3, float, float);
+
+	Shape* shape;
+	float rotation;
+	Vector3 position;
 };
 
 #endif

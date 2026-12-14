@@ -7,14 +7,22 @@ class Stream;
 class TxtStream;
 class Controller;
 
+struct CardFileInfo {
+	char name[80];
+};
+
+struct TimeString {
+	char str[32];
+};
+
 class Sys {
 public:
 	virtual int getDefaults(int);
 	virtual void setDefaults(int, int);
-	virtual void useHeap(int) = 0;
+	virtual int useHeap(int) = 0;
 	virtual void resetHeap(int) = 0;
-	virtual char* getTimeStr(int, long long) = 0;
-	virtual int getCardFileInfo(int) = 0;
+	virtual TimeString getTimeStr(int, long long) = 0;
+	virtual CardFileInfo getCardFileInfo(int) = 0;
 	virtual int getCardStatus(int) = 0;
 	virtual void setBlack(bool);
 	virtual void initGame();
@@ -55,7 +63,7 @@ public:
 	virtual int askMsg(int, int);
 	virtual int checkDisk(bool);
 	virtual TxtStream* getLog(int) = 0;
-	virtual void mountCards(bool);
+	virtual int mountCards(bool);
 	virtual Controller* getController(int);
 
 	int frame;
