@@ -366,7 +366,7 @@ config.libs = [
             Object(NonMatching, "Kyojin/THPPlay.c"),
             Object(NonMatching, "Kyojin/monscreen.cpp"),
             Object(NonMatching, "Kyojin/phoscreen.cpp"),
-            Object(NonMatching, "Kyojin/showmsg.cpp"),
+            Object(Matching, "Kyojin/showmsg.cpp"),
             Object(NonMatching, "Kyojin/stats.cpp"),
             Object(NonMatching, "Kyojin/sodoru.cpp"),
             Object(NonMatching, "Kyojin/chart.cpp"),

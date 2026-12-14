@@ -1,0 +1,102 @@
+#ifndef KYOJIN_GFX_HPP
+#define KYOJIN_GFX_HPP
+
+class Camera;
+class Colour;
+class Geo;
+class Light;
+class Material;
+class Matrix;
+class Shape;
+class Texture;
+class Vector3;
+
+class Gfx {
+public:
+	virtual void init();
+	virtual void startDraw();
+	virtual void endDraw();
+	virtual void endFrame();
+	virtual void waitDrawDone();
+	virtual void setClearScreen(bool, bool);
+	virtual void update();
+	virtual void setupDraw2D();
+	virtual void setClearColour(Colour&);
+	virtual void setViewport(float, float, float, float);
+	virtual void setScissor(float, float, float, float);
+	virtual void setPixel(Colour&, int, int);
+	virtual Colour getPixel(int, int);
+	virtual void beginPrim(int, int, int);
+	virtual void primPos(float, float, float);
+	virtual void primNrm(float, float, float);
+	virtual void primTex(float, float);
+	virtual void primClr(Colour&);
+	virtual void endPrim();
+	virtual void setCamera(Camera*);
+	virtual Camera* getCamera();
+	virtual void resetLights();
+	virtual void addLight(Light*);
+	virtual void removeLight(Light*);
+	virtual void print(char*);
+	virtual void mulMatrix(Matrix*);
+	virtual void rotToView(Matrix*);
+	virtual void rotToViewY(Matrix*);
+	virtual void pushMatrix();
+	virtual void popMatrix();
+	virtual int startList();
+	virtual void endList();
+	virtual void callList(int);
+	virtual void printStats();
+	virtual void drawCube();
+	virtual void drawSphere(int, int);
+	virtual Shape* loadShape(char*, char*, char*);
+	virtual void unloadShape(Shape*);
+	virtual Texture* loadTexture(char*);
+	virtual Geo* createGeo();
+	virtual Material* createMaterial();
+	virtual void drawCube(float);
+	virtual void drawShape(Shape*);
+	virtual void drawGeo(Geo*);
+	virtual void compileGeo(Geo*);
+	virtual void useMaterial(Material*);
+	virtual void useTexture(Texture*, int);
+	virtual void setTexGen(int, int);
+	virtual void setZFunc(int);
+	virtual void setFog(int, int, Colour&);
+	virtual void loadLights();
+	virtual Matrix* getViewMtx();
+	virtual Matrix* getViewMtxRTY();
+	virtual void drawRectangle(float, float, float, float);
+	virtual void drawFrame(float, float, float, float);
+	virtual void drawRectangleGrad(float, float, float, float, Colour&, Colour&);
+	virtual void setTexPos(float, float, float, float);
+	virtual void loadModMatrix(Matrix*);
+	virtual void loadReflectMatrix(Matrix*);
+	virtual void loadMatrix(Matrix*, bool);
+	virtual void loadIdentMatrix();
+	virtual void useMatrix(Matrix*);
+	virtual void loadSpecularMatrix(Matrix*, float);
+	virtual void loadVMapMatrix(Matrix*);
+	virtual void loadShadowMatrix(Matrix*, float);
+	virtual void loadMapMatrices(float, float);
+	virtual void startTimerTag(int);
+	virtual void stopTimerTag(int);
+	virtual void projectWorld(Vector3&);
+	virtual void projectView(Vector3&);
+	virtual Texture* createTexture();
+	virtual Texture* createTexture(int, int, int, void*);
+	virtual void copyTexture(Texture*, int, int, int, int, int);
+	virtual void useShapeMaterial(Material*);
+	virtual void drawString(char*, float, float);
+	virtual void setColour(Colour&);
+	virtual void setTexScale(float, float);
+	virtual void setCullMode(int);
+	virtual void drawDebug(int);
+
+	char pad4[96];
+	int font;
+	int pad104[2];
+	int* curFont;
+};
+
+#endif

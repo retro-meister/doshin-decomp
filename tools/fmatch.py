@@ -34,8 +34,21 @@ def data_symbols(obj: Path):
     return out
 
 
+def const_values(obj: Path):
+    vals = {}
+    for sec in (".sdata2",):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "s.bin"
+            subprocess.run([str(OBJDUMP).replace("objdump", "objcopy"), "-O", "binary", f"--only-section={sec}", str(obj), str(out)],
+                           capture_output=True)
+            if out.exists():
+                vals[sec.lstrip(".")] = out.read_bytes()
+    return vals
+
+
 def disasm(obj: Path, func: str):
     anchors = data_symbols(obj)
+    consts = const_values(obj)
     out = subprocess.run([str(OBJDUMP), "-dr", "-M", "broadway", f"--disassemble={func}", str(obj)],
                          capture_output=True, text=True).stdout
     lines, start = [], None
@@ -57,6 +70,8 @@ def disasm(obj: Path, func: str):
                 sec, off = anchors[base]
                 off += int(add, 16) if add else 0
                 sym = f"<{sec}+0x{off:x}>"
+                if sec in consts:
+                    sym += "=" + consts[sec][off:off + 4].hex()
             else:
                 sym = re.sub(r"^@\d+", "@N", raw)
             lines[-1] += f"  [{m.group(1)} {sym}]"

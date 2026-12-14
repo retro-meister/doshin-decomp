@@ -1,0 +1,21 @@
+#ifndef KYOJIN_COLOUR_HPP
+#define KYOJIN_COLOUR_HPP
+
+class Colour {
+public:
+	unsigned char r, g, b, a;
+
+	static Colour BLACK;
+	static Colour LTGREY;
+	static Colour DKGREY;
+	static Colour WHITE;
+	static Colour RED;
+	static Colour GREEN;
+	static Colour BLUE;
+	static Colour LTBLUE;
+	static Colour DKBLUE;
+	static Colour YELLOW;
+	static Colour ORANGE;
+};
+
+#endif
