@@ -14,6 +14,16 @@ class Plane;
 class Stream;
 class Texture;
 
+class MapStat {
+public:
+	float minHeight;
+	float maxHeight;
+	Vector3 minPos;
+	Vector3 maxPos;
+	int water;
+	int land;
+};
+
 class Map : public Node {
 public:
 	Map(int, int, class Camera*);
@@ -25,6 +35,9 @@ public:
 	void setColourIndex(int, int);
 	void updateStats(class Stats*);
 	void copyObjectParms(Object*, unsigned int);
+	void drawDebug1(Gfx&);
+	void drawDebug2(Gfx&);
+	bool statSearch(Vector3&, float, MapStat*);
 	void drawShadow(Gfx&, float, float);
 	void drawReflection(Gfx&);
 	float getHeight(float, float, Plane*);
@@ -46,7 +59,9 @@ public:
 	Texture* skirtTex;
 	int _C20;
 	int grain;
-	char padC28[0x14];
+	int spacing;
+	Vector3 origin;
+	Camera* camera;
 	Vector3 min;
 	Vector3 max;
 	char padC54[0x2028];
