@@ -45,6 +45,9 @@ struct StreamError {
 };
 
 struct NoSpaceError : public StreamError {};
-struct CorruptError : public StreamError {};
+struct CorruptError : public StreamError {
+	CorruptError() {}
+	explicit CorruptError(int errorCode) { error = errorCode; }
+};
 
 #endif

@@ -1,6 +1,8 @@
 #include "Kyojin/stats.hpp"
 #include "Kyojin/statsoverlay.hpp"
 
+#include <stddef.h>
+
 #include "Kyojin/controller.hpp"
 #include "Kyojin/filestream.hpp"
 #include "Kyojin/gfx.hpp"
@@ -148,14 +150,6 @@ static char* statNames[] = {
 	"HATEMON", "DAY",
 };
 
-static inline void clampLove(int& value)
-{
-	if (value > 99)
-		value = 99;
-	if (value < 0)
-		value = 0;
-}
-
 Stats* Stats::getDay(int day)
 {
 	int index = gameStats[1].counters[36] - day + 1;
@@ -172,12 +166,13 @@ void Stats::calcLoveValues()
 	humanLove = (counters[6] + counters[8]) * 2;
 	natureLove = counters[7] / 5 + counters[31] / 5;
 	walkLove = counters[3] / 40;
-	actionLove = (counters[14] + (counters[15] + counters[16] + counters[17] + counters[18] + counters[20] + counters[30])) / 800;
-	clampLove(heightLove);
-	clampLove(humanLove);
-	clampLove(natureLove);
-	clampLove(walkLove);
-	clampLove(actionLove);
+	actionLove = (counters[14] + counters[15] + counters[16] + counters[17] + counters[18] + counters[20] + counters[30]) / 800;
+	for (int i = 0; i < 5; ++i) {
+		if (*reinterpret_cast<int*>(reinterpret_cast<char*>(this) + offsetof(Stats, heightLove) + i * static_cast<int>(sizeof(int))) > 99)
+			*reinterpret_cast<int*>(reinterpret_cast<char*>(this) + offsetof(Stats, heightLove) + i * static_cast<int>(sizeof(int))) = 99;
+		if (*reinterpret_cast<int*>(reinterpret_cast<char*>(this) + offsetof(Stats, heightLove) + i * static_cast<int>(sizeof(int))) < 0)
+			*reinterpret_cast<int*>(reinterpret_cast<char*>(this) + offsetof(Stats, heightLove) + i * static_cast<int>(sizeof(int))) = 0;
+	}
 }
 
 void Stats::compare(Stats* previous)
@@ -216,28 +211,22 @@ void Stats::write(Stream* stream)
 		stream->writeInt(counters[i]);
 }
 
-static inline void clearCounters(int* counters)
+void Stats::read(Stream* stream)
 {
 	for (int i = 0; i < 37; i++)
 		counters[i] = 0;
-}
-
-void Stats::read(Stream* stream)
-{
-	clearCounters(counters);
 	int count = stream->readInt();
-	if (count > 37) {
-		CorruptError error;
-		error.error = 0;
-		throw error;
-	}
+	if (count > 37)
+		throw CorruptError(0);
+	char padding[8];
 	for (int i = 0; i < count; i++)
 		counters[i] = stream->readInt();
 }
 
 void Stats::reset()
 {
-	clearCounters(counters);
+	for (int i = 0; i < 37; i++)
+		counters[i] = 0;
 }
 
 void Stats::set(int index, int value)
@@ -269,6 +258,7 @@ StatsOverlay::StatsOverlay() : Overlay("Stats")
 void StatsOverlay::initGfx(Gfx& gfx)
 {
 	Path dir;
+	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	texture = gfx.loadTexture("showstats.tpl");
@@ -322,10 +312,13 @@ inline void StatsOverlay::drawRow(Gfx& gfx, int caption, int counter, int unit, 
 	int rowX = x;
 	if (Texture::Tile* label = texture->findTile(caption))
 		texture->drawTile(gfx, label, rowX, rowY, 1.0f, 1.0f);
-	texture->drawNum(gfx, 54, stats->counters[counter] / scale, x + 400, y, 1.0f, 1.0f);
+	int value = stats->counters[counter];
+	if (scale != 1)
+		value /= scale;
+	texture->drawNum(gfx, 54, value, x + 400, y, 1.0f, 1.0f);
 	if (gameOptions.language == 1) {
-		int unitX = x + 230;
 		int unitY = y;
+		int unitX = x + 230;
 		if (Texture::Tile* units = texture->findTile(unit))
 			texture->drawTile(gfx, units, unitX, unitY, 1.0f, 1.0f);
 	}
@@ -343,19 +336,18 @@ void StatsOverlay::draw(Gfx& gfx)
 			fade = (600.0f - frame) / 60.0f;
 
 		Material backdrop;
-		backdrop.init();
 		backdrop.type = 2;
 		backdrop.colour.set(0, 0, 0, 150.0f * fade);
 		gfx.useMaterial(&backdrop);
 		gfx.drawRectangle(50.0f, 50.0f, 550.0f, 300.0f);
 
 		Material text;
-		text.init();
 		text.mode = 3;
 		text.type = 2;
 		text.colour.set(255, 255, 255, 255.0f * fade);
 		text.addTexture(texture);
 		gfx.useMaterial(&text);
+		char padding[356];
 
 		int singleDay = stats->counters[36];
 		int actionTitle = singleDay == 1 ? 39 : 37;
