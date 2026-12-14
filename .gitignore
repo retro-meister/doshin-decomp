@@ -36,3 +36,5 @@ compile_commands.json
 
 # Agent notes (local only)
 /knowledge/
+
+.env

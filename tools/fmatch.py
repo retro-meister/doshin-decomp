@@ -1,0 +1,136 @@
+import argparse
+import difflib
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build" / "GKDP01"
+OBJDUMP = ROOT / "build" / "binutils" / "powerpc-eabi-objdump"
+REF_UNIT = "Kyojin/node"
+
+
+def compile_cmd(src: Path, out: Path):
+    cmd = subprocess.run(["ninja", "-t", "commands", str((BUILD / "src" / f"{REF_UNIT}.o").relative_to(ROOT))],
+                         cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
+    cmd = cmd.split(" && ")[0]
+    args = shlex.split(cmd)
+    i = args.index("-c")
+    args = [a for a in args[:i] if a != "-MMD"]
+    return args + ["-c", str(src), "-o", str(out)]
+
+
+def disasm(obj: Path, func: str):
+    out = subprocess.run([str(OBJDUMP), "-dr", "-M", "broadway", f"--disassemble={func}", str(obj)],
+                         capture_output=True, text=True).stdout
+    lines, start = [], None
+    for l in out.splitlines():
+        m = re.match(r"\s*([0-9a-f]+):\s+(?:[0-9a-f]{2} ){4}\s*(.*)", l)
+        if m:
+            addr = int(m.group(1), 16)
+            if start is None:
+                start = addr
+            ins = m.group(2).strip()
+            ins = re.sub(r"\b([0-9a-f]+) <[^>]*>", lambda b: f"+0x{int(b.group(1), 16) - start:x}", ins)
+            lines.append(ins)
+            continue
+        m = re.match(r"\s*[0-9a-f]+: (R_\S+)\s+(\S+)", l)
+        if m and lines:
+            sym = re.sub(r"^@\d+", "@N", m.group(2))
+            sym = re.sub(r"^\.\.\.(\w+)\.0(\+0x[0-9a-f]+)?$", r"<\1>", sym)
+            lines[-1] += f"  [{m.group(1)} {sym}]"
+    return lines
+
+
+def score(target, ours):
+    if target == ours:
+        return 100.0
+    sm = difflib.SequenceMatcher(None, target, ours, autojunk=False)
+    return 100.0 * sum(b.size for b in sm.get_matching_blocks()) / max(len(target), len(ours))
+
+
+def functions(obj: Path):
+    syms = subprocess.run([str(OBJDUMP), "-t", str(obj)], capture_output=True, text=True).stdout
+    rows = []
+    for l in syms.splitlines():
+        if " F .text" in l:
+            f = l.split()
+            rows.append((int(f[0], 16), f[-1], int(f[-2], 16)))
+    return sorted(rows)
+
+
+def score_all(target_obj: Path, a):
+    targets = functions(target_obj)
+    ours = {}
+    if a.c:
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "draft.o"
+            r = subprocess.run(compile_cmd(Path(a.c).resolve(), out), cwd=ROOT, capture_output=True, text=True)
+            if r.returncode != 0:
+                print((r.stdout + r.stderr).strip()[-4000:])
+                sys.exit("COMPILE ERROR")
+            names = {n for _, n, _ in functions(out)}
+            for _, n, _ in targets:
+                if n in names:
+                    ours[n] = disasm(out, n)
+    done = 0
+    for addr, n, size in targets:
+        if n in ours:
+            pct = score(disasm(target_obj, n), ours[n])
+            done += pct == 100.0
+            print(f"{'MATCH   ' if pct == 100.0 else 'MISMATCH'} {pct:6.2f}%  {size:5d}  {n}")
+        else:
+            print(f"MISSING            {size:5d}  {n}")
+    print(f"{done}/{len(targets)} functions match")
+
+
+def main():
+    p = argparse.ArgumentParser(description="Compile a C++ draft and compare one function against the target")
+    p.add_argument("unit", help="unit path, e.g. Kyojin/txtstream")
+    p.add_argument("symbol", nargs="?", help="mangled symbol, e.g. readInt__9TxtStreamFv (omit with --all)")
+    p.add_argument("--all", action="store_true", help="score every function of the unit")
+    p.add_argument("--c", help="draft source file (C++, compiled with the game flags)")
+    p.add_argument("--asm", action="store_true", help="print the target disassembly")
+    p.add_argument("--sbs", action="store_true", help="print a side-by-side diff")
+    a = p.parse_args()
+
+    target_obj = BUILD / "obj" / f"{a.unit}.o"
+    if a.all:
+        return score_all(target_obj, a)
+    target = disasm(target_obj, a.symbol)
+    if not target:
+        sys.exit(f"symbol {a.symbol} not found in {target_obj.relative_to(ROOT)}")
+    if a.asm:
+        print("\n".join(f"{i * 4:04x}  {l}" for i, l in enumerate(target)))
+    if not a.c:
+        return
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "draft.o"
+        r = subprocess.run(compile_cmd(Path(a.c).resolve(), out), cwd=ROOT, capture_output=True, text=True)
+        if r.returncode != 0:
+            print((r.stdout + r.stderr).strip()[-4000:])
+            sys.exit("COMPILE ERROR")
+        ours = disasm(out, a.symbol)
+        if not ours:
+            syms = subprocess.run([str(OBJDUMP), "-t", str(out)], capture_output=True, text=True).stdout
+            names = [l.split()[-1] for l in syms.splitlines() if " F .text" in l]
+            sys.exit(f"MISMATCH {a.symbol}: symbol not emitted; draft defines: {', '.join(names)}")
+    pct = score(target, ours)
+    if a.sbs or pct < 100.0:
+        sm = difflib.SequenceMatcher(None, target, ours, autojunk=False)
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal" and not a.sbs:
+                continue
+            for k in range(max(i2 - i1, j2 - j1)):
+                t = target[i1 + k] if i1 + k < i2 else ""
+                o = ours[j1 + k] if j1 + k < j2 else ""
+                mark = " " if tag == "equal" else "|"
+                print(f"{(i1 + k) * 4:04x} {t:<60.60} {mark} {o}")
+    print(f"{'MATCH' if pct == 100.0 else 'MISMATCH'} {a.symbol}: {pct:.2f}% ({len(ours)} vs {len(target)} instructions)")
+
+
+if __name__ == "__main__":
+    main()
