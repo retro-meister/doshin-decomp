@@ -305,11 +305,11 @@ void CubeSys::checkDisk(bool force)
 						break;
 					case DVD_STATE_NO_DISK:
 						sys->getLog(0)->printf("No disk\n");
-						sys->showMsg(MSG_WRONG_DISC, 1);
+						sys->showMsg(MSG_INSERT_DISC, 1);
 						break;
 					case DVD_STATE_WRONG_DISK:
 						sys->getLog(0)->printf("Wrong disk\n");
-						sys->showMsg(MSG_INSERT_DISC, 1);
+						sys->showMsg(MSG_WRONG_DISC, 1);
 						break;
 					case DVD_STATE_RETRY:
 						sys->getLog(0)->printf("Disk retry\n");
