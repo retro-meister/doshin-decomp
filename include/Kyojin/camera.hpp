@@ -8,14 +8,22 @@ public:
 	Matrix proj;
 	Matrix view;
 	int type;
-	int pad64;
+	float fov;
 	float nearZ;
 	float farZ;
 	float top;
 	float bottom;
 	float left;
 	float right;
-	int pad80[6];
+	Vector3 eye;
+	Vector3 target;
+
+	void setLookAt(Vector3& from, Vector3& to)
+	{
+		eye = from;
+		target = to;
+		view.lookAt(eye, target);
+	}
 
 	void setOrtho(float t, float b, float l, float r)
 	{

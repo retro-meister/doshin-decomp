@@ -1,8 +1,11 @@
 #ifndef KYOJIN_MUSYXMGR_HPP
 #define KYOJIN_MUSYXMGR_HPP
 
+class Object;
+
 class MusyxMgr {
 public:
+	int playFX(int, bool, Object*);
 	void playStereoGroup(int, float);
 };
 

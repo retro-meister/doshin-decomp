@@ -2,6 +2,7 @@
 #define KYOJIN_GAMEMODE_HPP
 
 class Gfx;
+class Window;
 
 class GameMode {
 public:
@@ -24,7 +25,9 @@ public:
 
 	void go();
 
-	int pad10[12];
+	int pad10;
+	Window* window;
+	int pad18[10];
 };
 
 #endif

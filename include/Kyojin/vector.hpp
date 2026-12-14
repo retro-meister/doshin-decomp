@@ -12,6 +12,7 @@ public:
 		y = fy;
 		z = fz;
 	}
+	void set(float, float, float);
 	void scale(float s) { PSVECScale(this, this, s); }
 	void operator+=(Vector3& v) { PSVECAdd(this, &v, this); }
 	void operator-=(Vector3& v) { PSVECSubtract(this, &v, this); }
