@@ -600,8 +600,10 @@ void SmokeInst::regen(int index)
 	}
 	s.shade = shade;
 	s.size = size * ((rand() & 127) + 100);
-	float extra = (16 - index) / 16.0f * speed;
-	setVector(s.vel, 0.0f, extra + rise, 0.0f);
+	float extra = (16 - index) / 16.0f;
+	extra *= speed;
+	float dy = extra + rise;
+	setVector(s.vel, 0.0f, dy, 0.0f);
 	if (burst && age < 10 && index > 8) {
 		s.size *= 4.0f;
 		if (index > 12) {
