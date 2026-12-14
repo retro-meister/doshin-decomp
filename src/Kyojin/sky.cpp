@@ -463,13 +463,12 @@ Stars::Stars()
 	timer = 0;
 }
 
-static inline void drawStars(Gfx& g, Stars& stars, int count, float radius, float height, float base)
+static inline void drawStars(Gfx& g, Stars& stars, int count, float radius, float height, float base, float r = 0.0f)
 {
 	g.beginPrim(1, 0, count);
 	for (int j = 0; j < count; j++) {
 		float rnd = stars.rnd() & 0xffff;
 		float u = rnd / 65536.0f;
-		float r;
 		float y = u * height;
 		float scale = 1.0f - u;
 		r = radius * scale;
@@ -581,6 +580,20 @@ void StarSpiral::update()
 	map->updateObject(this);
 }
 
+static inline float starBrightness(StarSpiral& spiral)
+{
+	return std::fabs(sinf(spiral.phase));
+}
+
+static inline void setStarSize(Stars& stars)
+{
+	unsigned int value = stars.rnd();
+	unsigned int rnd = value & 0xffff;
+	int size = rnd & 31;
+	unsigned char pointSize = size + 8;
+	GXSetPointSize(pointSize, GX_TO_ZERO);
+}
+
 void StarSpiral::draw(Gfx& g)
 {
 	if (!onScreen(g)) {
@@ -604,23 +617,31 @@ void StarSpiral::draw(Gfx& g)
 	g.useMaterial(&mat);
 	stars.s1 = stars.s2 = 0x12345678;
 	ColourRamp r;
-	r.add(Colour(255, 255, 255, 255));
+	Colour tmp;
+	Colour c;
+	float t;
+	Colour white(255, 255, 255, 255);
+	r.add(white);
 	Colour tint;
-	tint = ramp.get(std::fabs(sinf(phase)));
+	t = starBrightness(*this);
+	tint = ramp.get(t);
 	r.add(tint);
 	int n = 40.0f * fade;
 	for (int i = 0; i < n; i++) {
 		float u = (stars.rnd() & 0xffff) / 65536.0f;
-		Colour c;
-		c = r.get((stars.rnd() & 0xffff) / 65536.0f);
+		t = (stars.rnd() & 0xffff) / 65536.0f;
+		tmp = r.get(t);
+		c.r = tmp.r;
+		c.g = tmp.g;
+		c.b = tmp.b;
+		c.a = tmp.a;
 		float a = (2.0 * PI / 65536.0) * (float)(stars.rnd() & 0xffff);
 		c.a = 150.0f * ((1.0f - u) * (fade * std::fabs(sinf(2.0f * spin + a))));
 		g.setColour(c);
-		GXSetPointSize((stars.rnd() & 31) + 8, GX_TO_ZERO);
-		float factor = u * 0.5f;
+		setStarSize(stars);
 		float sample = (stars.rnd() & 0xffff) / 65536.0f + 0.2;
 		float radius = spiralRadius;
-		float rad = radius * 0.5f + factor * radius;
+		float rad = radius / 2.0f + (u / 2.0f) * radius;
 		drawStars(g, stars, 100, rad, spiralHeight, sample * spin);
 	}
 }
