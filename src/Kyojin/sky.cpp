@@ -171,6 +171,21 @@ void Sun::setTimeInSeconds(float secs)
 	time = 60.0f * speed * secs;
 }
 
+static inline void lerpColour(Colour& dst, Colour& from, Colour& to, float f)
+{
+	dst.r = f * (to.r - from.r) + from.r;
+	dst.g = f * (to.g - from.g) + from.g;
+	dst.b = f * (to.b - from.b) + from.b;
+	dst.a = f * (to.a - from.a) + from.a;
+}
+
+static inline void sampleColour(Colour& dst, ColourRamp& ramp, float t)
+{
+	float f = t * (ramp.num - 1);
+	int i = f;
+	lerpColour(dst, ramp.cols[i], ramp.cols[i + 1], f - i);
+}
+
 void Sun::update()
 {
 	time += speed;
@@ -179,13 +194,14 @@ void Sun::update()
 	}
 	float ang = 2.0 * (PI * time);
 	float t = time;
-	char buf[48];
+	char buf[64];
 	sprintf(buf, "Time: %d min, %d secs, %1.2fD", (int)(timeInSeconds() / 60.0f), (int)timeInSeconds() % 60, darkness());
 	Colour skyc, fogc, lightc, sunc, cloudc;
-	skyc = skyRamp.get(t);
-	fogc = fogRamp.get(t);
-	lightc = lightRamp.get(t);
-	sunc = sunRamp.get(t);
+	char padColours[32];
+	sampleColour(skyc, skyRamp, t);
+	sampleColour(fogc, fogRamp, t);
+	sampleColour(lightc, lightRamp, t);
+	sampleColour(sunc, sunRamp, t);
 	cloudc = Colour::WHITE;
 	if (fade150 > 0.0f) {
 		fadeColour(skyc, skyCol150, fade150);
@@ -234,16 +250,14 @@ void Sun::update()
 			fade14C = 0.0f;
 		}
 	}
-	float d = darkness();
-	cloudc.a = 255.0f * (1.0f - d);
+	cloudc.a = 255.0f * (1.0f - darkness());
 	sky->cloudColour = cloudc;
 	sky->skyColour = skyc;
 	sky->fogColour = fogc;
 	light.colour = lightc;
 	sun->mat.colour = sunc;
 	light.ambient = lightc;
-	Colour amb(60, 60, 60, 60);
-	light.ambient *= amb;
+	light.ambient *= Colour(60, 60, 60, 60);
 	light.ambient.a = 255;
 	sunPos.x = cosf(ang) * 50000.0f;
 	sunPos.y = sinf(ang) * 50000.0f;
@@ -449,6 +463,29 @@ Stars::Stars()
 	timer = 0;
 }
 
+static inline void drawStars(Gfx& g, Stars& stars, int count, float radius, float height, float base)
+{
+	g.beginPrim(1, 0, count);
+	for (int j = 0; j < count; j++) {
+		float rnd = stars.rnd() & 0xffff;
+		float u = rnd / 65536.0f;
+		float r;
+		float y = u * height;
+		float scale = 1.0f - u;
+		r = radius * scale;
+		float angle = stars.rnd() & 0xffff;
+		float theta = (2.0 * PI / 65536.0) * angle;
+		float a = base + theta;
+		float s = sinf(a);
+		float dir = -s;
+		float x = r * dir;
+		float c = cosf(a);
+		float z = r * c;
+		g.primPos(x, y, z);
+	}
+	g.endPrim();
+}
+
 void Stars::draw(Gfx& g)
 {
 	float dark = sun->darkness();
@@ -463,21 +500,15 @@ void Stars::draw(Gfx& g)
 	g.loadMatrix(&m, true);
 	Material mat;
 	mat.blend = 0;
-	mat.colour = ColourRamp::lerp(sky->skyColour, Colour::WHITE, dark);
+	lerpColour(mat.colour, sky->skyColour, Colour::WHITE, dark);
 	g.useMaterial(&mat);
 	for (int i = 0; i < 8; i++) {
-		GXSetPointSize((rnd() & 15) + 4, GX_TO_ZERO);
-		float base = 0.001 * ((rand() & 0xffff) / 65536.0f);
-		g.beginPrim(1, 0, 50);
-		for (int j = 0; j < 50; j++) {
-			float u = (rnd() & 0xffff) / 65536.0f;
-			float y = u * 8000.0f;
-			float r = 10000.0f * (1.0f - u);
-			float a = base + (float)((2.0 * PI / 65536.0) * (float)(rnd() & 0xffff));
-			float x = r * -sinf(a);
-			g.primPos(x, y, r * cosf(a));
-		}
-		g.endPrim();
+		int size = rnd() & 15;
+		GXSetPointSize(size + 4, GX_TO_ZERO);
+		float sample = rand() & 0xffff;
+		float jitter = sample / 65536.0f;
+		float base = 0.001 * jitter;
+		drawStars(g, *this, 50, 10000.0f, 8000.0f, base);
 	}
 	if (dark > 0.9) {
 		drawSStar(g);
@@ -486,8 +517,6 @@ void Stars::draw(Gfx& g)
 
 void Stars::drawSStar(Gfx& g)
 {
-	float ty;
-	float tx;
 	if (timer == 0) {
 		timer = 600;
 		float vz;
@@ -516,6 +545,7 @@ void Stars::drawSStar(Gfx& g)
 		timer--;
 		g.setCullMode(0);
 		g.beginPrim(9, 1, 3);
+		float tx, ty, dz;
 		float vx = vel.x;
 		float vy = vel.y;
 		float vz = vel.z;
@@ -523,8 +553,9 @@ void Stars::drawSStar(Gfx& g)
 		float dy = -vy;
 		tx = 50.0f * dx;
 		ty = 50.0f * dy;
-		float tz = 50.0f * -vz;
-		float sx = 2.0f * -vz;
+		dz = -vz;
+		float tz = 50.0f * dz;
+		float sx = 2.0f * dz;
 		float sy = 2.0f * vx;
 		float sz = 2.0f * vy;
 		char padVertices[64];
@@ -563,12 +594,10 @@ void StarSpiral::draw(Gfx& g)
 		f = 0.0f;
 	}
 	float fade = 1.0f - f;
-	char padMatrix[12];
 	Matrix m;
 	m.identity();
 	m.translate(pos);
 	g.loadMatrix(&m, true);
-	char padRender[12];
 	Material mat;
 	mat.blend = 6;
 	mat.type = 7;
@@ -592,15 +621,6 @@ void StarSpiral::draw(Gfx& g)
 		float sample = (stars.rnd() & 0xffff) / 65536.0f + 0.2;
 		float radius = spiralRadius;
 		float rad = radius * 0.5f + factor * radius;
-		float base = sample * spin;
-		g.beginPrim(1, 0, 100);
-		for (int j = 0; j < 100; j++) {
-			float v = (stars.rnd() & 0xffff) / 65536.0f;
-			float y = v * spiralHeight;
-			float rr = rad * (1.0f - v);
-			float a = base + (float)((2.0 * PI / 65536.0) * (float)(stars.rnd() & 0xffff));
-			g.primPos(rr * -sinf(a), y, rr * cosf(a));
-		}
-		g.endPrim();
+		drawStars(g, stars, 100, rad, spiralHeight, sample * spin);
 	}
 }
