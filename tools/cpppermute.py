@@ -23,7 +23,8 @@ def unit_info(unit, symbol):
         for f in u.get("functions", []):
             if f["name"] == symbol:
                 name = f.get("metadata", {}).get("demangled_name", symbol).split("(")[0]
-                return ROOT / u["metadata"]["source_path"], name
+                src = u.get("metadata", {}).get("source_path") or f"src/{unit}.cpp"
+                return ROOT / src, name
         sys.exit(f"{symbol} not found in {unit}")
     sys.exit(f"unit {unit} not in report.json")
 
