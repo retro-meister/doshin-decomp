@@ -3455,13 +3455,12 @@ static void SetShader2(SHDRCompiled* shdr, DODisplayObj* obj, char* name)
 	}
 	GXSetChanCtrl(GX_COLOR0A0, GX_TRUE, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_CLAMP, GX_AF_NONE);
 	GXSetNumChans(1);
-	GXColor col = {
+	GXSetChanAmbColor(GX_COLOR0A0, (GXColor){
 		shaderMat->colour.r,
 		shaderMat->colour.g,
 		shaderMat->colour.b,
 		shaderMat->colour.a,
-	};
-	GXSetChanAmbColor(GX_COLOR0A0, col);
+	});
 }
 
 static inline void setLight0Ambient()
