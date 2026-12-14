@@ -79,6 +79,7 @@ public:
 	int mode;
 	bool outside;
 	bool underwater;
+	char padDE[0x86];
 };
 
 extern DoshCamera* doshCam;

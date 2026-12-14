@@ -13,6 +13,7 @@ public:
 	int helpingBirds;
 	char pad350[0x30];
 	Vector3 birdHelpPos;
+	char pad38C[0x4C];
 };
 
 extern Doshin* dosh;

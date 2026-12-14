@@ -8,6 +8,8 @@ public:
 	Town(int);
 	void allGive(Vector3&, int);
 	static void getFlagTypes(int*, int, int, int, int);
+
+	char pad1CC[0x124];
 };
 
 extern char* buildTypes;

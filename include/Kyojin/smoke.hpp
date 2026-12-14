@@ -2,6 +2,7 @@
 #define KYOJIN_SMOKE_HPP
 
 #include "Kyojin/material.hpp"
+#include "Kyojin/vector.hpp"
 
 class SmokeMgr {
 public:
@@ -11,6 +12,7 @@ public:
 	bool isActive(int);
 	char pad0[0x583C];
 	Material mat;
+	char pad58A4[0x68];
 };
 
 extern SmokeMgr* smokeMgr;

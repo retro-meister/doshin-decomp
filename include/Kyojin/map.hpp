@@ -32,6 +32,7 @@ public:
 	Vector3 max;
 	char padC54[0x2030];
 	float wallTop;
+	char pad2C88[0x10];
 };
 
 class Sky : public Node {
@@ -40,6 +41,7 @@ public:
 
 	char pad1C[0x104];
 	Colour fogColour;
+	char pad124[0x4];
 };
 
 class Sun : public Node {

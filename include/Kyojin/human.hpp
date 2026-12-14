@@ -9,6 +9,8 @@ public:
 	bool isDead();
 	static Human* create(int, float, float);
 	static void scareCloseTo(Vector3&, float, Object*);
+
+	char pad26C[0xA8];
 };
 
 #endif

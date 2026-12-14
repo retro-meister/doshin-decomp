@@ -8,6 +8,8 @@ public:
 	Tree(int);
 	Vector3 bushPos();
 	bool isGenki();
+
+	char pad1CC[0x68];
 };
 
 #endif
