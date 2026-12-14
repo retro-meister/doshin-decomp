@@ -1,10 +1,12 @@
 import argparse
 import difflib
+import json
 import re
 import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,6 +97,22 @@ def functions(obj: Path):
     return sorted(rows)
 
 
+def record(unit, scores, src):
+    try:
+        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                                cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        log = Path(common).parent / "build" / "live" / "fmatch.jsonl"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        entry = {"ts": time.time(), "unit": unit, "branch": branch, "root": str(ROOT),
+                 "src": str(Path(src).resolve()) if src else None, "scores": scores}
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
+    except OSError:
+        pass
+
+
 def score_all(target_obj: Path, a):
     targets = functions(target_obj)
     ours = {}
@@ -118,14 +136,18 @@ def score_all(target_obj: Path, a):
                     i = next((j for j in range(min(len(w), len(h))) if w[j] != h[j]), min(len(w), len(h)))
                     print(f"DATA MISMATCH {sec}+0x{i:x}: want {w[i:i+16]!r} have {h[i:i+16]!r} (size 0x{len(w):x} vs 0x{len(h):x})")
     done = 0
+    scores = {}
     for addr, n, size in targets:
         if n in ours:
             pct = score(disasm(target_obj, n), ours[n])
+            scores[n] = round(pct, 2)
             done += pct == 100.0
             print(f"{'MATCH   ' if pct == 100.0 else 'MISMATCH'} {pct:6.2f}%  {size:5d}  {n}")
         else:
             print(f"MISSING            {size:5d}  {n}")
     print(f"{done}/{len(targets)} functions match")
+    if a.c:
+        record(a.unit, scores, a.c)
 
 
 def main():
@@ -160,6 +182,7 @@ def main():
             names = [l.split()[-1] for l in syms.splitlines() if " F .text" in l]
             sys.exit(f"MISMATCH {a.symbol}: symbol not emitted; draft defines: {', '.join(names)}")
     pct = score(target, ours)
+    record(a.unit, {a.symbol: round(pct, 2)}, a.c)
     if a.sbs or pct < 100.0:
         sm = difflib.SequenceMatcher(None, target, ours, autojunk=False)
         for tag, i1, i2, j1, j2 in sm.get_opcodes():

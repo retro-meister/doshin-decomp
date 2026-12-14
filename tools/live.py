@@ -44,6 +44,35 @@ def git_log(limit=60):
     return entries
 
 
+WORKTREES_DIR = Path.home() / ".t3" / "worktrees"
+FMATCH_LOG = ROOT / "build" / "live" / "fmatch.jsonl"
+ACTIVE_SECONDS = 24 * 3600
+
+
+def worktree_reports(version):
+    try:
+        out = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=ROOT,
+                             capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    now = time.time()
+    found = []
+    for line in out.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        wt = Path(line[9:])
+        if wt == ROOT:
+            continue
+        rep = wt / "build" / version / "report.json"
+        try:
+            st = rep.stat()
+        except OSError:
+            continue
+        if now - st.st_mtime < ACTIVE_SECONDS:
+            found.append((wt, rep, st))
+    return found
+
+
 class StateCache:
     def __init__(self, report):
         self.report = report
@@ -52,14 +81,72 @@ class StateCache:
         self._payload = None
         self._version = 0
         self.units = {}
+        self.sources = {}
+        self._wt = []
+        self._wt_at = 0.0
+        self._wt_cache = {}
+
+    def worktrees(self):
+        if time.time() - self._wt_at > 20:
+            self._wt = worktree_reports(self.report.parent.name)
+            self._wt_at = time.time()
+        return self._wt
 
     def fingerprint(self):
         parts = []
-        for path in (self.report, ROOT / ".git" / "HEAD", ROOT / ".git" / "refs" / "heads" / "main"):
+        for path in (self.report, ROOT / ".git" / "HEAD", ROOT / ".git" / "refs" / "heads" / "main", FMATCH_LOG):
             if path.is_file():
                 st = path.stat()
                 parts.append(f"{st.st_mtime_ns}:{st.st_size}")
+        for wt, rep, _ in self.worktrees():
+            try:
+                st = rep.stat()
+                parts.append(f"{wt.name}:{st.st_mtime_ns}")
+            except OSError:
+                pass
         return "|".join(parts)
+
+    def agent_scores(self):
+        best = {}
+
+        def offer(unit, fn, pct, src):
+            key = (unit, fn)
+            if pct > best.get(key, (-1, None))[0]:
+                best[key] = (pct, src)
+
+        for wt, rep, _ in self.worktrees():
+            try:
+                mt = rep.stat().st_mtime_ns
+            except OSError:
+                continue
+            cached = self._wt_cache.get(rep)
+            if not cached or cached[0] != mt:
+                try:
+                    data = json.loads(rep.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                rows = []
+                for unit in data.get("units", []):
+                    name = unit["name"].split("/", 1)[-1]
+                    srcp = unit.get("metadata", {}).get("source_path")
+                    for fn in unit.get("functions", []):
+                        rows.append((name, fn["name"], fn.get("fuzzy_match_percent", 0.0), str(wt / srcp) if srcp else None))
+                cached = (mt, rows)
+                self._wt_cache[rep] = cached
+            for row in cached[1]:
+                offer(*row)
+        if FMATCH_LOG.is_file():
+            cutoff = time.time() - ACTIVE_SECONDS
+            for line in FMATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("ts", 0) < cutoff:
+                    continue
+                for fn, pct in (e.get("scores") or {}).items():
+                    offer(e.get("unit", ""), fn, float(pct), e.get("src"))
+        return best
 
     def refresh(self, force=False):
         fp = self.fingerprint()
@@ -71,21 +158,29 @@ class StateCache:
             return False
         units = []
         unit_meta = {}
+        sources = {}
+        agent = self.agent_scores()
         for unit in report.get("units", []):
             fns = []
+            name = unit["name"].split("/", 1)[-1]
             for fn in unit.get("functions", []):
                 size = int(fn.get("size", 0))
                 if size <= 0:
                     continue
+                pct = fn.get("fuzzy_match_percent", 0.0)
+                alt = agent.get((name, fn["name"]))
+                if alt and alt[0] > pct:
+                    pct = alt[0]
+                    if alt[1]:
+                        sources[(name, fn["name"])] = alt[1]
                 fns.append({
                     "n": fn["name"],
                     "d": fn.get("metadata", {}).get("demangled_name") or fn["name"],
                     "s": size,
-                    "p": round(fn.get("fuzzy_match_percent", 0.0), 2),
+                    "p": round(pct, 2),
                 })
             if not fns:
                 continue
-            name = unit["name"].split("/", 1)[-1]
             meta = unit.get("metadata", {})
             m = unit.get("measures", {})
             unit_meta[name] = meta.get("source_path")
@@ -101,16 +196,18 @@ class StateCache:
         by_id = {c["id"]: c for c in report.get("categories", [])}
         for cid, label in CATEGORIES:
             m = by_id.get(cid, {}).get("measures", {})
+            fl = [f for u in units if u["cat"] == cid for f in u["functions"]]
+            tot = sum(f["s"] for f in fl)
             cats.append({
                 "id": cid,
                 "label": label,
-                "matched_code": int(m.get("matched_code", 0)),
-                "total_code": int(m.get("total_code", 0)),
-                "matched_functions": int(m.get("matched_functions", 0)),
-                "total_functions": int(m.get("total_functions", 0)),
+                "matched_code": sum(f["s"] for f in fl if f["p"] >= 100),
+                "total_code": tot,
+                "matched_functions": sum(1 for f in fl if f["p"] >= 100),
+                "total_functions": len(fl),
                 "complete_units": int(m.get("complete_units", 0)),
                 "total_units": int(m.get("total_units", 0)),
-                "fuzzy": round(m.get("fuzzy_match_percent", 0.0), 3),
+                "fuzzy": round(sum(f["s"] * f["p"] for f in fl) / tot, 3) if tot else 0.0,
             })
         tm = report.get("measures", {})
         state = {
@@ -130,6 +227,7 @@ class StateCache:
         payload = json.dumps(state, separators=(",", ":")).encode("utf-8")
         with self._cond:
             self.units = unit_meta
+            self.sources = sources
             self._fp = fp
             self._payload = payload
             self._version += 1
@@ -160,7 +258,13 @@ def function_detail(cache, unit, func):
             asm = "\n".join(lines[start:end + 1])
     src = None
     src_rel = cache.units.get(unit)
-    if src_rel:
+    alt = cache.sources.get((unit, func))
+    if alt:
+        path = Path(alt).resolve()
+        if path.is_file() and path.suffix in (".c", ".cpp") and (path.is_relative_to(ROOT) or path.is_relative_to(WORKTREES_DIR)):
+            src = path.read_text(encoding="utf-8", errors="replace")
+            src_rel = str(path.relative_to(WORKTREES_DIR)) if path.is_relative_to(WORKTREES_DIR) else str(path.relative_to(ROOT))
+    if src is None and src_rel:
         path = (ROOT / src_rel).resolve()
         if path.is_file() and path.is_relative_to(ROOT):
             src = path.read_text(encoding="utf-8", errors="replace")
