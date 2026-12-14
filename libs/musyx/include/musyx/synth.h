@@ -116,8 +116,10 @@ typedef struct CTRL_DEST {
   u8 numSource;
 } CTRL_DEST;
 
+#ifndef TARGET_PC
 #pragma push
 #pragma pack(4)
+#endif
 typedef struct SYNTH_VOICE {
   // total size: 0x404
   SYNTH_QUEUE lowPrecisionJob;            // offset 0x0, size 0xC
@@ -272,7 +274,9 @@ typedef struct synthITDInfo {
   u8 sfx;   // offset 0x1, size 0x1
 } synthITDInfo;
 
+#ifndef TARGET_PC
 #pragma pop
+#endif
 typedef void (*SYNTH_MESSAGE_CALLBACK)(u32, s32);
 
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)

@@ -1,4 +1,7 @@
 #include "Kyojin/THPSimple.hpp"
+#ifdef TARGET_PC
+#include "audio.h"
+#endif
 #ifdef VERSION_JP
 #include "Kyojin/cubesys.hpp"
 #endif
@@ -135,8 +138,14 @@ BOOL THPSimpleInit(s32 audioSystem)
 	if (AudioSystem == 0) {
 		memset(SoundBuffer, 0, sizeof(SoundBuffer));
 		DCFlushRange(SoundBuffer, sizeof(SoundBuffer));
+#ifdef TARGET_PC
+		AIInitDMA((uintptr_t) &SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+#else
 		AIInitDMA((u32) &SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+#endif
+#ifndef TARGET_PC
 		AIStartDMA();
+#endif
 	}
 	Initialized = 1;
 	return 1;
@@ -159,9 +168,13 @@ void THPSimpleQuit(void)
 	LCDisable();
 #ifdef VERSION_PAL
 	BOOL interrupts = OSDisableInterrupts();
+#ifdef TARGET_PC
+	AIRegisterDMACallback(OldAIDCallback);
+#else
 	if (OldAIDCallback) {
 		AIRegisterDMACallback(OldAIDCallback);
 	}
+#endif
 	OSRestoreInterrupts(interrupts);
 #endif
 	Initialized = 0;
@@ -434,10 +447,16 @@ BOOL THPSimplePreLoad(BOOL loop)
 void THPSimpleAudioStart(void)
 {
 	SimpleControl.playing = 1;
+#ifdef TARGET_PC
+	AIStartDMA();
+#endif
 }
 
 void THPSimpleAudioStop(void)
 {
+#ifdef TARGET_PC
+	AIStopDMA();
+#endif
 	SimpleControl.playing = 0;
 }
 
@@ -503,7 +522,14 @@ s32 THPSimpleDecode(void)
 #else
 			const s32 audioTrack = 0;
 #endif
+#ifdef TARGET_PC
+			pcAudioLock();
+			bool available = SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].samples == 0;
+			pcAudioUnlock();
+			if (available) {
+#else
 			if (SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].samples == 0) {
+#endif
 				for (i = 0; i < SimpleControl.components.count; data += *sizes, sizes++, i++) {
 					switch (SimpleControl.components.types[i]) {
 						case 0:
@@ -513,10 +539,16 @@ s32 THPSimpleDecode(void)
 							break;
 						case 1:
 							samples = THPAudioDecode(SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].data, data + *sizes * audioTrack, 0);
+#ifdef TARGET_PC
+							pcAudioLock();
+#endif
 							audioInterrupts = OSDisableInterrupts();
 							SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].samples = samples;
 							SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].current = SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].data;
 							OSRestoreInterrupts(audioInterrupts);
+#ifdef TARGET_PC
+							pcAudioUnlock();
+#endif
 							SimpleControl.audioWriteIndex++;
 							if (SimpleControl.audioWriteIndex >= 3) {
 								SimpleControl.audioWriteIndex = 0;
@@ -795,7 +827,11 @@ static void THPAudioMixCallback(void)
 
 	if (AudioSystem == 0) {
 		SoundBufferIndex ^= 1;
+#ifdef TARGET_PC
+		AIInitDMA((uintptr_t) SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+#else
 		AIInitDMA((u32) SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+#endif
 		interrupts = OSEnableInterrupts();
 		MixAudio(SoundBuffer[SoundBufferIndex], 0, 0xA0);
 		DCFlushRange(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
@@ -812,7 +848,11 @@ static void THPAudioMixCallback(void)
 			CurAudioBuffer = (s16*) (AIGetDMAStartAddr() + 0x80000000);
 		}
 		SoundBufferIndex ^= 1;
+#ifdef TARGET_PC
+		AIInitDMA((uintptr_t) SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+#else
 		AIInitDMA((u32) SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+#endif
 		interrupts = OSEnableInterrupts();
 		if (CurAudioBuffer) {
 			DCInvalidateRange(CurAudioBuffer, sizeof(SoundBuffer[0]));

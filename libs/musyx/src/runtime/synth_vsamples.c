@@ -82,7 +82,11 @@ u32 vsSampleStartNotify(
 
   sb = vs.voices[voice] = vsAllocateBuffer();
   if (sb != 0xFF) {
+#ifdef TARGET_PC
+    addr = aramGetStreamBufferAddress(vs.streamBuffer[sb].hwId, 0);
+#else
     addr = aramGetStreamBufferAddress(vs.voices[voice], 0);
+#endif
     hwSetVirtualSampleLoopBuffer(voice, (void*)addr, vs.bufferLength);
     vs.streamBuffer[sb].info.smpID = hwGetSampleID(voice);
     vs.streamBuffer[sb].info.instID = vsNewInstanceID();
@@ -353,7 +357,11 @@ void vsARAMDMACallback(size_t user) {
     return;
   }
 
+#ifdef TARGET_PC
+  vs.callback(3, &vs.streamBuffer[user].info);
+#else
   vs.callback(3, &((VS_BUFFER*)user)->info);
+#endif
 }
 
 void sndVirtualSampleARAMUpdate(SND_INSTID instID, void* base, u32 off1, u32 len1, u32 off2,
@@ -389,18 +397,30 @@ void sndVirtualSampleARAMUpdate(SND_INSTID instID, void* base, u32 off1, u32 len
 
     if (len1 != 0) {
       hwFlushStream(base, off1, len1, vs.streamBuffer[i].hwId, vsARAMDMACallback,
+#ifdef TARGET_PC
+                    i);
+#else
                     (u32)&vs.streamBuffer[i]);
+#endif
     }
     if (len2 != 0) {
       hwFlushStream(base, off2, len2, vs.streamBuffer[i].hwId, vsARAMDMACallback,
+#ifdef TARGET_PC
+                    i);
+#else
                     (u32)&vs.streamBuffer[i]);
+#endif
     }
 
     if (vs.streamBuffer[i].smpType == 5) {
 #if MUSY_TARGET == MUSY_TARGET_DOLPHIN
       hwSetStreamLoopPS(vs.streamBuffer[i].voice, *(u32*)(OSCachedToUncached(base)) >> 24);
 #elif MUSY_TARGET == MUSY_TARGET_PC
+#ifdef TARGET_PC
+      hwSetStreamLoopPS(vs.streamBuffer[i].voice, *(u8*)base);
+#else
       hwSetStreamLoopPS(vs.streamBuffer[i].voice, *(u32*)(base) >> 24);
+#endif
 #endif
     }
     break;

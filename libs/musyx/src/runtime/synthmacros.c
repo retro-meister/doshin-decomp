@@ -673,6 +673,9 @@ static void mcmdSetADSR(SYNTH_VOICE* svoice, MSTEP* cstep) {
   f32 sScale;          // f31
 
   if ((adsr_ptr = dataGetCurve(cstep->para[0] >> 8)) != NULL) {
+#ifdef TARGET_PC
+    hwSetADSR(svoice->id & 0xFF, adsr_ptr, FALSE);
+#else
     if (!(u8)(cstep->para[0] >> 24)) {
       adsr.data.linear.atime = adsr_ptr->data.linear.atime >> 8 | adsr_ptr->data.linear.atime << 8;
       adsr.data.linear.dtime = adsr_ptr->data.linear.dtime >> 8 | adsr_ptr->data.linear.dtime << 8;
@@ -709,6 +712,7 @@ static void mcmdSetADSR(SYNTH_VOICE* svoice, MSTEP* cstep) {
 
       hwSetADSR(svoice->id & 0xFF, &adsr, TRUE);
     }
+#endif
 
     svoice->cFlags |= 0x100;
   }
@@ -758,6 +762,17 @@ static void mcmdSetPitchADSR(SYNTH_VOICE* svoice, MSTEP* cstep) {
     return;
   }
 
+#ifdef TARGET_PC
+  svoice->pitchADSRRange = (s8)cstep->para[1] * 256;
+  s32 detune = (s8)(cstep->para[1] >> 8) * 256 / 100;
+  svoice->pitchADSRRange += svoice->pitchADSRRange < 0 ? -detune : detune;
+  svoice->pitchADSR.mode = 0;
+  svoice->pitchADSR.data.linear.aTime = adsr_ptr->data.linear.atime;
+  svoice->pitchADSR.data.linear.dTime = adsr_ptr->data.linear.dtime;
+  sl = adsr_ptr->data.linear.slevel * 8;
+  svoice->pitchADSR.data.linear.sLevel = sl > 32767 ? 32767 : sl;
+  svoice->pitchADSR.data.linear.rTime = adsr_ptr->data.linear.rtime;
+#else
   svoice->pitchADSRRange = ((s8)cstep->para[1] << 8);
 
   if (svoice->pitchADSRRange >= 0) {
@@ -798,6 +813,7 @@ static void mcmdSetPitchADSR(SYNTH_VOICE* svoice, MSTEP* cstep) {
   }
   svoice->pitchADSR.data.dls.sLevel = 193 - dspScale2IndexTab[sl];
   svoice->pitchADSR.data.dls.rTime = adsr.data.dls.rtime;
+#endif
   adsrSetup(&svoice->pitchADSR);
   svoice->cFlags |= 0x20000000000;
 }
@@ -813,7 +829,11 @@ static u32 mcmdPitchSweep(SYNTH_VOICE* svoice, MSTEP* cstep, int num) {
   } else {
     delta = -hwFrq2Pitch(-delta);
   }
+#ifdef TARGET_PC
+  svoice->sweepAdd[num] = (u32)delta << 0x10;
+#else
   svoice->sweepAdd[num] = delta << 0x10;
+#endif
   cstep->para[0] = 0;
   return mcmdWait(svoice, cstep);
 }
@@ -1479,7 +1499,11 @@ static void macHandleActive(SYNTH_VOICE* svoice) {
       ex = mcmdGoto(svoice, &cstep);
       break;
     case 0x7:
+#ifdef TARGET_PC
+      ex = mcmdWaitMs(svoice, &cstep, (u8*)word1 + 1);
+#else
       ex = mcmdWaitMs(svoice, &cstep, (u8*)word1 + 2);
+#endif
       break;
     case 0x8:
       mcmdPlayMacro(svoice, &cstep);

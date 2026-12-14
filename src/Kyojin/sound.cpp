@@ -1,4 +1,7 @@
 #include "Kyojin/musyxmgr.hpp"
+#ifdef TARGET_PC
+#include "audio.h"
+#endif
 
 #include "Kyojin/aramstream.hpp"
 #include "Kyojin/camera.hpp"
@@ -265,6 +268,9 @@ void SndStream::readCallback(int user)
 	SndStream* s = reinterpret_cast<SndStream*>(user);
 	switch (s->state) {
 	case HeaderPending: {
+#ifdef TARGET_PC
+		pcReadDspHeader(s->header, &s->header->rate, s->header->adpcm.coefTab);
+#endif
 		s->state = BufferPending;
 		checkSndStreamFile(s->file);
 		s->writeHalf = 1;
@@ -405,7 +411,11 @@ bool SndStream::getVolState()
 		elapsed *= header->rate / 60;
 		int total = 0;
 		for (int i = 0; i < volumeBlockCount; i++) {
+#ifdef TARGET_PC
+			total += pcReadAudioWord(&volumeBlocks[i].samples);
+#else
 			total += volumeBlocks[i].samples;
+#endif
 			if (total > elapsed)
 				return (bool)volumeBlocks[i].active;
 		}
@@ -462,7 +472,12 @@ void SndGroup::load(int group, int effect, char* name)
 	aramAddress = _aramPtr;
 	sampleBytes = length;
 	_aramPtr += sampleBytes;
+#ifdef TARGET_PC
+	if (!pcPushGroup(groupID, project.buffer, project.length, pool.buffer, pool.length,
+	                 sampleDir.buffer, sampleDir.length, sample, length))
+#else
 	if (!sndPushGroup(project.buffer, groupID, sample, sampleDir.buffer, pool.buffer))
+#endif
 		sys->getLog(1)->printf("Unable to load sound group: %s", name);
 	::operator delete(sample);
 	sys->useHeap(previousHeap);

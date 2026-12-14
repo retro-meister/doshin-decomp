@@ -40,7 +40,11 @@ void playMovie(char* path)
 
 	DVDChangeDir("/");
 #ifdef VERSION_PAL
+#ifdef TARGET_PC
+	THPSimpleInit(0);
+#else
 	THPSimpleInit(1);
+#endif
 #else
 	THPSimpleInit();
 #endif
@@ -64,8 +68,14 @@ void playMovie(char* path)
 	oldAudioCallback = AIRegisterDMACallback(AudioCallback);
 	memset(SoundBuffer[SoundBufferNumber], 0, sizeof(SoundBuffer[0]));
 	DCFlushRange(SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
+#ifdef TARGET_PC
+	AIInitDMA((uintptr_t)SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
+#else
 	AIInitDMA((u32)SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
+#endif
+#ifndef TARGET_PC
 	AIStartDMA();
+#endif
 #endif
 	THPSimpleGetVideoInfo(&video);
 	mode = &cubeGfx.renderMode;
@@ -126,7 +136,11 @@ static void AudioCallback(void)
 	memset(SoundBuffer[SoundBufferNumber], 0, sizeof(SoundBuffer[0]));
 	u32 framesWritten = THPSimpleAudioOutput(SoundBuffer[SoundBufferNumber], 240, 127);
 	DCFlushRange(SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
+#ifdef TARGET_PC
+	AIInitDMA((uintptr_t)SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
+#else
 	AIInitDMA((u32)SoundBuffer[SoundBufferNumber], sizeof(SoundBuffer[0]));
+#endif
 	OSRestoreInterrupts(interrupts);
 }
 #endif

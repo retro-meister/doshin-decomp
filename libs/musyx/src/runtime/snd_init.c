@@ -1,4 +1,7 @@
 #include "musyx/assert.h"
+#ifdef TARGET_PC
+#include "musyx/sal.h"
+#endif
 #include "musyx/hardware.h"
 #include "musyx/s3d.h"
 #include "musyx/seq.h"
@@ -45,6 +48,9 @@ long DoInit(u32 mixFrq, u32 numVoices, u32 flags, u32 aramBase, u32 aramSize)
 #endif
 
   sndActive = 1;
+#ifdef TARGET_PC
+  salStartAi();
+#endif
 
   MUSY_DEBUG("MusyX logic is initialized.\n\n");
 

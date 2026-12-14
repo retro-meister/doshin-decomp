@@ -179,7 +179,11 @@ void aramSyncTransferQueue();
   void aramInit(unsigned long length);
   void aramExit();
   size_t aramGetStreamBufferAddress(u8 id, size_t* len);
+#ifdef TARGET_PC
+  void aramUploadData(void* mram, size_t aram, unsigned long len, unsigned long highPrio, void (*callback)(size_t),
+#else
   void aramUploadData(void* mram, unsigned long aram, unsigned long len, unsigned long highPrio, void (*callback)(size_t),
+#endif
                       unsigned long user);
   void aramFreeStreamBuffer(u8 id);
   void* aramStoreData(void* src, unsigned long len

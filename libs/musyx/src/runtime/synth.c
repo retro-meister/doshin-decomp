@@ -192,6 +192,10 @@ static u32 check_portamento(u8 key, u8 midi, u8 midiSet, u32 newVID, u32* vid) {
 static u32 check_portamento(u8 key, u8 midi, u8 midiSet) {
   u32 vid;
 
+#ifdef TARGET_PC
+  if (midi == 0xff)
+    return SND_ID_ERROR;
+#endif
   if (inpGetMidiPortState(midi, midiSet)) {
     if ((vid = do_voice_portamento(key & 0x7f, midi, midiSet)) != SND_ID_ERROR) {
       return vid;
@@ -527,6 +531,12 @@ static u32 convert_cents(SYNTH_VOICE* svoice, u32 ccents) {
   u32 curDetune; // r30
   u32 cpitch;    // r31
 
+#ifdef TARGET_PC
+  if ((s32)ccents < 0)
+    ccents = 0;
+  if (ccents > 127u * 65536)
+    ccents = 127u * 65536;
+#endif
   cpitch = sndGetPitch(ccents / 65536, svoice->sInfo) * 65536;
   if ((curDetune = ccents & 0xffff) != 0) {
     cpitch += curDetune * ((sndPitchUpOne(cpitch / 65536) & 0xffff) - (cpitch / 65536));
@@ -928,7 +938,11 @@ static void ZeroOffsetHandler(u32 i) {
     if ((s32)(sv->age -= sv->ageSpeed * lowDeltaTime) < 0) {
       sv->age = 0;
     }
+#ifdef TARGET_PC
+    hwSetPriority(i, (u32)sv->prio << 24 | sv->age >> 15);
+#else
     hwSetPriority(i, sv->prio << 24 | sv->age >> 15);
+#endif
   }
 
   synthAddJob(sv, SYNTH_JOBTYPE_ZERO, (5 - hwGetTimeOffset()) * 256);
@@ -1382,7 +1396,11 @@ void synthVolume(u8 volume, u16 time, u8 vGroup, u8 seqMode, u32 seqId) {
     for (smf = synthMasterFader, i = 0; i < 32; ++i, ++smf) {
       if (smf->type == 0 || smf->type == 1) {
         SetupFader(smf, volume, ltime, seqMode, SND_ID_ERROR);
+#ifdef TARGET_PC
+        synthMasterFaderActiveFlags |= 1u << i;
+#else
         synthMasterFaderActiveFlags |= 1 << i;
+#endif
       }
     }
     return;
@@ -1391,7 +1409,11 @@ void synthVolume(u8 volume, u16 time, u8 vGroup, u8 seqMode, u32 seqId) {
     for (smf = synthMasterFader, i = 0; i < 32; ++i, ++smf) {
       if (smf->type == 2 || smf->type == 3) {
         SetupFader(smf, volume, ltime, seqMode, SND_ID_ERROR);
+#ifdef TARGET_PC
+        synthMasterFaderActiveFlags |= 1u << i;
+#else
         synthMasterFaderActiveFlags |= 1 << i;
+#endif
       }
     }
     return;
@@ -1416,14 +1438,22 @@ void synthVolume(u8 volume, u16 time, u8 vGroup, u8 seqMode, u32 seqId) {
     for (smf = synthMasterFader, i = 0; i < 32; ++i, ++smf) {
       if (smf->type == type) {
         SetupFader(smf, volume, ltime, seqMode, SND_ID_ERROR);
+#ifdef TARGET_PC
+        synthMasterFaderActiveFlags |= 1u << i;
+#else
         synthMasterFaderActiveFlags |= 1 << i;
+#endif
       }
     }
     return;
 
   default:
     SetupFader(&synthMasterFader[vGroup], volume, ltime, seqMode, seqId);
+#ifdef TARGET_PC
+    synthMasterFaderActiveFlags |= 1u << vGroup;
+#else
     synthMasterFaderActiveFlags |= 1 << vGroup;
+#endif
     return;
   }
 }
@@ -1459,7 +1489,11 @@ void synthPauseVolume(u8 volume, u16 time, u8 vGroup) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
         synthMasterFaderPauseActiveFlags |= 1 << i;
 #else
+#ifdef TARGET_PC
+        synthMasterFaderActiveFlags |= 1u << i;
+#else
         synthMasterFaderActiveFlags |= 1 << i;
+#endif
 #endif
       }
     }
@@ -1475,7 +1509,11 @@ void synthPauseVolume(u8 volume, u16 time, u8 vGroup) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
         synthMasterFaderPauseActiveFlags |= 1 << i;
 #else
+#ifdef TARGET_PC
+        synthMasterFaderActiveFlags |= 1u << i;
+#else
         synthMasterFaderActiveFlags |= 1 << i;
+#endif
 #endif
       }
     }
@@ -1507,7 +1545,11 @@ void synthPauseVolume(u8 volume, u16 time, u8 vGroup) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
         synthMasterFaderPauseActiveFlags |= 1 << i;
 #else
+#ifdef TARGET_PC
+        synthMasterFaderActiveFlags |= 1u << i;
+#else
         synthMasterFaderActiveFlags |= 1 << i;
+#endif
 #endif
       }
     }
@@ -1522,7 +1564,11 @@ void synthPauseVolume(u8 volume, u16 time, u8 vGroup) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
     synthMasterFaderPauseActiveFlags |= 1 << vGroup;
 #else
+#ifdef TARGET_PC
+    synthMasterFaderActiveFlags |= 1u << vGroup;
+#else
     synthMasterFaderActiveFlags |= 1 << vGroup;
+#endif
 #endif
     return;
   }

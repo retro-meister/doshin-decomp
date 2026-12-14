@@ -391,7 +391,11 @@ done:
 
   if (MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 1) ? (sdir->ref_cnt == 0) : TRUE) {
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 1)
+#ifdef TARGET_PC
+    sdir->addr = (u8*)dataSmpSDirs[i].base + sdir->offset;
+#else
     sdir->addr = (void*)((size_t)sdir->offset + (s32)dataSmpSDirs[i].base);
+#endif
 #else
     sdir->addr = (void*)((size_t)sdir->offset + (s32)sdirTab->base);
 #endif
@@ -612,7 +616,11 @@ MSTEP* dataGetMacro(u16 mid) {
     base = dataMacMainTab[main].subTabIndex;
     key.id = mid;
     if ((result = (MAC_SUBTAB*)sndBSearch(&key, &dataMacSubTabmem[base], dataMacMainTab[main].num,
+#ifdef TARGET_PC
+                                          sizeof(MAC_SUBTAB), maccmp)) != NULL) {
+#else
                                           8, maccmp)) != NULL) {
+#endif
       return result->data;
     }
   }

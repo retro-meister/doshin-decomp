@@ -129,7 +129,9 @@ s32 hwInit(u32* frq, u16 numVoices, u16 numStudios, u32 flags) {
         MUSY_DEBUG("salInitDsp() is done.\n\n");
         hwEnableIrq();
         MUSY_DEBUG("Starting AI DMA...\n\n");
+#ifndef TARGET_PC
         salStartAi();
+#endif
         MUSY_DEBUG("hwInit() done.\n\n");
         return 0;
       }
@@ -472,6 +474,9 @@ bool hwRemoveInput(u8 studio, SND_STUDIO_INPUT* in_desc) {
 void hwChangeStudio(u32 v, u8 studio) { salReconnectVoice(&dspVoice[v], studio); }
 
 u32 hwGetPos(u32 v) {
+#ifdef TARGET_PC
+  return dspVoice[v].state == 2 ? dspVoice[v].playInfo.posHi : 0;
+#else
   unsigned long pos; // r31
   unsigned long off; // r30
   if (dspVoice[v].state != 2) {
@@ -501,6 +506,7 @@ u32 hwGetPos(u32 v) {
   }
 
   return pos;
+#endif
 }
 
 void hwFlushStream(void* base, u32 offset, u32 bytes, u8 hwStreamHandle, void (*callback)(size_t),
@@ -512,7 +518,11 @@ void hwFlushStream(void* base, u32 offset, u32 bytes, u8 hwStreamHandle, void (*
   bytes += (offset & 31);
   offset &= ~31;
   bytes = (bytes + 31) & ~31;
+#ifdef TARGET_PC
+  mram = (size_t)base + offset;
+#else
   mram = (u32)base + offset;
+#endif
 #if MUSY_TARGET == MUSY_TARGET_DOLPHIN
   DCStoreRange((void*)mram, bytes);
 #endif
@@ -581,6 +591,11 @@ void hwSaveSample(void* header, void* data
                   ARAMInfo* aramInfo
 #endif
 ) {
+#ifdef TARGET_PC
+  SAMPLE_HEADER* sample = *(SAMPLE_HEADER**)header;
+  u32 size = convert_length(sample->length & 0xffffff, sample->length >> 24);
+  *(void**)data = aramStoreData(*(void**)data, size);
+#else
 #if MUSY_TARGET == MUSY_TARGET_DOLPHIN
   u32 len = ((u32*)*((u32*)header))[1] & 0xFFFFFF;
   u8 type = ((u32*)*((u32*)header))[1] >> 0x18;
@@ -591,6 +606,7 @@ void hwSaveSample(void* header, void* data
                                      aramInfo
 #endif
   );
+#endif
 #endif
 }
 

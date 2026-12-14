@@ -14,6 +14,9 @@ float floorf(float x);
 #endif
 
 static inline float salSqrt(float x) {
+#ifdef TARGET_PC
+  return sqrtf(x);
+#else
   volatile float rounded;
   if (x > 0.0f) {
     double estimate = __frsqrte(x);
@@ -26,6 +29,7 @@ static inline float salSqrt(float x) {
   }
 
   return x;
+#endif
 }
 
 static inline float salFmod(float x, float y) {

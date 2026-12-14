@@ -185,7 +185,14 @@ SND_VOICEID sndFXCheck(SND_VOICEID vid) {
   hwEnableIrq();
   return vid;
 #else
+#ifdef TARGET_PC
+  hwDisableIrq();
+  SND_VOICEID result = vidGetInternalId(vid) != -1 ? vid : -1;
+  hwEnableIrq();
+  return result;
+#else
   return vidGetInternalId(vid) != -1 ? vid : -1;
+#endif
 #endif
 }
 

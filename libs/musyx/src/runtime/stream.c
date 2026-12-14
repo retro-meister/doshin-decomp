@@ -268,7 +268,11 @@ void streamHandle() {
 
           hwSetStreamLoopPS(si->voice, *(u32*)OSCachedToUncached(si->buffer) >> 24);
 #elif MUSY_TARGET == MUSY_TARGET_PC
+#ifdef TARGET_PC
+          hwSetStreamLoopPS(si->voice, *(u8*)si->buffer);
+#else
           hwSetStreamLoopPS(si->voice, *(u32*)si->buffer >> 24);
+#endif
 #endif
 #endif
         }
@@ -444,8 +448,13 @@ void sndStreamARAMUpdate(u32 stid, u32 off1, u32 len1, u32 off2, u32 len2) {
 #endif
 #else
     if (streamInfo[i].type == 1) {
+#ifdef TARGET_PC
+      if (streamInfo[i].voice != SND_ID_ERROR)
+        hwSetStreamLoopPS(streamInfo[i].voice, *(u8*)streamInfo[i].buffer);
+#else
       hwSetStreamLoopPS(streamInfo[i].voice,
                         *(u32*)MUSY_CACHED_TO_UNCACHED_ADDR(streamInfo[i].buffer) >> 24);
+#endif
     }
 #endif
   } else {
