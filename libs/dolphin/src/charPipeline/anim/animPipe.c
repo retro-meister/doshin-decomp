@@ -106,22 +106,6 @@ static void GetData(u8 type, const void *encoded, f32 *data, u8 count, f32 scale
 	}
 }
 
-static inline u32 VectorSize(u8 type)
-{
-	switch (type) {
-	case 0:
-	case 1:
-		return 3;
-	case 2:
-	case 3:
-		return 6;
-	case 4:
-		return 12;
-	default:
-		return 0;
-	}
-}
-
 static inline u32 ScaleTangentSize(ANIMTrack *track, u32 vectorSize)
 {
 	if (track->type & ANIM_SCALE) {
@@ -187,12 +171,27 @@ static inline void HermiteVector(const f32 *from, const f32 *to, const f32 *basi
 	}
 }
 
+static inline u32 DataWidth(u8 type)
+{
+	switch (type) {
+	case 0:
+	case 1:
+		return 1;
+	case 2:
+	case 3:
+		return 2;
+	case 4:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
 static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
 	f32 scale = 1.0f / (1 << (track->quantization & 15));
 	u8 type = track->quantization >> 4;
-	u32 elementSize;
 	u32 size;
 	u32 offset;
 	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
@@ -200,23 +199,7 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 	Ptr tangent;
 	f32 t;
 
-	switch (type) {
-	case 0:
-	case 1:
-		elementSize = 1;
-		break;
-	case 2:
-	case 3:
-		elementSize = 2;
-		break;
-	case 4:
-		elementSize = 4;
-		break;
-	default:
-		elementSize = 0;
-		break;
-	}
-	size = 3 * elementSize;
+	size = DataWidth(type) * 3;
 	offset = 0;
 	if (track->type & ANIM_SCALE) {
 		offset = size;
@@ -234,7 +217,7 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 	track = state->track;
 	offset = 0;
 	if (track->type & ANIM_SCALE) {
-		u32 mode = (track->interpolation >> 2) & 3;
+		u32 mode = (u32)(track->interpolation >> 2) & 3;
 
 		if (mode == 2) {
 			offset = 2 * size;
@@ -244,7 +227,7 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		}
 	}
 	if (track->type & ANIM_QUAT) {
-		u32 mode = (track->interpolation >> 4) & 7;
+		u32 mode = (u32)(track->interpolation >> 4) & 7;
 
 		if (mode == 4) {
 			offset += 16;
@@ -253,7 +236,7 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 			offset += 20;
 		}
 	} else if (track->type & ANIM_ROTATION) {
-		u32 mode = (track->interpolation >> 4) & 7;
+		u32 mode = (u32)(track->interpolation >> 4) & 7;
 
 		if (mode == 2) {
 			offset += 2 * size;
@@ -302,22 +285,6 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		break;
 	}
 	CTRLSetTranslation(state->control, value[0], value[1], value[2]);
-}
-
-static inline u32 DataWidth(u8 type)
-{
-	switch (type) {
-	case 0:
-	case 1:
-		return 1;
-	case 2:
-	case 3:
-		return 2;
-	case 4:
-		return 4;
-	default:
-		return 0;
-	}
 }
 
 static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
@@ -378,29 +345,12 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 	ANIMTrack *track = state->track;
 	f32 scale = 1.0f / (1 << (track->quantization & 15));
 	u8 type = track->quantization >> 4;
-	u32 elementSize;
 	u32 size;
 	u32 offset;
 	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
 	f32 t;
 
-	switch (type) {
-	case 0:
-	case 1:
-		elementSize = 1;
-		break;
-	case 2:
-	case 3:
-		elementSize = 2;
-		break;
-	case 4:
-		elementSize = 4;
-		break;
-	default:
-		elementSize = 0;
-		break;
-	}
-	size = 3 * elementSize;
+	size = DataWidth(type) * 3;
 	offset = 0;
 	if (track->type & ANIM_SCALE) {
 		offset = size;
@@ -474,7 +424,8 @@ static inline void Squad(Quaternion *from, Quaternion *outgoing, Quaternion *inc
 static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
-	u32 size = VectorSize(track->quantization >> 4);
+	u8 type = track->quantization >> 4;
+	u32 size = DataWidth(type) * 3;
 	u32 offset;
 	Quaternion value, from, to, outgoing, incoming;
 	f32 easeOut, easeIn, t;
@@ -536,11 +487,13 @@ void ANIMTick(ANIMState *state)
 	}
 	ANIMGetKeyFrameFromTrack(state->track, state->time, &current, &next);
 	if (state->track->type & ANIM_MATRIX) {
+		ANIMKeyFrame *matrixFrame = current;
+
 		scale = 1.0f / (1 << (state->track->quantization & 15));
 		for (i = 0; i < 12; ++i) {
 			((f32 *)current->value)[i] *= scale;
 		}
-		CTRLSetMatrix(state->control, (MtxPtr)current->value);
+		CTRLSetMatrix(state->control, (MtxPtr)matrixFrame->value);
 		return;
 	}
 	if (state->track->type & ANIM_SCALE) {
