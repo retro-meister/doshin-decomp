@@ -3833,7 +3833,8 @@ void GfxLogStream::draw(Gfx& gfx)
 	gfx.useMaterial(gfx.material);
 	for (int i = 0; i <= row; i++) {
 		gfx.drawString(lines[i], 20.0f, (float)y);
-		y = (int)((float)y + gfx.curFont->h);
+		float lineHeight = gfx.curFont->h;
+		y = (int)((float)y + lineHeight);
 	}
 }
 
