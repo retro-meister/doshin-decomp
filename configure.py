@@ -625,7 +625,7 @@ config.libs = [
         "progress_category": "lib",
         "objects": [
             LibObject(Matching, "charPipeline/shader/shaderResManage.c", "dolphin", "charPipeline/shader/shaderResManage.c"),
-            LibObject(NonMatching, "charPipeline/shader/shaderExecute.c", "dolphin", "charPipeline/shader/shaderExecute.c", extra_cflags=["-inline deferred"]),
+            LibObject(Matching, "charPipeline/shader/shaderExecute.c", "dolphin", "charPipeline/shader/shaderExecute.c", extra_cflags=["-inline deferred"]),
             LibObject(Matching, "charPipeline/shader/shaderSetTEV.c", "dolphin", "charPipeline/shader/shaderSetTEV.c", extra_cflags=["-opt nolifetimes"]),
             LibObject(Matching, "charPipeline/shader/shaderTCInternals.c", "dolphin", "charPipeline/shader/shaderTCInternals.c", extra_cflags=["-opt level=3"]),
             LibObject(Matching, "charPipeline/shader/shader.c", "dolphin", "charPipeline/shader/shader.c"),
