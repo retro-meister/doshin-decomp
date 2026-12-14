@@ -28,24 +28,9 @@ def category_of(unit):
     return "lib"
 
 
-def git_log(limit=60):
-    try:
-        out = subprocess.run(
-            ["git", "log", f"-{limit}", "--no-merges", "--format=%ct%x09%h%x09%s"],
-            cwd=ROOT, capture_output=True, text=True, timeout=10,
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    entries = []
-    for line in out.splitlines():
-        parts = line.split("\t", 2)
-        if len(parts) == 3 and parts[2] != "Update progress map":
-            entries.append({"ts": int(parts[0]), "hash": parts[1], "msg": parts[2]})
-    return entries
-
-
 WORKTREES_DIR = Path.home() / ".t3" / "worktrees"
 FMATCH_LOG = ROOT / "build" / "live" / "fmatch.jsonl"
+MATCHES_FILE = ROOT / "build" / "live" / "matches.json"
 ACTIVE_SECONDS = 24 * 3600
 
 
@@ -85,6 +70,13 @@ class StateCache:
         self._wt = []
         self._wt_at = 0.0
         self._wt_cache = {}
+        self._first100 = {}
+        try:
+            self.matched = json.loads(MATCHES_FILE.read_text(encoding="utf-8"))
+            self._seeded = True
+        except (OSError, ValueError):
+            self.matched = {}
+            self._seeded = False
 
     def worktrees(self):
         if time.time() - self._wt_at > 20:
@@ -135,6 +127,7 @@ class StateCache:
                 self._wt_cache[rep] = cached
             for row in cached[1]:
                 offer(*row)
+        self._first100 = {}
         if FMATCH_LOG.is_file():
             cutoff = time.time() - ACTIVE_SECONDS
             for line in FMATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -146,6 +139,8 @@ class StateCache:
                     continue
                 for fn, pct in (e.get("scores") or {}).items():
                     offer(e.get("unit", ""), fn, float(pct), e.get("src"))
+                    if float(pct) >= 100:
+                        self._first100.setdefault(e.get("unit", "") + "|" + fn, e.get("ts"))
         return best
 
     def refresh(self, force=False):
@@ -192,6 +187,26 @@ class StateCache:
                 "fuzzy": round(m.get("fuzzy_match_percent", 0.0), 2),
                 "functions": fns,
             })
+        now = time.time()
+        changed = False
+        for u in units:
+            for f in u["functions"]:
+                if f["p"] < 100:
+                    continue
+                key = u["name"] + "|" + f["n"]
+                if key in self.matched:
+                    continue
+                ts = self._first100.get(key) or (now if self._seeded else 0)
+                self.matched[key] = {"ts": ts, "unit": u["name"], "n": f["n"], "d": f["d"], "s": f["s"]}
+                changed = True
+        if changed or not self._seeded:
+            self._seeded = True
+            try:
+                MATCHES_FILE.parent.mkdir(parents=True, exist_ok=True)
+                MATCHES_FILE.write_text(json.dumps(self.matched), encoding="utf-8")
+            except OSError:
+                pass
+        recent = sorted((m for m in self.matched.values() if m["ts"]), key=lambda m: -m["ts"])[:80]
         cats = []
         by_id = {c["id"]: c for c in report.get("categories", [])}
         for cid, label in CATEGORIES:
@@ -221,7 +236,7 @@ class StateCache:
             },
             "categories": cats,
             "units": units,
-            "log": git_log(),
+            "matches": recent,
             "updated_at": time.time(),
         }
         payload = json.dumps(state, separators=(",", ":")).encode("utf-8")
@@ -328,6 +343,8 @@ HTML_PAGE = r"""<!doctype html>
   .feed-item .msg { font-weight:600; }
   .feed-item .meta { color:var(--muted); font-size:11px; display:flex; justify-content:space-between; }
   .feed-item.match .msg { color:#56d364; }
+  .feed-item[data-u] { cursor:pointer; }
+  .feed-item[data-u]:hover { background:rgba(255,255,255,.04); }
   .ulist { max-height:420px; overflow-y:auto; }
   .urow { display:grid; grid-template-columns:1fr 56px; gap:6px; padding:5px 14px; font-size:12px; border-bottom:1px solid #21262d; cursor:pointer; }
   .urow:hover { background:#1c222b; }
@@ -387,7 +404,7 @@ HTML_PAGE = r"""<!doctype html>
       <div class="ulist" id="ulist"></div>
     </section>
     <section class="card">
-      <div class="card-head"><span>Recent commits</span></div>
+      <div class="card-head"><span>Recent matches</span><span class="num" id="m-count"></span></div>
       <div class="feed" id="feed"></div>
     </section>
   </div>
@@ -507,11 +524,20 @@ function render() {
       <span class="num">${x.p.toFixed(1)}%</span>
       <div class="bar"><div style="width:${x.p}%;background:${x.u.complete ? "#3fb950" : "#d29922"}"></div></div></div>`).join("");
 
-  $("feed").innerHTML = state.log.map(e => {
-    const m = /^(Match|Decompile|Merge)/.test(e.msg);
-    return `<div class="feed-item${m ? " match" : ""}"><div class="msg">${esc(e.msg)}</div>
-      <div class="meta"><code>${esc(e.hash)}</code><span>${new Date(e.ts * 1000).toLocaleString()}</span></div></div>`;
-  }).join("");
+  const day = Date.now() / 1000 - 86400;
+  $("m-count").textContent = `${state.matches.filter(m => m.ts > day).length} in 24h`;
+  $("feed").innerHTML = state.matches.length ? state.matches.map(m => `<div class="feed-item match" data-u="${esc(m.unit)}" data-f="${esc(m.n)}">
+      <div class="msg">${esc(m.d)}</div>
+      <div class="meta"><span>${esc(m.unit.replace(/^Kyojin\//, ""))} · ${m.s} bytes</span><span>${ago(m.ts)}</span></div></div>`).join("")
+    : '<div class="feed-item"><div class="meta">No new matches yet</div></div>';
+}
+
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return new Date(ts * 1000).toLocaleDateString();
 }
 
 function findFn(un, fn) {
@@ -530,10 +556,17 @@ $("treemap").addEventListener("mousemove", ev => {
   tip.style.left = x + "px"; tip.style.top = y + "px";
 });
 $("treemap").addEventListener("mouseleave", () => $("tip").style.display = "none");
-$("treemap").addEventListener("click", async ev => {
+$("treemap").addEventListener("click", ev => {
   const el = ev.target.closest(".cell");
-  if (!el) return;
-  const [u, f] = findFn(el.dataset.u, el.dataset.f);
+  if (el) openFn(el.dataset.u, el.dataset.f);
+});
+$("feed").addEventListener("click", ev => {
+  const el = ev.target.closest(".feed-item[data-u]");
+  if (el) openFn(el.dataset.u, el.dataset.f);
+});
+async function openFn(un, fn) {
+  const [u, f] = findFn(un, fn);
+  if (!f) return;
   $("m-title").textContent = `${f.d}  ·  ${u.name}  ·  ${f.s} bytes  ·  ${f.p >= 100 ? "matched" : f.p.toFixed(1) + "%"}`;
   $("m-asm").textContent = "Loading…"; $("m-src").textContent = "";
   $("modal-bg").classList.add("open");
@@ -550,7 +583,7 @@ $("treemap").addEventListener("click", async ev => {
       const hit = $("m-hit"); if (hit) hit.scrollIntoView({block: "center"});
     } else $("m-src").textContent = "(no source yet)";
   } catch (e) { $("m-asm").textContent = "Error: " + e; }
-});
+}
 $("ulist").addEventListener("click", ev => {
   const row = ev.target.closest(".urow"); if (!row) return;
   focus = focus === row.dataset.unit ? null : row.dataset.unit;
