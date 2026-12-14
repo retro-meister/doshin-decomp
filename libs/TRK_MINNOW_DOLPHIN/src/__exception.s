@@ -5,31 +5,6 @@
 .section .init, "ax"
 .balign 4
 
-.ifdef VERSION_GMSJ01
-    .equ OS_EXCEPTION_VECTOR_HI, 0x8008
-    .equ OS_EXCEPTION_VECTOR_LO, 0xadd8
-.endif
-
-.ifdef VERSION_GMSJ01_01
-    .equ OS_EXCEPTION_VECTOR_HI, 0x8031
-    .equ OS_EXCEPTION_VECTOR_LO, 0xfdb8
-.endif
-
-.ifdef VERSION_GMSE01
-    .equ OS_EXCEPTION_VECTOR_HI, 0x8034
-    .equ OS_EXCEPTION_VECTOR_LO, 0x04b8
-.endif
-
-.ifdef VERSION_GMSP01
-    .equ OS_EXCEPTION_VECTOR_HI, 0x8033
-    .equ OS_EXCEPTION_VECTOR_LO, 0x8638
-.endif
-
-.ifdef VERSION_GMSP01_NX
-    .equ OS_EXCEPTION_VECTOR_HI, 0x8033
-    .equ OS_EXCEPTION_VECTOR_LO, 0x6ff8
-.endif
-
 .ifdef VERSION_PAL
     .equ OS_EXCEPTION_VECTOR_HI, 0x8006
     .equ OS_EXCEPTION_VECTOR_LO, 0xa5c8
