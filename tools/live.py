@@ -31,6 +31,20 @@ def category_of(unit):
 WORKTREES_DIR = Path.home() / ".t3" / "worktrees"
 FMATCH_LOG = ROOT / "build" / "live" / "fmatch.jsonl"
 MATCHES_FILE = ROOT / "build" / "live" / "matches.json"
+ASSIGNMENTS = ROOT / "knowledge" / "assignments.md"
+
+
+def read_assignments():
+    rows = []
+    try:
+        text = ASSIGNMENTS.read_text(encoding="utf-8")
+    except OSError:
+        return rows
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 4 and cells[1].startswith("t3/"):
+            rows.append({"agent": cells[0], "branch": cells[1], "now": cells[2], "next": cells[3]})
+    return rows
 ACTIVE_SECONDS = 24 * 3600
 
 
@@ -86,7 +100,7 @@ class StateCache:
 
     def fingerprint(self):
         parts = []
-        for path in (self.report, ROOT / ".git" / "HEAD", ROOT / ".git" / "refs" / "heads" / "main", FMATCH_LOG):
+        for path in (self.report, ASSIGNMENTS, ROOT / ".git" / "HEAD", ROOT / ".git" / "refs" / "heads" / "main", FMATCH_LOG):
             if path.is_file():
                 st = path.stat()
                 parts.append(f"{st.st_mtime_ns}:{st.st_size}")
@@ -128,6 +142,7 @@ class StateCache:
             for row in cached[1]:
                 offer(*row)
         self._first100 = {}
+        self._branches = {}
         if FMATCH_LOG.is_file():
             cutoff = time.time() - ACTIVE_SECONDS
             for line in FMATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -137,6 +152,9 @@ class StateCache:
                     continue
                 if e.get("ts", 0) < cutoff:
                     continue
+                br = e.get("branch")
+                if br and e.get("ts", 0) >= self._branches.get(br, {}).get("ts", 0):
+                    self._branches[br] = {"ts": e.get("ts", 0), "unit": e.get("unit", "")}
                 for fn, pct in (e.get("scores") or {}).items():
                     offer(e.get("unit", ""), fn, float(pct), e.get("src"))
                     if float(pct) >= 100:
@@ -222,6 +240,21 @@ class StateCache:
                 "total_units": sum(1 for u in units if u["cat"] == cid),
                 "fuzzy": round(sum(f["s"] * f["p"] for f in fl) / tot, 3) if tot else 0.0,
             })
+        by_name = {u["name"]: u for u in units}
+        agents = []
+        for row in read_assignments():
+            info = self._branches.get(row["branch"], {})
+            uname = info.get("unit") or ("Kyojin/" + row["now"])
+            u = by_name.get(uname)
+            fl = u["functions"] if u else []
+            agents.append({
+                **row,
+                "unit": uname,
+                "ts": info.get("ts", 0),
+                "matched": sum(1 for f in fl if f["p"] >= 100),
+                "total": len(fl),
+                "complete": bool(u and u["complete"]),
+            })
         tm = report.get("measures", {})
         state = {
             "title": "Doshin the Giant (GKDP01)",
@@ -235,6 +268,7 @@ class StateCache:
             "categories": cats,
             "units": units,
             "matches": recent,
+            "agents": agents,
             "updated_at": time.time(),
         }
         payload = json.dumps(state, separators=(",", ":")).encode("utf-8")
@@ -398,6 +432,10 @@ HTML_PAGE = r"""<!doctype html>
   </section>
   <div class="side">
     <section class="card">
+      <div class="card-head"><span>Agents</span><span class="num" id="a-count"></span></div>
+      <div class="ulist" id="alist"></div>
+    </section>
+    <section class="card">
       <div class="card-head"><span>Game units</span><span class="num" id="u-count"></span></div>
       <div class="ulist" id="ulist"></div>
     </section>
@@ -522,6 +560,18 @@ function render() {
       <span class="num">${x.p.toFixed(1)}%</span>
       <div class="bar"><div style="width:${x.p}%;background:${x.u.complete ? "#3fb950" : "#d29922"}"></div></div></div>`).join("");
 
+  const now = Date.now() / 1000;
+  const active = state.agents.filter(a => now - a.ts < 1800).length;
+  $("a-count").textContent = `${active}/${state.agents.length} active`;
+  $("alist").innerHTML = state.agents.map(a => {
+    const p = a.total ? 100 * a.matched / a.total : 0, age = now - a.ts;
+    const dot = !a.ts ? "#6e7681" : age < 600 ? "#3fb950" : age < 3600 ? "#d29922" : "#6e7681";
+    return `<div class="urow" data-unit="${esc(a.unit)}">
+      <span><span style="color:${dot}">●</span> <b>${esc(a.agent)}</b> · ${esc(a.unit.replace(/^Kyojin\//, ""))} <span class="num">${a.ts ? ago(a.ts) : "idle"}</span></span>
+      <span class="num">${a.matched}/${a.total}</span>
+      <div class="bar"><div style="width:${p}%;background:${a.complete ? "#3fb950" : "#d29922"}"></div></div>
+      <div class="num" style="grid-column:1/-1;font-size:11px">next: ${esc(a.next)}</div></div>`;
+  }).join("");
   const day = Date.now() / 1000 - 86400;
   $("m-count").textContent = `${state.matches.filter(m => m.ts > day).length} in 24h`;
   $("feed").innerHTML = state.matches.length ? state.matches.map(m => `<div class="feed-item match" data-u="${esc(m.unit)}" data-f="${esc(m.n)}">
@@ -582,6 +632,12 @@ async function openFn(un, fn) {
     } else $("m-src").textContent = "(no source yet)";
   } catch (e) { $("m-asm").textContent = "Error: " + e; }
 }
+$("alist").addEventListener("click", ev => {
+  const row = ev.target.closest(".urow"); if (!row) return;
+  focus = focus === row.dataset.unit ? null : row.dataset.unit;
+  if (focus) $("view").value = "game";
+  render();
+});
 $("ulist").addEventListener("click", ev => {
   const row = ev.target.closest(".urow"); if (!row) return;
   focus = focus === row.dataset.unit ? null : row.dataset.unit;
