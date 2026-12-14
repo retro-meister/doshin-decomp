@@ -353,7 +353,7 @@ void StatsGameMode::draw(Gfx& gfx)
 	Material highlight;
 	highlight.type = 12;
 	int buttons = sys->getController(0)->buttons;
-	buttons |= sys->getController(0)->_14;
+	buttons |= sys->getController(0)->repeatButtons;
 	if (buttons & 0x2000) {
 		if (line < 37) {
 			line++;

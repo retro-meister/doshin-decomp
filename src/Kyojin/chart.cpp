@@ -333,7 +333,7 @@ void ChartGameMode::draw(Gfx& gfx)
 	chartY = 200;
 	Controller* pad = sys->getController(0);
 	int pressed = pad->buttons;
-	int repeat = pad->buttons | pad->_14;
+	int repeat = pad->buttons | pad->repeatButtons;
 	switch (mode) {
 	case 0:
 		if (pressed & 0x20) {

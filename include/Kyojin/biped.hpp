@@ -38,19 +38,19 @@ public:
 
 	unsigned int seed;
 	int mode;
-	int _1D4;
+	int unused1D4;
 	char pad1D8[4];
 	float turn;
-	float _1E0;
-	float _1E4;
+	float unused1E0;
+	float strideScale;
 	float walkSpeed;
 	float turnSpeed;
-	float _1F0;
+	float walkAnimSpeed;
 	float moveSpeed;
-	unsigned char _1F8;
+	unsigned char useStrideScale;
 	int waterCount;
 	unsigned char stopped;
-	unsigned char _201;
+	unsigned char airControl;
 	Vector3 moveVec;
 	Vector3 camFront;
 	Vector3 camSide;

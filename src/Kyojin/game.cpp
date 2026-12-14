@@ -178,7 +178,7 @@ void GameOptions::read(Stream* s)
 
 void GameOptions::configure()
 {
-	sys->getController(0)->_2C = rumble;
+	sys->getController(0)->rumbleEnabled = rumble;
 	sndMgr->setStereo(stereo);
 	sys->setDefaults(0, stereo);
 }

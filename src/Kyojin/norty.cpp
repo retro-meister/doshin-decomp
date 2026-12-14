@@ -22,7 +22,7 @@ Norty::Norty(int t, Town* h, Town* tg, Vector3& p) : Biped(t), stateAnim(this)
 	setRadius(0.5 * scale);
 	radius = scale;
 	walkSpeed = 0.0f;
-	_1F0 = 0.0015f;
+	walkAnimSpeed = 0.0015f;
 	turnSpeed = 0.1f;
 	anim = &stateAnim;
 	mode = 2;

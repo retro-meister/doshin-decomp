@@ -20,6 +20,8 @@
 #include <math.h>
 #include <stdlib.h>
 
+#define PI 3.141592653589793
+
 Texture* Human::icons[8];
 float Human::townSearchRadius = 10000.0f;
 float Human::buildAreaInc = 100.0f;
@@ -185,9 +187,9 @@ void Human::procEvent(int event)
 
 void Human::s_stand()
 {
-	char pad[12];
 	stateAnim.play(0, 1.0f);
-	stateAnim.setState(&Human::s_idle);
+	HumanAnimator::State next = &Human::s_idle;
+	stateAnim.setState(next);
 }
 
 static bool inRadius(Vector3& p, Vector3& center, float r)
@@ -236,14 +238,19 @@ inline void Human::scare(Object* o, float force)
 	}
 }
 
+static void playWalk(Human* h, int seq = 1)
+{
+	h->stateAnim.play(seq, 1.0f);
+	float speed = h->turn;
+	h->stateAnim.mSpeed = speed;
+}
+
 void Human::s_walk()
 {
-	char pad[4];
 	if (turn == 0.0f) {
 		stateAnim.setState(&Human::s_stand);
 	} else {
-		stateAnim.play(1, 1.0f);
-		stateAnim.mSpeed = turn;
+		playWalk(this);
 	}
 }
 
@@ -327,7 +334,6 @@ void Human::s_levelTown()
 			if (walkTo(town, 600.0f, false) < 50.0f) {
 				faceTo(dosh, 0.05f, true);
 				need = heightNeed(pos.y - town->pos.y);
-				char pad[4];
 				if (!need) {
 					if (timer >= 180)
 						give(1);
@@ -340,8 +346,7 @@ void Human::s_levelTown()
 				}
 				stopWalk();
 			} else {
-				stateAnim.play(1, 1.0f);
-				stateAnim.mSpeed = turn;
+				playWalk(this);
 			}
 			return;
 		}
@@ -359,7 +364,6 @@ static void checkHumanHouse(Human* h)
 
 void Human::s_sleep()
 {
-	char pad[4];
 	action = 4;
 	if (house) {
 		house->_250 = true;
@@ -369,7 +373,9 @@ void Human::s_sleep()
 	}
 	stopWalk();
 	stateAnim.play(27, 1.0f);
-	if (sun->timeInSeconds() < (seed & 15) + 30)
+	float now = sun->timeInSeconds();
+	float wakeTime = (seed & 15) + 30;
+	if (now < wakeTime)
 		return;
 	stateAnim.setState(&Human::s_wakeup);
 	setRef(house, (WorkPlace*)0);
@@ -392,8 +398,7 @@ void Human::s_killFish()
 				stateAnim.setState(&Human::s_eatFish);
 			}
 		} else {
-			stateAnim.play(1, 1.0f);
-			stateAnim.mSpeed = turn;
+			playWalk(this);
 		}
 	} else {
 		stopWalk();
@@ -419,8 +424,7 @@ void Human::s_killCow()
 			if (timer > 900)
 				stateAnim.setState(&Human::s_eatMeat);
 		} else {
-			stateAnim.play(1, 1.0f);
-			stateAnim.mSpeed = turn;
+			playWalk(this);
 			timer = 0;
 		}
 	} else {
@@ -434,15 +438,13 @@ void Human::s_killCow()
 
 void Human::s_eatMeat()
 {
-	char pad[4];
 	action = 5;
 	Object* other = objMgr->findClosest(pos, 5000.0f, "man*|wom*", this);
 	humanFlags |= 2;
 	bool eat = true;
 	if (other && walkTo(other, 0.0f, false) > 100.0f) {
 		eat = false;
-		stateAnim.play(35, 1.0f);
-		stateAnim.mSpeed = turn;
+		playWalk(this, 35);
 	}
 	if (eat) {
 		stopWalk();
@@ -470,7 +472,6 @@ void Human::s_eatFish()
 
 void Human::s_byebye()
 {
-	char pad[4];
 	float d = walkTo(dosh, 500.0f, false);
 	float t = 0.0f;
 	if (!town)
@@ -478,8 +479,7 @@ void Human::s_byebye()
 	if (town)
 		t = distFrom(town);
 	if (d > 400.0f && d < 5000.0f && t < 3000.0f) {
-		stateAnim.play(1, 1.0f);
-		stateAnim.mSpeed = turn;
+		playWalk(this);
 	} else {
 		stopWalk();
 		stateAnim.play(6, 1.0f);
@@ -587,7 +587,7 @@ static void clearMate(Human* h) { setRef(h->mate, (Human*)0); }
 void Human::s_beingHeld()
 {
 	if (!held) {
-		if (_2E8)
+		if (overDeepWater)
 			give(isType('***b') ? 1 : 2);
 		stateAnim.setState(&Human::s_drop);
 		return;
@@ -633,7 +633,7 @@ void Human::s_swim()
 	else
 		controller->stickY = 30;
 	stateAnim.play(3, 1.0f);
-	if (!_2E8)
+	if (!overDeepWater)
 		stateAnim.setState(&Human::s_gotoTown);
 	if (pos.y < water->level) {
 		vel.y -= gravity;
@@ -644,8 +644,7 @@ void Human::s_swim()
 
 static void askHuman(Human* h, int n)
 {
-	int request = n;
-	h->need = request;
+	h->need = n;
 	h->stateAnim.setState(&Human::s_ask);
 }
 
@@ -670,7 +669,6 @@ void Human::s_idle()
 
 void Human::s_gotoTown()
 {
-	char pad[4];
 	if (drowning())
 		return;
 	if (findMate())
@@ -680,8 +678,7 @@ void Human::s_gotoTown()
 		if (walkTo(town, 100.0f, false) < 800.0f) {
 			stateAnim.setState(&Human::s_work);
 		} else {
-			stateAnim.play(1, 1.0f);
-			stateAnim.mSpeed = turn;
+			playWalk(this);
 		}
 	} else {
 		stateAnim.setState(&Human::s_idle);
@@ -699,8 +696,7 @@ void Human::s_gotoDoshin()
 	if (town)
 		stateAnim.setState(&Human::s_gotoTown);
 	if (walkTo(dosh, 1.0f, false) > 200.0f) {
-		stateAnim.play(1, 1.0f);
-		stateAnim.mSpeed = turn;
+		playWalk(this);
 	} else {
 		stateAnim.setState(&Human::s_cry);
 	}
@@ -708,12 +704,10 @@ void Human::s_gotoDoshin()
 
 void Human::s_gotoRocket()
 {
-	char pad[4];
-	Object* rocket = objMgr->find('laun', (Object*)0);
+	Object* rocket = objMgr->find('laun', 0);
 	if (rocket) {
-		if (walkTo(rocket, 500 + (seed & 63) * 10, 1.5707963267948966 * (seed & 3), true) > 10.0f) {
-			stateAnim.play(1, 1.0f);
-			stateAnim.mSpeed = turn;
+		if (walkTo(rocket, 500 + (seed & 63) * 10, (PI / 2.0) * (seed & 3), true) > 10.0f) {
+			playWalk(this);
 		} else {
 			stateAnim.setState(&Human::s_enterRocket);
 		}
@@ -722,11 +716,10 @@ void Human::s_gotoRocket()
 
 void Human::s_enterRocket()
 {
-	Object* rocket = objMgr->find('laun', (Object*)0);
+	Object* rocket = objMgr->find('laun', 0);
 	if (rocket) {
 		if (walkTo(rocket, 1.0f, false) > 50.0f) {
-			stateAnim.play(1, 1.0f);
-			stateAnim.mSpeed = turn;
+			playWalk(this);
 		} else {
 			flags &= ~8;
 			stopWalk();
@@ -757,9 +750,9 @@ bool Human::findMate()
 	if (search) {
 		setRef(mate, (Human*)0);
 		Object* list[16];
-		char pad[8];
-		int n = objMgr->findClosest(pos, 3000.0f, (type & 0xFFFFFF00) == ('wom*' & 0xFFFFFF00) ? "man*" : "wom*",
-		                            list, 16);
+		unsigned int kind = type & 0xFFFFFF00;
+		unsigned int woman = 'wom*' & 0xFFFFFF00;
+		int n = objMgr->findClosest(pos, 3000.0f, kind == woman ? "man*" : "wom*", list, 16);
 		for (int i = 0; i < n; i++) {
 			Human* h = (Human*)list[i];
 			if (!h->mate && !h->held) {
@@ -778,16 +771,15 @@ void Human::s_gotoMate()
 	if (drowning())
 		return;
 	if (mate) {
-		if (mate->held) {
+		bool mateHeld = mate->held;
+		if (mateHeld) {
 			stateAnim.setState(&Human::s_gotoDoshin);
 			return;
 		}
 		if (walkTo(mate, 0.0f, false) < 200.0f) {
 			findTown();
 			if (!town && pos.length() < 22000.0f) {
-				char pad[4];
 				Vector3 p = pos;
-				char padPos[4];
 				Town* t = (Town*)map->createObject('Town', p.x, p.z);
 				setRef(town, t);
 				niceMap->setMark(t, 0);
@@ -800,8 +792,7 @@ void Human::s_gotoMate()
 			else
 				stateAnim.setState(&Human::s_cry);
 		}
-		stateAnim.play(1, 1.0f);
-		stateAnim.mSpeed = turn;
+		playWalk(this);
 	} else {
 		stateAnim.setState(&Human::s_work);
 	}
@@ -831,6 +822,15 @@ void Human::spawn()
 	}
 }
 
+static inline void setBuildPoint(Vector3& p, Vector3& center, float radius, float angle)
+{
+	float s = sinf(angle);
+	float c = cosf(angle);
+	Vector2 offset(radius * -s, radius * c);
+	p.x = center.x + offset.x;
+	p.z = center.z + offset.y;
+}
+
 bool Human::findBuildPos(Vector3& p)
 {
 	Vector3 center = p;
@@ -839,20 +839,14 @@ bool Human::findBuildPos(Vector3& p)
 		for (int ring = 0; ring < 20; ring++) {
 			for (int i = 0; i < 20; i++) {
 				float radius = r + (rand() & 63);
-				float angle = 0.0015339807878856412 * (float)(rand() & 4095);
-				float s = sinf(angle);
-				float c = cosf(angle);
-				float dx = radius * -s;
-				float dz = radius * c;
-				p.x = center.x + dx;
-				p.z = center.z + dz;
+				float phase = rand() & 4095;
+				float angle = (2.0 * PI / 4096.0) * phase;
+				setBuildPoint(p, center, radius, angle);
 				p.y = map->getHeight(p.x, p.z, 0);
 				if (p.y >= 50.0f || pass > 0) {
 					if (!pass) {
 						float diff = map->radiusHeightDiff(p.x, p.z, 100.0f);
-						char pad[24];
-						*(unsigned int*)&diff &= 0x7FFFFFFF;
-						if (diff > buildAreaLevelRng)
+						if (std::fabs(diff) > buildAreaLevelRng)
 							continue;
 					}
 					if (!objMgr->findClosest(p, buildAreaMinRadius, '****', 0))
@@ -1027,7 +1021,7 @@ void Human::s_play()
 		controller->stickY = 30.0f * -cosf(0.01 * playTime);
 		break;
 	case 1:
-		_2D4 += 0.15f;
+		toyRotY += 0.15f;
 		stopWalk();
 		break;
 	}
@@ -1123,8 +1117,7 @@ void Human::s_build()
 	bool build = true;
 	if (d > 100.0f) {
 		build = false;
-		stateAnim.play(1, 1.0f);
-		stateAnim.mSpeed = turn;
+		playWalk(this);
 		if (d > 5000.0f) {
 			setRef(workplace, (WorkPlace*)0);
 			stateAnim.setState(&Human::s_gotoTown);
@@ -1149,7 +1142,7 @@ void Human::s_build()
 			map->flattenRadius(pos.x, workplace->pos.y, pos.z, 400.0f, 0.5f);
 		faceTo(workplace, 0.05f, true);
 		int amount = 1;
-		float speed = _2F0;
+		float speed = workAnimSpeed;
 		if (!(humanFlags & 2)) {
 			speed *= 0.5f;
 			if (timer & 1)
@@ -1216,7 +1209,7 @@ void Human::s_workField()
 			if (!(timer & 1023))
 				stateAnim.setState(&Human::s_work);
 			stopWalk();
-			stateAnim.play(30 + ((timer >> 8) & 1), _2F0);
+			stateAnim.play(30 + ((timer >> 8) & 1), workAnimSpeed);
 		} else {
 			stateAnim.play(1, 1.0f);
 		}
@@ -1230,30 +1223,30 @@ Human::Human(int t) : Biped(t), stateAnim(this)
 {
 	scale = 3.0f;
 	walkSpeed = 0.007f;
-	_1F0 = 0.015f;
+	walkAnimSpeed = 0.015f;
 	anim = &stateAnim;
 	stateAnim.setState(&Human::s_idle);
 	stateAnim.play(0, 1.0f);
 	mode = 2;
 	humanFlags = 2;
 	fleeTimer = 0;
-	_2B8 = 0;
+	unused2B8 = 0;
 	tool = 0;
 	workType = 0;
 	if (!(id & 7))
 		workType = 2;
 	toy = 0;
-	_2D4 = 0.0f;
+	toyRotY = 0.0f;
 	need = 0;
-	_2F8 = -1;
-	_2F4 = 0.0f;
+	needIcon = -1;
+	iconScale = 0.0f;
 	mate = 0;
 	town = 0;
 	workplace = 0;
 	house = 0;
 	playTime = 0;
 	mateTime = 0;
-	_2D0 = false;
+	doshinNearby = false;
 	safe = false;
 	fleeFrom.x = 0.0f;
 	fleeFrom.y = 0.0f;
@@ -1264,7 +1257,7 @@ Human::Human(int t) : Biped(t), stateAnim(this)
 	flags2 = 256;
 	_D4 = 2;
 	scale *= 1.0 + 0.5 * ((rand() & 255) / 256.0f);
-	_2F0 = 1.0 - 0.3 * ((rand() & 255) / 256.0f);
+	workAnimSpeed = 1.0 - 0.3 * ((rand() & 255) / 256.0f);
 }
 
 void Human::loadIcons(Gfx& gfx)
@@ -1285,16 +1278,16 @@ void Human::update()
 		return;
 	if (onGround && _90 > 0.0f)
 		_90 = 0.0f;
-	_2E8 = groundY - water->level < -50.0f;
+	overDeepWater = groundY - water->level < -50.0f;
 	swimming = pos.y - water->level < -50.0f;
 	if (_C8 == 64)
 		swimming = false;
-	_2D0 = false;
+	doshinNearby = false;
 	if (action != 3 && action != 6) {
 		if (sun->timeInSeconds() > 1740.0f)
 			stateAnim.setState(&Human::s_byebye);
 		checkMeal(this);
-		if ((_2D0 = nearDoshin(this)) && !(rand() & 7)) {
+		if ((doshinNearby = nearDoshin(this)) && !(rand() & 7)) {
 			if (dosh->angry) {
 				scare(dosh, 5.0f);
 				sndMgr->playFX(0x60, false, this);
@@ -1330,7 +1323,7 @@ void Human::update()
 	}
 	Biped::update();
 	if (action == 2 && need) {
-		if (_2D0) {
+		if (doshinNearby) {
 			if (need == 1)
 				Sodoru::trigger(14);
 			if (need == 2)
@@ -1338,13 +1331,13 @@ void Human::update()
 			if (need == 3)
 				Sodoru::trigger(16);
 		}
-		_2F8 = getNeedIcon(need);
-		if (_2F4 < 1.0f)
-			_2F4 += 1.0 / 30.0;
-	} else if (_2F4 > 0.0f) {
-		_2F4 -= 1.0 / 30.0;
+		needIcon = getNeedIcon(need);
+		if (iconScale < 1.0f)
+			iconScale += 1.0 / 30.0;
+	} else if (iconScale > 0.0f) {
+		iconScale -= 1.0 / 30.0;
 	} else {
-		_2F8 = -1;
+		needIcon = -1;
 	}
 }
 
@@ -1373,7 +1366,7 @@ void Human::draw(Gfx& gfx)
 			Matrix m;
 			m.identity();
 			m.translate(pos);
-			m.rotate('y', _2D4);
+			m.rotate('y', toyRotY);
 			m.rotate('x', -1.5705f);
 			m.scale(3.0f);
 			gfx.loadMatrix(&m, true);
@@ -1396,21 +1389,21 @@ void Human::draw(Gfx& gfx)
 		gfx.drawRectangle(-size / 2.0f, 0.0f, size, -size);
 		gfx.setZFunc(3);
 	}
-	if (_2F8 != -1) {
+	if (needIcon != -1) {
 		Vector3 p = pos;
 		p.y += 100.0f;
-		drawIcon(gfx, p, _2F8, 70.0f * _2F4);
-		if (_2F8 != 7 && _2F8 != 4 && _2F8 != 5) {
+		drawIcon(gfx, p, needIcon, 70.0f * iconScale);
+		if (needIcon != 7 && needIcon != 4 && needIcon != 5) {
 			p = target;
-			char padIcon[4];
-			if (outside(p, pos, 300.0f)) {
+			float radius = 300.0f;
+			if (outside(p, pos, radius)) {
 				p -= pos;
 				p.normalize();
 				p.scale(300.0f);
 				p += pos;
 			}
 			p.y = 50.0f + map->getHeight(p.x, p.z, 0);
-			drawIcon(gfx, p, 6, 70.0f * _2F4);
+			drawIcon(gfx, p, 6, 70.0f * iconScale);
 		}
 	}
 }

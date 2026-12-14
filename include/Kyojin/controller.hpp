@@ -5,16 +5,16 @@ class Controller {
 public:
 	Controller()
 	{
-		_2C = 1;
+		rumbleEnabled = 1;
 		buttons = 0;
-		_10 = 0;
+		prevHeld = 0;
 		held = 0;
 		stickY = 0;
 		stickX = 0;
 		subStickY = 0;
 		subStickX = 0;
-		_14 = 0;
-		_18 = 0;
+		repeatButtons = 0;
+		repeatTimer = 0;
 	}
 
 	virtual void setRumble(int, int) {}
@@ -22,14 +22,14 @@ public:
 	void reset()
 	{
 		buttons = 0;
-		_10 = 0;
+		prevHeld = 0;
 		held = 0;
 		stickY = 0;
 		stickX = 0;
 		subStickY = 0;
 		subStickX = 0;
-		_14 = 0;
-		_18 = 0;
+		repeatButtons = 0;
+		repeatTimer = 0;
 	}
 
 	float getStickX()
@@ -45,15 +45,15 @@ public:
 
 	int held;
 	int buttons;
-	int _C;
-	int _10;
-	int _14;
-	int _18;
+	int released;
+	int prevHeld;
+	int repeatButtons;
+	int repeatTimer;
 	int stickX;
 	int stickY;
 	int subStickX;
 	int subStickY;
-	unsigned char _2C;
+	unsigned char rumbleEnabled;
 };
 
 #endif

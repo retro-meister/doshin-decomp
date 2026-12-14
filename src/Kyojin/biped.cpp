@@ -28,13 +28,13 @@ Biped::Biped(unsigned int type) : Object(type)
 	moveVec.x = 0.0f;
 	moveVec.y = 0.0f;
 	moveVec.z = 0.0f;
-	_1D4 = -1;
-	_1F8 = 0;
-	_1E0 = 0.0f;
-	_1E4 = 0.0f;
+	unused1D4 = -1;
+	useStrideScale = 0;
+	unused1E0 = 0.0f;
+	strideScale = 0.0f;
 	walkSpeed = 0.01f;
 	turnSpeed = 0.08f;
-	_1F0 = 0.03f;
+	walkAnimSpeed = 0.03f;
 	friction = 1.0f;
 	friction2 = 0.0f;
 	friction3 = 1000.0f;
@@ -51,7 +51,7 @@ Biped::Biped(unsigned int type) : Object(type)
 	stopped = 0;
 	seed = rand();
 	moveSpeed = 0.0f;
-	_201 = 0;
+	airControl = 0;
 }
 
 void Biped::setDefaultFriction()
@@ -255,7 +255,7 @@ void Biped::turnTo(Vector3 dir, float mag)
 		if (heldObj) {
 			heldObj->rotY += r;
 		}
-		turn = mag * _1F0;
+		turn = mag * walkAnimSpeed;
 	} else {
 		turn = 0.0f;
 	}
@@ -263,13 +263,13 @@ void Biped::turnTo(Vector3 dir, float mag)
 
 void Biped::update()
 {
-	_1E0 = 0.0f;
+	unused1E0 = 0.0f;
 	float base = walkSpeed;
 	float mult = scale;
 	float spd = base * mult;
 	float fric = friction;
-	if (_1F8) {
-		spd *= _1E4;
+	if (useStrideScale) {
+		spd *= strideScale;
 	}
 	Vector3 move;
 	if (stopped) {
@@ -281,12 +281,12 @@ void Biped::update()
 	}
 	moveSpeed = move.length();
 	if (moveSpeed > 0.0f) {
-		if (!onGround && _201) {
+		if (!onGround && airControl) {
 			vel.x = 0.0f;
 			vel.z = 0.0f;
 			fric = 1.0f;
 		}
-		if (onGround || _201 || _F2) {
+		if (onGround || airControl || _F2) {
 			Vector3 v = move;
 			v.scale(spd * fric);
 			vel.x += v.x;

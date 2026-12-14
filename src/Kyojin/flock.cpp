@@ -454,13 +454,13 @@ void Bird::s_helpDosh()
 	} else {
 		speed = 1.0f;
 	}
-	dosh->_201 = true;
+	dosh->airControl = true;
 	if (dosh->angry) {
 		done = true;
 	}
 	if (done) {
 		if (!dosh->angry) {
-			dosh->_201 = false;
+			dosh->airControl = false;
 		}
 		if (dosh->helpingBirds) {
 			dosh->helpingBirds--;

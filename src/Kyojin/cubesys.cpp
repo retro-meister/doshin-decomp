@@ -370,7 +370,7 @@ Controller* CubeSys::getController(int id)
 
 void CubeController::setRumble(int type, int arg)
 {
-	if (_2C) {
+	if (rumbleEnabled) {
 		switch (type) {
 		case 0:
 			if (arg == 5) {
@@ -456,19 +456,19 @@ void CubeController::update(PADStatus* pad)
 		if (stickY < -50) {
 			b |= 0x8000;
 		}
-		_10 = held;
+		prevHeld = held;
 		held = b;
 		if (cubeSys.frame > 30) {
-			buttons = held & (held ^ _10);
-			_C = _10 & (held ^ _10);
+			buttons = held & (held ^ prevHeld);
+			released = prevHeld & (held ^ prevHeld);
 		}
 		if (held != 0) {
-			if (_18++ > 40) {
-				_14 = held;
+			if (repeatTimer++ > 40) {
+				repeatButtons = held;
 			}
 		} else {
-			_14 = 0;
-			_18 = 0;
+			repeatButtons = 0;
+			repeatTimer = 0;
 		}
 	} else if (pad->err == -1) {
 		reset();

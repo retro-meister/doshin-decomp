@@ -566,7 +566,7 @@ static inline void updateSpeed(Doshin& giant)
 	float run = 3.0f * stride;
 	giant.walkSpeed = stride * giant._320;
 	giant.turnSpeed = turn * giant._320;
-	giant._1F0 = run * giant._320;
+	giant.walkAnimSpeed = run * giant._320;
 }
 
 void Doshin::update()
@@ -779,7 +779,7 @@ void Doshin::update()
 	if (angry) {
 		Sodoru::trigger(4);
 		walkSpeed *= 1.2f;
-		_1F0 *= 1.2f;
+		walkAnimSpeed *= 1.2f;
 	}
 	birdFlightMode = 0;
 	if (morphFrame) {
@@ -787,7 +787,7 @@ void Doshin::update()
 		if (morphFrame == 0) {
 			angry = !angry;
 			shape = angry ? jashinShape : doshShape;
-			_201 = angry;
+			airControl = angry;
 		}
 	}
 	Biped::update();
@@ -835,7 +835,7 @@ void Doshin::s_waitCam()
 	mode = 0;
 	setDefaultFriction();
 	birdFlightMode = 2;
-	_1F8 = 0;
+	useStrideScale = 0;
 	int seq = 6;
 	if (heldObj) {
 		if (heavy) {
@@ -908,7 +908,7 @@ void Doshin::s_stand()
 	setDefaultFriction();
 	stopped = false;
 	birdFlightMode = 4;
-	_1F8 = 0;
+	useStrideScale = 0;
 	int seq = 0;
 	if (absf(turn) > 0.0f) {
 		walkSound = 0;
@@ -1201,13 +1201,13 @@ void Doshin::s_jumpStart()
 	}
 	stateAnim.play(seq, 2.0f);
 	stateAnim.setNext(&Doshin::s_jumpDo);
-	_1F8 = 1;
+	useStrideScale = 1;
 	if (helpingBirds) {
-		_1E4 = 4.0f;
-	} else if (_201) {
-		_1E4 = 2.0f;
+		strideScale = 4.0f;
+	} else if (airControl) {
+		strideScale = 2.0f;
 	} else {
-		_1E4 = normalJumpStride();
+		strideScale = normalJumpStride();
 	}
 }
 
@@ -1224,7 +1224,7 @@ void Doshin::s_jumpDo()
 	stateAnim.play(seq, 1.0f);
 	float jump = 10.0f + scale;
 	if (controller->held & 32) {
-		jump += _201 ? 15 : 10;
+		jump += airControl ? 15 : 10;
 	}
 	vel.y += jump * -gravity;
 	stateAnim.setState(&Doshin::s_jumpLoop);
@@ -1245,7 +1245,7 @@ void Doshin::s_jumpLoop()
 	stateAnim.play(seq, 1.0f);
 	if (controller->held & 32) {
 		stateAnim.mSpeed = 1.0f;
-		if (_201 || helpingBirds) {
+		if (airControl || helpingBirds) {
 			vel.y -= 0.7 * gravity;
 		}
 		if (helpingBirds && vel.y < 0.0f) {
@@ -1292,7 +1292,7 @@ void Doshin::s_jumpEnd()
 
 void Doshin::s_pullStart()
 {
-	_1F8 = 1;
+	useStrideScale = 1;
 	float groundHeight = map->getHeight(grabPos.x, grabPos.z, 0);
 	if (pos.y - groundHeight > 20.0f) {
 		stateAnim.setState(&Doshin::s_pullCancel);
@@ -1617,7 +1617,7 @@ void Doshin::s_drop()
 {
 	if (heldObj) {
 		stopped = true;
-		_1F8 = 1;
+		useStrideScale = 1;
 		if (heavy) {
 			stateAnim.play(24, 1.0f);
 		} else {
