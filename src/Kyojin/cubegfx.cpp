@@ -3381,7 +3381,9 @@ static Material* shaderMat;
 
 extern "C" void* _readFile(char* name)
 {
-	return cpFileMgr.find(name);
+	char* file = name;
+	void* buf = cpFileMgr.find(file);
+	return buf;
 }
 
 static void drawSyncCallback(u16 token)
