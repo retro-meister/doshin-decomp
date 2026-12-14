@@ -17,6 +17,9 @@ public:
 class DoshStartObject : public Object {
 public:
 	DoshStartObject();
+	virtual ~DoshStartObject() {}
+	virtual void update();
+	virtual void procEvent(int);
 	Vector3 getStartPos();
 	Vector3 startPos;
 };
