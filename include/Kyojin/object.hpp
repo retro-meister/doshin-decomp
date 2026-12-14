@@ -5,8 +5,8 @@
 #include "Kyojin/vector.hpp"
 #include "Kyojin/matrix.hpp"
 #include "Kyojin/colour.hpp"
+#include "Kyojin/material.hpp"
 
-class Material;
 class Stream;
 class Shape;
 class Animator;
@@ -167,9 +167,9 @@ public:
 	virtual ~ObjectSorter() {}
 	virtual void draw(Gfx&);
 
-	char pad1C[0x68];
+	Material mat;
 	Object** objects;
-	int pad88;
+	int capacity;
 	int numObjects;
 };
 

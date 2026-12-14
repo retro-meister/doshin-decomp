@@ -10,19 +10,43 @@ class Material;
 class Matrix;
 class Shape;
 class Texture;
+class Vector2;
 class Vector3;
+
+class GeoPoints {
+public:
+	GeoPoints()
+	{
+		pos = 0;
+		normals = 0;
+		colours = 0;
+		colours2 = 0;
+		tex = 0;
+	}
+
+	Vector3* pos;
+	Vector3* normals;
+	Colour* colours;
+	Colour* colours2;
+	Vector2* tex;
+	int numPos;
+	int numNormals;
+	int numColours;
+	int numColours2;
+	int numTex;
+};
 
 class Geo {
 public:
 	Geo();
 
-	int _0;
-	int _4;
+	bool _0;
+	short* _4;
 	int _8;
 	int _C;
 	int _10;
 	int _14;
-	int _18;
+	GeoPoints* _18;
 	int _1C;
 	bool _20;
 };

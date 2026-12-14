@@ -13,6 +13,11 @@ public:
 	static Human* create(int, float, float);
 	static void scareCloseTo(Vector3&, float, Object*);
 	static Texture* icons[8];
+	static float townSearchRadius;
+	static float buildAreaInc;
+	static float buildAreaMinRadius;
+	static float buildAreaLevelRng;
+	static float buildTimes[4];
 
 	char pad26C[0xA8];
 };

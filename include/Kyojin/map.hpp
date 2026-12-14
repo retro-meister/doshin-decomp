@@ -5,11 +5,12 @@
 #include "Kyojin/colour.hpp"
 #include "Kyojin/light.hpp"
 #include "Kyojin/material.hpp"
-#include "Kyojin/node.hpp"
+#include "Kyojin/object.hpp"
 #include "Kyojin/vector.hpp"
 
 class Gfx;
-class Object;
+class Geo;
+class GeoPoints;
 class Plane;
 class Stream;
 class Texture;
@@ -22,6 +23,33 @@ public:
 	Vector3 maxPos;
 	int water;
 	int land;
+};
+
+class MapBlock {
+public:
+	MapBlock() {}
+	void removeObject(Object*);
+	void update(bool);
+
+	Geo* nearGeo;
+	Geo* farGeo;
+	Geo* geo;
+	Vector3 viewPos;
+	signed char visible;
+	Object* objects;
+	int _20;
+	int lod;
+};
+
+struct MapObjectParms {
+	unsigned int id;
+	int colour;
+	int rotY;
+	int scale;
+	int collWidth;
+	int collHeight;
+	int radius;
+	int mass;
 };
 
 class Map : public Node {
@@ -61,8 +89,28 @@ public:
 	void loadOverlay(Stream*);
 	void saveOverlay(Stream*);
 
-	Node surface;
-	char pad38[0xBE4];
+	void applyHeightScaling();
+	float radiusMinMax(float, float, float&, float&, float);
+	float radiusHeightDiff(float, float, float);
+	Colour getVtxColour(int, int);
+	void createNormal(int);
+	void moveVertex(int, float);
+	void createPoints();
+	Geo* createGeo(Gfx&, int, int, int, int, bool);
+	int createStrips(short*, int, int, int, int);
+	void drawGrid(Gfx&, float, float, float);
+	bool getBlock(Vector3&, int&, int&);
+	MapObjectParms* findParms(unsigned int);
+
+	ObjectSorter surface;
+	GeoPoints* points;
+	MapBlock blocks[65];
+	unsigned char* treasure;
+	Material groundMat;
+	Material reflectionMat;
+	Material farMat;
+	Texture* grassTex;
+	Texture* rockTex;
 	Texture* skirtTex;
 	int _C20;
 	int grain;
@@ -71,11 +119,21 @@ public:
 	Camera* camera;
 	Vector3 min;
 	Vector3 max;
-	char padC54[0x2028];
+	MapObjectParms parms[256];
+	int numParms;
+	Geo* shadowGeo;
+	float blockSize;
+	float blockRadius;
+	int numPoints;
+	int stride;
+	char pad2C6C[0x10];
 	int _2C7C;
-	int _2C80;
+	unsigned short* _2C80;
 	float wallTop;
-	char pad2C88[0x10];
+	float heightScale;
+	float heightCurve;
+	float texA;
+	float texB;
 };
 
 class Sky : public Node {
