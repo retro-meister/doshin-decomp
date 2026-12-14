@@ -6,6 +6,7 @@ class Window;
 class Stream;
 class TxtStream;
 class Controller;
+class HIODevice;
 
 struct CardFileInfo {
 	char name[64];
@@ -74,5 +75,6 @@ public:
 };
 
 extern Sys* sys;
+extern HIODevice hio;
 
 #endif

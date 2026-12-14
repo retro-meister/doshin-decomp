@@ -29,7 +29,7 @@ bool doScreenGrab;
 unsigned char* tmpSaveBuf;
 int tmpSaveSize;
 
-__declspec(section ".data") HIODevice hio;
+HIODevice hio;
 GameFileHandler gameFile;
 TitleGameMode tm;
 MainGameMode gm;
