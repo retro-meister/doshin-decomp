@@ -74,7 +74,6 @@ void ANIMGet(ANIMBank **bank, char *name)
 	ANIMTrack *tracks;
 	ANIMKeyFrame *frames;
 	u32 i;
-	Ptr record;
 
 	if (loaded->version != 0x7B7960) {
 		_error("ANIMGet: Incompatible version number");
@@ -91,12 +90,12 @@ void ANIMGet(ANIMBank **bank, char *name)
 		sequences[i].name = (Ptr)loaded + (u32)sequences[i].name;
 		sequences[i].tracks = (ANIMTrack *)((Ptr)loaded + (u32)sequences[i].tracks);
 	}
-	for (record = (Ptr)tracks, i = 0; i < loaded->trackCount; ++i, record += sizeof(ANIMTrack)) {
-		((ANIMTrack *)record)->frames = (ANIMKeyFrame *)((Ptr)loaded + (u32)((ANIMTrack *)record)->frames);
+	for (i = 0; i < loaded->trackCount; ++i) {
+		tracks[i].frames = (ANIMKeyFrame *)((Ptr)loaded + (u32)tracks[i].frames);
 	}
-	for (record = (Ptr)frames, i = 0; i < loaded->frameCount; ++i, record += sizeof(ANIMKeyFrame)) {
-		((ANIMKeyFrame *)record)->value = (Ptr)loaded + (u32)((ANIMKeyFrame *)record)->value;
-		((ANIMKeyFrame *)record)->tangent = (Ptr)loaded + (u32)((ANIMKeyFrame *)record)->tangent;
+	for (i = 0; i < loaded->frameCount; ++i) {
+		frames[i].value = (Ptr)loaded + (u32)frames[i].value;
+		frames[i].tangent = (Ptr)loaded + (u32)frames[i].tangent;
 	}
 
 	*bank = loaded;

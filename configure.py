@@ -643,7 +643,7 @@ config.libs = [
             LibObject(Matching, "charPipeline/actor/actorAnim.c", "dolphin", "charPipeline/actor/actorAnim.c"),
             LibObject(Matching, "charPipeline/actor/boneAnim.c", "dolphin", "charPipeline/actor/boneAnim.c"),
             LibObject(Matching, "charPipeline/actor/actor.c", "dolphin", "charPipeline/actor/actor.c"),
-            LibObject(NonMatching, "charPipeline/anim/animBank.c", "dolphin", "charPipeline/anim/animBank.c", extra_cflags=["-opt nolifetimes"]),
+            LibObject(Matching, "charPipeline/anim/animBank.c", "dolphin", "charPipeline/anim/animBank.c"),
             LibObject(Matching, "charPipeline/fileCache/fileCache.c", "dolphin", "charPipeline/fileCache/fileCache.c"),
         ],
     },
