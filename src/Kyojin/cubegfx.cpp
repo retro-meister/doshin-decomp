@@ -4641,7 +4641,8 @@ void CubeTexture::setPixel(Colour& col, int x, int y)
 	int bx = x & 3;
 	int by = y & 3;
 	int rowBytes = (width >> 2) * 64;
-	int off = (tx * 64) + (bx * 2) + (ty * rowBytes) + (by * 8);
+	int tileOffset = tx * 64 + ty * rowBytes;
+	int off = by * 8 + (tileOffset + bx * 2);
 	if (off >= bufSize || off < 0) {
 		return;
 	}
