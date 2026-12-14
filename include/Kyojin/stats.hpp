@@ -29,4 +29,7 @@ public:
 extern Stats gameStats[50];
 extern Stats* stats;
 
+extern Stats* getGameStats(bool);
+extern void clearGameStats();
+
 #endif

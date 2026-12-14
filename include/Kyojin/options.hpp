@@ -10,10 +10,20 @@ struct Path {
 class GameOptions {
 public:
 	Path getLangDir(char*);
+	void configure();
+	void setDefaults();
 
-	int pad0;
+	bool stereo;
+	bool rumble;
+	bool newMap;
+	unsigned char pad3;
 	int language;
-	int pad8[6];
+	int textLanguage;
+	int subtitles;
+	int loveMask;
+	int hateMask;
+	int gameStarted;
+	int pad1C;
 };
 
 extern GameOptions gameOptions;

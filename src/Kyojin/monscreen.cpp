@@ -107,8 +107,8 @@ bool MonumentGameMode::init(int mode)
 			hateMask = allStatsOR(35);
 		} else {
 			getGameStats(false);
-			loveMask = gameOptions.pad8[2];
-			hateMask = gameOptions.pad8[3];
+			loveMask = gameOptions.loveMask;
+			hateMask = gameOptions.hateMask;
 		}
 		showInfo = false;
 		scroll = 0;

@@ -366,7 +366,7 @@ config.libs = [
                 "-DMUSY_VERSION_PATCH=3",
             ]),
             Object(NonMatching, "Kyojin/overlay.cpp"),
-            Object(NonMatching, "Kyojin/titles.cpp"),
+            Object(Matching, "Kyojin/titles.cpp"),
             Object(Matching, "Kyojin/THPSimple.c", source="Kyojin/THPSimple.cpp"),
             Object(Matching, "Kyojin/THPDraw.c", source="Kyojin/THPDraw.cpp"),
             Object(NonMatching, "Kyojin/THPPlay.c", source="Kyojin/THPPlay.cpp"),

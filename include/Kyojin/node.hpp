@@ -7,9 +7,7 @@ class Node {
 public:
 	Node()
 	{
-		child = 0;
-		parent = 0;
-		next = 0;
+		next = parent = child = 0;
 		_10 = 0;
 		hidden = false;
 		magic = 0x12345678;

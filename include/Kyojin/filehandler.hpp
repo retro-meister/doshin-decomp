@@ -14,6 +14,10 @@ public:
 	void addSection(int);
 	bool check();
 	void loadSection(int);
+	bool saveSection(int);
+	bool create();
+	bool exists();
+	bool erase();
 	int getSectionSize(int);
 	int bannerSize();
 	void skipBanner(Stream&);
