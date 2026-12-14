@@ -39,6 +39,7 @@ if (APPLE)
     set(AURORA_SDL3_PROVIDER vendor CACHE STRING "" FORCE)
     list(APPEND CMAKE_IGNORE_PREFIX_PATH /opt/homebrew /opt/local /usr/local)
     set(CMAKE_DISABLE_FIND_PACKAGE_PkgConfig TRUE)
+    include(cmake/LibUSB.cmake)
   endif ()
 endif ()
 
