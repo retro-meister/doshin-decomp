@@ -5,6 +5,7 @@
 #include "Kyojin/light.hpp"
 #include "Kyojin/material.hpp"
 #include "Kyojin/object.hpp"
+#include "Kyojin/sky.hpp"
 
 class NodeDrawer : public Node {
 public:
@@ -18,13 +19,6 @@ public:
 	DoshStartObject();
 	Vector3 getStartPos();
 	Vector3 startPos;
-};
-
-class Cloud : public Object {
-public:
-	Cloud();
-	static void loadTextures(Gfx&);
-	int _1CC;
 };
 
 class DoshShock : public Object {
@@ -68,12 +62,6 @@ public:
 	void add(Vector3&, int);
 
 	Feeling feelings[21];
-};
-
-class Stars : public Node {
-public:
-	Stars();
-	char pad1C[0x24];
 };
 
 class ParticleMgr : public Node {

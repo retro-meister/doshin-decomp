@@ -1,8 +1,10 @@
 #ifndef KYOJIN_MAP_HPP
 #define KYOJIN_MAP_HPP
 
+#include "Kyojin/camera.hpp"
 #include "Kyojin/colour.hpp"
 #include "Kyojin/light.hpp"
+#include "Kyojin/material.hpp"
 #include "Kyojin/node.hpp"
 #include "Kyojin/vector.hpp"
 
@@ -57,26 +59,66 @@ public:
 class Sky : public Node {
 public:
 	Sky();
+	virtual void initGfx(Gfx&);
+	virtual void draw(Gfx&);
 	void setFog(Gfx&, float);
 
-	char pad1C[0x104];
+	Camera cam;
+	Material mat;
+	Colour skyColour;
 	Colour fogColour;
-	char pad124[0x4];
+	Colour cloudColour;
 };
 
 class Sun : public Node {
 public:
 	Sun();
-	void setTimeInSeconds(float);
+	virtual void update();
+	virtual void initGfx(Gfx&);
+	virtual void draw(Gfx&);
 	float timeInSeconds();
+	void setTimeInSeconds(float);
+	void drawFlare(Gfx&, Vector3&);
 
-	char pad1C[0x8];
+	float darkness()
+	{
+		float f = 0.0f;
+		if (sunPos.y < 5000.0f && time > 0.4) {
+			f = (5000.0f - sunPos.y) / 30000.0f;
+			if (f > 1.0f) {
+				f = 1.0f;
+			}
+		}
+		if (fade14C > 0.0f) {
+			f = fade14C;
+		}
+		return f;
+	}
+
+	float speed;
+	float time;
 	Light light;
-	char pad98[0xB1];
+	ColourRamp skyRamp;
+	ColourRamp fogRamp;
+	ColourRamp lightRamp;
+	ColourRamp sunRamp;
+	Colour skyCol14C;
+	Colour fogCol14C;
+	Colour lightCol14C;
+	Colour sunCol14C;
+	Colour skyCol150;
+	Colour fogCol150;
+	Colour lightCol150;
+	Colour sunCol150;
+	bool _148;
 	bool visible;
-	char pad14A[0xDA];
+	float fade14C;
+	float fade150;
+	Material mat;
+	Material mat2;
 	Vector3 sunPos;
-	char pad230[2];
+	bool _230;
+	bool _231;
 	bool _232;
 	bool _233;
 };
