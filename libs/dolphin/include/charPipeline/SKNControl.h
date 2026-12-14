@@ -46,6 +46,15 @@ typedef struct {
 	u32 flushCount;
 } SKNFile;
 
+typedef struct {
+	s16 *source;
+	u16 *indices;
+	u8 *weights;
+} SKNAccBuffers;
+
+extern SKNAccBuffers SKAccBuffers[2];
+extern Ptr SKBuffers[4];
+
 void SKNBzero32B(void *data, u32 size);
 void SKNInit(void);
 struct Bone;
