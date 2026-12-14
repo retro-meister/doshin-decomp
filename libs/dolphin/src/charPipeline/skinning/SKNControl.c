@@ -155,9 +155,9 @@ void SKNIt(Bone **bones, SKNFile *file)
 		size = file->singles[0].offset + file->singles[0].count * 12;
 		sizes[0] = LoadSingle(0, file->singles[0].source, size);
 		for (i = 0; i < (u32)(file->singleCount - 1); ++i) {
+			size = file->singles[i + 1].offset + file->singles[i + 1].count * 12;
+			sizes[(i + 1) & 1] = LoadSingle(((i + 1) & 1) * 2, file->singles[i + 1].source, size);
 			single = &file->singles[i];
-			size = single[1].offset + single[1].count * 12;
-			sizes[(i + 1) & 1] = LoadSingle(((i + 1) & 1) * 2, single[1].source, size);
 			PSMTXReorder(bones[single->bone]->skinForward, single->matrix);
 			LCQueueWait(1);
 			ProcessSingle(single->matrix, single->destination, single->count, (i & 1) * 2, single->offset, sizes[i & 1]);

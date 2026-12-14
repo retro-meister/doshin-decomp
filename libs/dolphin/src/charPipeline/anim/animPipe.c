@@ -304,33 +304,33 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 	CTRLSetTranslation(state->control, value[0], value[1], value[2]);
 }
 
+static inline u32 DataWidth(u8 type)
+{
+	switch (type) {
+	case 0:
+	case 1:
+		return 1;
+	case 2:
+	case 3:
+		return 2;
+	case 4:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
 static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
+	u32 size;
+	Ptr data;
 	f32 scale = 1.0f / (1 << (state->track->quantization & 15));
 	u8 type = state->track->quantization >> 4;
-	u32 size;
-	u32 elementSize;
 	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
 	f32 t, easeIn, easeOut;
 	u32 i;
 
-	switch (type) {
-	case 0:
-	case 1:
-		elementSize = 1;
-		break;
-	case 2:
-	case 3:
-		elementSize = 2;
-		break;
-	case 4:
-		elementSize = 4;
-		break;
-	default:
-		elementSize = 0;
-		break;
-	}
-	size = 3 * elementSize;
+	size = DataWidth(type) * 3;
 	GetData(type, first->value, from, 3, scale);
 	GetData(type, second->value, to, 3, scale);
 	t = FrameFraction(state, first, second);
@@ -351,7 +351,7 @@ static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 		BezierVector(from, to, t, outgoing, incoming, value);
 		break;
 	case 3: {
-		Ptr data = first->tangent + size;
+		data = first->tangent + size;
 
 		GetData(type, data, outgoing, 3, scale);
 		GetData(EaseType, data + size + 2, &easeIn, 1, EaseShift);
