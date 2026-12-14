@@ -369,7 +369,7 @@ config.libs = [
             Object(Matching, "Kyojin/titles.cpp"),
             Object(Matching, "Kyojin/THPSimple.c", source="Kyojin/THPSimple.cpp", extra_cflags=["-inline noauto"]),
             Object(Matching, "Kyojin/THPDraw.c", source="Kyojin/THPDraw.cpp", extra_cflags=["-inline noauto"]),
-            Object(NonMatching, "Kyojin/THPPlay.c", source="Kyojin/THPPlay.cpp", extra_cflags=["-inline noauto"]),
+            Object(Matching, "Kyojin/THPPlay.c", source="Kyojin/THPPlay.cpp", extra_cflags=["-inline noauto"]),
             Object(NonMatching, "Kyojin/monscreen.cpp"),
             Object(NonMatching, "Kyojin/phoscreen.cpp"),
             Object(Matching, "Kyojin/showmsg.cpp"),

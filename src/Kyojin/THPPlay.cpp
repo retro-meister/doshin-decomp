@@ -10,29 +10,39 @@ extern "C" void _error(char*);
 
 void playMovie(char* path, int audioTrack)
 {
+	u32 x;
+	FileStream* stream;
+	u32 y;
+	char* header;
+	char pad[4];
+	THPVideoInfo video;
+	char pad2[4];
+	u32 memorySize;
+	u32 retrace;
+	BOOL first;
+	void* buffer;
+	u32 frame;
+	GXRenderModeObj* mode;
+
 	DVDChangeDir("/");
 	THPSimpleInit(1);
 	GXSetDispCopyGamma(GX_GM_1_0);
-
-	FileStream* stream = static_cast<FileStream*>(cubeSys.openDVDFile(path, 0));
+	stream = static_cast<FileStream*>(cubeSys.openDVDFile(path, 0));
 	if (stream) {
-		char* header = new char[32];
+		header = new char[32];
 		stream->readBytes(0, header, 32);
 		stream->close();
 		delete header;
 	}
-
 	if (!THPSimpleOpen(path)) {
 		_error("Can`t open movie");
 	}
-
-	THPVideoInfo video;
 	THPSimpleGetVideoInfo(&video);
-	GXRenderModeObj* mode = &cubeGfx.renderMode;
-	u32 x = (mode->fbWidth - video.width) / 2;
-	u32 y = (mode->efbHeight - video.height) / 2;
-	u32 memorySize = THPSimpleCalcNeedMemory();
-	void* buffer = OSAlloc(memorySize);
+	mode = &cubeGfx.renderMode;
+	x = (mode->fbWidth - video.width) / 2;
+	y = (mode->efbHeight - video.height) / 2;
+	memorySize = THPSimpleCalcNeedMemory();
+	buffer = OSAlloc(memorySize);
 	if (!buffer) {
 		_error("Can't allocate the memory\n");
 	}
@@ -40,10 +50,8 @@ void playMovie(char* path, int audioTrack)
 	if (!THPSimplePreLoad(TRUE)) {
 		_error("THPSimplePreLoad fail");
 	}
-
-	BOOL first = TRUE;
-	u32 retrace = VIGetRetraceCount();
-	u32 frame;
+	first = TRUE;
+	retrace = VIGetRetraceCount();
 	do {
 		cubeSys.checkDisk(true);
 		cubeGfx.startDraw();
@@ -65,7 +73,6 @@ void playMovie(char* path, int audioTrack)
 		cubeSys.update();
 	} while (!(cubeSys.getController(0)->buttons & PAD_BUTTON_Y) &&
 	         frame < THPSimpleGetTotalFrame() - 2);
-
 	THPSimpleAudioStop();
 	THPSimpleLoadStop();
 	THPSimpleClose();
