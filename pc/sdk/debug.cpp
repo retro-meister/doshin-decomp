@@ -136,6 +136,8 @@ void doshin_capture()
 static void writeShot(std::vector<u8> pixels, u32 frame, u32 w, u32 h)
 {
 	char path[1024];
+	for (std::size_t i = 3; i < pixels.size(); i += 4)
+		pixels[i] = 0xFF;
 	SDL_Surface* image = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, pixels.data(), w * 4);
 #if SDL_VERSION_ATLEAST(3, 4, 0)
 	std::snprintf(path, sizeof(path), "%s/%06u.png", shots, frame);
