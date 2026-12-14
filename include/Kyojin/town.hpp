@@ -79,7 +79,7 @@ public:
 	virtual void save(Stream*);
 	virtual void buildChange();
 
-	void destroy(bool, bool, bool);
+	bool destroy(bool, bool, bool);
 	bool isBuilt();
 	void calcBuildNum(bool);
 	void checkObstruction();
