@@ -48,7 +48,8 @@ public:
 	{
 		spiralRadius = r;
 		spiralHeight = h;
-		spin = phase = 0.0f;
+		spin = 0.0f;
+		phase = 0.0f;
 		flags |= 2;
 		radius = std::sqrtf(r * r + h * h);
 		ramp.add(Colour::WHITE);
