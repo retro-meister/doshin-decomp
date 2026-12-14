@@ -16,9 +16,9 @@ public:
 	virtual int readWord(char* dst, int len);
 	virtual void skipLine();
 	virtual void skipWS();
-	virtual void writeln(char* buf);
-	virtual void startPrint();
-	virtual void endPrint();
+	virtual void writeln(char* buf) {}
+	virtual void startPrint() {}
+	virtual void endPrint() {}
 
 	void printf(const char* format, ...);
 
@@ -33,7 +33,6 @@ public:
 	}
 
 public:
-	int _00;
 	int _04;
 	Stream* src;
 };

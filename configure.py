@@ -332,7 +332,7 @@ config.libs = [
         "objects": [
             Object(NonMatching, "Kyojin/main.cpp"),
             Object(NonMatching, "Kyojin/hiodev.cpp"),
-            Object(NonMatching, "Kyojin/txtstream.cpp"),
+            Object(Matching, "Kyojin/txtstream.cpp"),
             Object(NonMatching, "Kyojin/gfx.cpp"),
             Object(Matching, "Kyojin/node.cpp"),
             Object(Matching, "Kyojin/stream.cpp"),
