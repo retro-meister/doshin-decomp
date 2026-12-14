@@ -27,7 +27,7 @@ struct DSPHeader {
 
 static int _aramPtr = 0x4500;
 
-inline int ARAMStream::newData(int bytes)
+inline bool ARAMStream::newData(int bytes)
 {
 	ARStartDMAWrite(reinterpret_cast<unsigned int>(buffer), base + position, bytes);
 	position += bytes;
@@ -75,6 +75,13 @@ inline void SndGroup::play(int vol, int balance)
 		sndFXVolume(voice, vol);
 		sndFXPanning(voice, balance);
 	}
+}
+
+static inline void playGroupImmediately(SndGroup& group, float gain, int pan)
+{
+	group.fading = false;
+	int volume = 127.0f * gain;
+	group.play(volume, pan);
 }
 
 inline void SndGroup::update()
@@ -256,18 +263,20 @@ void SndStream::readCallback(int user)
 		s->fileBytes = s->file->getLength();
 		s->position = s->startOffset;
 		int bytes = s->bufLen;
-		if (s->position + bytes > s->file->getLength())
+		if (bytes + s->position > s->file->getLength())
 			bytes = (s->file->getLength() - s->position) & ~31;
 		s->file->readBytesASync(s->position, s->buf, bytes);
 		s->position += bytes;
 		break;
 	}
 	case BufferPending:
-		if (!s->partner) {
+		if (s->partner) {
+			if (s->partner->state == BufferPending) {
+				s->start();
+				s->partner->start();
+			}
+		} else {
 			s->start();
-		} else if (s->partner->state == BufferPending) {
-			s->start();
-			s->partner->start();
 		}
 		break;
 	case Playing:
@@ -287,12 +296,13 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 	if (!s->file)
 		return 0;
 	switch (s->state) {
+	case BufferPending:
+		return result;
 	case Draining:
 		if (len1 + len2 >= result)
 			s->deactivate();
 		return 0;
 	case Playing:
-	case BufferPending:
 	case FadingOut:
 	case Paused: {
 		if (s->state == Paused) {
@@ -310,7 +320,7 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 				s->volume++;
 			s->mix(s->volume);
 		}
-		if (s->buf[s->bufLen] != 0x69 || s->buf[s->bufLen + 1] != 0x69)
+		if (static_cast<char>(s->buf[s->bufLen]) != 0x69 || static_cast<char>(s->buf[s->bufLen + 1]) != 0x69)
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 301,
 			                      "(s->buf[s->bufLen] == 0x69) && (s->buf[s->bufLen+1] == 0x69)");
 		if (len1 + len2 < result)
@@ -322,14 +332,14 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 		if (s->position + bytes > s->fileBytes)
 			bytes = (s->fileBytes - s->position) & ~31;
 		unsigned char* dst = s->writeHalf ? s->buf + s->halfBytes : s->buf;
-		if (bytes <= 0) {
-			memset(dst, 0, s->halfBytes);
-			sndStreamARAMUpdate(s->stream, s->writeHalf ? s->halfSamples : 0, s->halfSamples, 0, 0);
-			s->state = Draining;
-		} else {
+		if (bytes > 0) {
 			memset(dst, 0, s->halfBytes);
 			if (s->file->readBytesASync(s->position, dst, bytes))
 				s->position += bytes;
+		} else {
+			memset(dst, 0, s->halfBytes);
+			sndStreamARAMUpdate(s->stream, s->writeHalf ? s->halfSamples : 0, s->halfSamples, 0, 0);
+			s->state = Draining;
 		}
 		s->writeHalf ^= 1;
 		break;
@@ -367,6 +377,12 @@ void SndStream::init()
 		sys->getLog(1)->printf("Cant alloc snd Stream");
 }
 
+void checkSndStreamFile(FileStream* file)
+{
+	if (!file)
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
+}
+
 bool SndStream::getVolState()
 {
 	if (volumeBlockCount != 0) {
@@ -391,11 +407,13 @@ bool SndStream::open(char* filename, char* volumeName)
 	close();
 	file = static_cast<FileStream*>(sys->openDVDFile(filename, 0));
 	sys->getLog(0)->printf("Stream open: %s %s\n", filename, file ? "OK" : "NG");
-	if (!file)
+	if (file) {
+		file->setCallback(readCallback, reinterpret_cast<int>(this));
+		state = HeaderPending;
+		file->readBytesASync(0, header, 96);
+	} else {
 		return false;
-	file->setCallback(readCallback, reinterpret_cast<int>(this));
-	state = HeaderPending;
-	file->readBytesASync(0, header, 96);
+	}
 	volumeBlockCount = 0;
 	if (volumeName) {
 		volumeFile = static_cast<FileStream*>(sys->openDVDFile(volumeName, 0));
@@ -419,10 +437,11 @@ void SndGroup::load(int group, int effect, char* name)
 	project = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".pro"))->contents;
 	sampleDir = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".sdi"))->contents;
 	pool = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".poo"))->contents;
+	unsigned char* sample;
 	int previousHeap = sys->useHeap(1);
-	FileStream* sampleFile = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".sam"));
-	unsigned char* sample = sampleFile->contents.buffer;
-	int length = sampleFile->contents.length;
+	MemStream& sampleStream = static_cast<FileStream*>(sys->loadDVDFileSync(name, ".sam"))->contents;
+	sample = sampleStream.buffer;
+	int length = sampleStream.length;
 	aramAddress = _aramPtr;
 	sampleBytes = length;
 	_aramPtr += sampleBytes;
@@ -432,6 +451,7 @@ void SndGroup::load(int group, int effect, char* name)
 	sys->useHeap(previousHeap);
 	aram = new ARAMStream(aramAddress, sampleBytes);
 	sequence = -1;
+	char padding[56];
 }
 
 void enterAudioDirectory()
@@ -491,9 +511,13 @@ bool MusyxMgr::setEnvStream(int id)
 			streams[1].stop(false);
 			streams[2].stop(false);
 		}
-		char* left = 0;
-		char* right = 0;
+		char* left;
+		char* right;
 		switch (id) {
+		case 0:
+			left = 0;
+			right = 0;
+			break;
 		case 1:
 			left = "/doshin/audio/bgm/bg2011l.dsp";
 			right = "/doshin/audio/bgm/bg2011r.dsp";
@@ -596,13 +620,11 @@ void MusyxMgr::restart()
 	}
 }
 
-static inline bool calcVolPan(Object* object, int* volume, int* pan)
+static inline bool calcVolPan(Object* object, int* volume, int* pan, Vector3& delta, Vector3& right)
 {
 	if (object) {
 		float distance = PSVECDistance(&object->pos, &doshCam->pos);
 		if (distance < 4500.0f) {
-			Vector3 delta;
-			Vector3 right;
 			float* row = doshCam->view.m[0];
 			right.x = row[0];
 			right.y = row[1];
@@ -624,7 +646,11 @@ void MusyxMgr::playGroup(int group, Object* object)
 	if (!paused) {
 		int volume;
 		int pan;
-		if (calcVolPan(object, &volume, &pan)) {
+		char paddingHigh[8];
+		Vector3 delta;
+		Vector3 right;
+		char paddingLow[12];
+		if (calcVolPan(object, &volume, &pan, delta, right)) {
 			groups[group].fading = true;
 			groups[group].targetVolume = volume;
 			groups[group].pan = pan;
@@ -634,19 +660,22 @@ void MusyxMgr::playGroup(int group, Object* object)
 
 void MusyxMgr::playStereoGroup(int group, float gain)
 {
+	char padding[8];
 	if (!paused) {
-		groups[group].fading = false;
-		groups[group].play(127.0f * gain, 0);
+		playGroupImmediately(groups[group], gain, 0);
 	}
 	if (!paused) {
-		groups[group + 1].fading = false;
-		groups[group + 1].play(127.0f * gain, 126);
+		playGroupImmediately(groups[group + 1], gain, 126);
 	}
 }
 
 bool MusyxMgr::getVolPan(Object* object, int* volume, int* pan)
 {
-	return calcVolPan(object, volume, pan);
+	char paddingHigh[12];
+	Vector3 right;
+	Vector3 delta;
+	char paddingLow[12];
+	return calcVolPan(object, volume, pan, delta, right);
 }
 
 void MusyxMgr::loopFX(int id, Object* object)
@@ -666,7 +695,11 @@ void MusyxMgr::loopFX(int id, Object* object)
 		if (voice != SND_ID_ERROR) {
 			int volume;
 			int pan;
-			if (calcVolPan(object, &volume, &pan)) {
+			char paddingHigh[4];
+			Vector3 delta;
+			Vector3 right;
+			char paddingLow[12];
+			if (calcVolPan(object, &volume, &pan, delta, right)) {
 				sndFXVolume(voice, volume);
 				sndFXPanning(voice, pan);
 			} else {
@@ -678,11 +711,15 @@ void MusyxMgr::loopFX(int id, Object* object)
 
 void MusyxMgr::playFX(int id, bool force, Object* object)
 {
+	char paddingHigh[12];
+	Vector3 delta;
+	Vector3 right;
+	char paddingLow[12];
 	if (sndFXCheck(effects[id]) == SND_ID_ERROR || force) {
 		if (object) {
 			int volume;
 			int pan;
-			if (calcVolPan(object, &volume, &pan))
+			if (calcVolPan(object, &volume, &pan, delta, right))
 				effects[id] = sndFXStartEx(id, volume, pan, 0);
 		} else {
 			effects[id] = sndFXStartEx(id, 127, 64, 0);

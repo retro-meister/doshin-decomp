@@ -60,7 +60,7 @@ public:
 	virtual int getBuffer() { return 0; }
 	virtual void resetChecksum() { checksum = 0; }
 	virtual long getChecksum() { return ~checksum; }
-	virtual int newData(int) { return 0; }
+	virtual bool newData(int) { return false; }
 	virtual void getPos();
 
 	void addChecksum(void* buf, int len);
