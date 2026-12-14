@@ -30,11 +30,13 @@ Colour mapCols[16] = {
 	Colour(200, 210, 210, 255), Colour(200, 180, 180, 255), Colour(200, 150, 150, 255), Colour(200, 120, 120, 255),
 	Colour(200, 90, 90, 255), Colour(200, 60, 60, 255), Colour(200, 0, 0, 255), Colour(200, 150, 150, 255)
 };
+
 static inline void reflectBlocks(Map* m, Gfx& gfx);
 static inline void checkObjects(MapBlock& block);
 static inline void buildNormals(Map* m);
 static inline float blockMargin(const float& size);
 static inline float clampColour(float t);
+static inline Colour mapLerp(ColourRamp& ramp, int index, float fraction);
 
 Map::Map(int n, int s, Camera* cam)
 {
@@ -114,6 +116,7 @@ Object* Map::createObject(int id, float x, float z)
 	*(int*)name = id;
 	name[4] = 0;
 	Vector3 p;
+	char pad[1];
 	p = Vector3(x, getHeight(x, z, 0), z);
 	switch ((id & ~255) | '*') {
 	case 'anm*':
@@ -531,8 +534,9 @@ void Map::updateStats(Stats* s)
 
 inline bool Map::getBlock(Vector3& pos, int& x, int& z)
 {
-	float pz = pos.z;
-	float px = pos.x;
+	float px, pz;
+	pz = pos.z;
+	px = pos.x;
 	int i = getVertexIndex(px, pz);
 	if (i < 0) {
 		return false;
@@ -546,8 +550,7 @@ void Map::updateObject(Object* obj)
 {
 	int x, z;
 	int b;
-	Vector3& pos = obj->pos;
-	if (getBlock(pos, x, z)) {
+	if (getBlock(obj->pos, x, z)) {
 		b = x + z * 8;
 	} else {
 		b = 64;
@@ -565,7 +568,8 @@ void Map::updateObject(Object* obj)
 void Map::removeObject(Object* obj)
 {
 	if (obj->_C8 != -1) {
-		blocks[obj->_C8].removeObject(obj);
+		MapBlock& b = blocks[obj->_C8];
+		b.removeObject(obj);
 		obj->_C8 = -1;
 	}
 }
@@ -580,8 +584,9 @@ int Map::getObjectSearch(Vector3& pos, float radius, Object** out)
 	float r2 = radius * radius;
 	float half = blockSize / 2.0f;
 	float r = blockRadius;
-	float cz = origin.z + half;
-	float cx = origin.x + half;
+	float cx, cz;
+	cz = origin.z + half;
+	cx = origin.x + half;
 	float br2 = r * r;
 	if (getBlock(pos, bx, bz)) {
 		int n = radius / blockSize;
@@ -589,13 +594,11 @@ int Map::getObjectSearch(Vector3& pos, float radius, Object** out)
 			n = 1;
 		}
 		for (int i = -n; i < n + 1; i++) {
-			int ix = bx + i;
-			if (ix < 0 || ix >= 8) {
+			if (bx + i < 0 || bx + i >= 8) {
 				continue;
 			}
 			for (int j = -n; j < n + 1; j++) {
-				int iz = bz + j;
-				if (iz < 0 || iz >= 8) {
+				if (bz + j < 0 || bz + j >= 8) {
 					continue;
 				}
 				int xBlock = i + bx;
@@ -603,7 +606,7 @@ int Map::getObjectSearch(Vector3& pos, float radius, Object** out)
 				float dx = x - (blockSize * xBlock + cx);
 				float dz = z - (blockSize * zBlock + cz);
 				if (dx * dx + dz * dz < r2 + br2) {
-					Object* obj = blocks[ix + iz * 8].objects;
+					Object* obj = blocks[bx + i + (bz + j) * 8].objects;
 					if (obj) {
 						out[count++] = obj;
 						if (count >= 32) {
@@ -666,10 +669,8 @@ Colour Map::getVtxColour(int x, int z)
 	t = clampColour(t);
 	float f = t * (ramp.num - 1);
 	int idx = f;
-	Colour& b = ramp.cols[idx + 1];
-	Colour& a = ramp.cols[idx];
 	float frac = f - idx;
-	return ColourRamp::lerp(a, b, frac);
+	return mapLerp(ramp, idx, frac);
 }
 
 static inline float clampColour(float t)
@@ -681,6 +682,20 @@ static inline float clampColour(float t)
 		t = 1.0f;
 	}
 	return t;
+}
+
+static inline Colour mapLerp(ColourRamp& ramp, int index, float fraction)
+{
+	Colour c;
+	Colour* hi;
+	Colour* lo;
+	hi = &ramp.cols[index + 1];
+	lo = &ramp.cols[index];
+	c.r = fraction * (hi->r - lo->r) + lo->r;
+	c.g = fraction * (hi->g - lo->g) + lo->g;
+	c.b = fraction * (hi->b - lo->b) + lo->b;
+	c.a = fraction * (hi->a - lo->a) + lo->a;
+	return c;
 }
 
 bool Map::isGrass(float x, float z)
@@ -802,16 +817,15 @@ void Map::createNormal(int i)
 
 float Map::radiusHeightDiff(float x, float z, float radius)
 {
-	char pad[8];
 	float h = getHeight(x, z, 0);
-	float dx, dz;
+	Vector2 offset;
 	float sum = 0.0f;
 	float a = 0.0f;
 	int count = 6;
 	for (int i = 0; i < count; i++) {
-		dx = radius * -sinf(a);
-		dz = radius * cosf(a);
-		sum += getHeight(x + dx, z + dz, 0);
+		offset.x = radius * -sinf(a);
+		offset.y = radius * cosf(a);
+		sum += getHeight(x + offset.x, z + offset.y, 0);
 		a += 2.0 * PI / (float)count;
 	}
 	return h - sum / count;
@@ -819,16 +833,15 @@ float Map::radiusHeightDiff(float x, float z, float radius)
 
 float Map::radiusMinMax(float x, float z, float& lo, float& hi, float radius)
 {
-	char pad[8];
-	float dx, dz;
+	Vector2 offset;
 	float a = 0.0f;
 	int count = 6;
 	lo = 100000.0f;
 	hi = -100000.0f;
 	for (int i = 0; i < count; i++) {
-		dx = radius * -sinf(a);
-		dz = radius * cosf(a);
-		float y = getHeight(x + dx, z + dz, 0);
+		offset.x = radius * -sinf(a);
+		offset.y = radius * cosf(a);
+		float y = getHeight(x + offset.x, z + offset.y, 0);
 		if (y < lo) {
 			lo = y;
 		}
@@ -983,7 +996,6 @@ void Map::moveVertex(float x, float z, float dy)
 
 void Map::moveRadius(float x, float z, float dy, float radius)
 {
-	char pad[12];
 	if (radius > 600.0f) {
 		radius = 600.0f;
 	}
@@ -991,18 +1003,19 @@ void Map::moveRadius(float x, float z, float dy, float radius)
 	dy *= 0.125f;
 	float a = 0.0f;
 	for (int i = 0; i < 8; i++) {
-		float px = radius * -sinf(a);
-		float pz = radius * cosf(a);
-		px += x;
-		pz += z;
+		Vector2 p;
+		p.x = radius * -sinf(a);
+		p.y = radius * cosf(a);
+		p.x += x;
+		p.y += z;
 		a += 2.0 * PI / 8.0;
-		float dh = map->radiusHeightDiff(px, pz, 200.0f);
+		float dh = map->radiusHeightDiff(p.x, p.y, 200.0f);
 		if (dy < 0.0f) {
 			if (dh > -limit) {
-				map->moveVertex(px, pz, dy);
+				map->moveVertex(p.x, p.y, dy);
 			}
 		} else if (dh < limit) {
-			map->moveVertex(px, pz, dy);
+			map->moveVertex(p.x, p.y, dy);
 		}
 	}
 }
@@ -1119,10 +1132,11 @@ void Map::createPoints()
 	for (int z = 0; z < n; z++) {
 		for (int x = 0; x < n; x++) {
 			float f = fabsf(sinf(x / 6.0f) - cosf(z / 6.0f));
-			float h = 600.0f * f + f * (rand() & 255);
+			float noise = f * (rand() & 255);
 			Vector3* p = v + index;
 			float px = origin.x + x * spacing;
 			float pz = origin.z + z * spacing;
+			float h = 600.0f * f + noise;
 			float py = h + origin.y;
 			p->x = px;
 			p->y = py;
@@ -1303,14 +1317,15 @@ static inline void scaleMapMatrix(Matrix& m, float y)
 
 void Map::draw(Gfx& gfx)
 {
-	int j, i;
+	struct Cursor {
+		int x, z;
+	};
 	Material* last = 0;
 	Material* mat;
 	Material* nearMat;
 	int z, x;
 	Matrix m;
-	int start = 0;
-	char pad2[1];
+	Cursor cursor;
 	m.identity();
 	gfx.loadMatrix(&m, true);
 	gfx.startTimerTag(1);
@@ -1350,8 +1365,8 @@ void Map::draw(Gfx& gfx)
 	}
 	Matrix* view = gfx.getViewMtx();
 	float half = blockSize / 2.0f;
-	for (z = start; z < 8; z++) {
-		for (x = start; x < 8; x++) {
+	for (z = 0; z < 8; z++) {
+		for (x = 0; x < 8; x++) {
 			MapBlock& b = blocks[x + z * 8];
 			Vector3 p(half + (x * blockSize + origin.x), 0.0f, half + (z * blockSize + origin.z));
 			PSMTXMultVec(view->m, &p, &p);
@@ -1374,9 +1389,9 @@ void Map::draw(Gfx& gfx)
 			}
 		}
 	}
-	for (j = start; j < 8; j++) {
-		for (i = start; i < 8; i++) {
-			int index = i + j * 8;
+	for (cursor.z = 0; cursor.z < 8; cursor.z++) {
+		for (cursor.x = 0; cursor.x < 8; cursor.x++) {
+			int index = cursor.x + cursor.z * 8;
 			MapBlock& b = blocks[index];
 			if (!b.visible) {
 				b.geo = 0;
