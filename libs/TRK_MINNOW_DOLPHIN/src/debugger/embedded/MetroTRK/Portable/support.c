@@ -93,7 +93,8 @@ DSError TRKSuppAccessFile(u32 file_handle, u8* data, size_t* count,
 				*io_result = replyIOResult;
 				TRKReleaseBuffer(replyBufferId);
 			} else {
-				error = TRKMessageSend((TRK_Msg*)buffer);
+				TRK_Msg* msg = (TRK_Msg*)buffer;
+				error = TRKMessageSend(msg);
 			}
 		}
 

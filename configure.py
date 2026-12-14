@@ -390,7 +390,7 @@ config.libs = [
             LibObject(Matching, "TRK_MINNOW_DOLPHIN/usr_put.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Os/dolphin/usr_put.c"),
             LibObject(Matching, "TRK_MINNOW_DOLPHIN/dispatch.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/dispatch.c"),
             LibObject(Matching, "TRK_MINNOW_DOLPHIN/msghndlr.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/msghndlr.c"),
-            LibObject(NonMatching, "TRK_MINNOW_DOLPHIN/support.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/support.c"),
+            LibObject(Matching, "TRK_MINNOW_DOLPHIN/support.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/support.c"),
             LibObject(Matching, "TRK_MINNOW_DOLPHIN/mutex_TRK.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/mutex_TRK.c"),
             LibObject(Matching, "TRK_MINNOW_DOLPHIN/notify.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Portable/notify.c"),
             LibObject(Matching, "TRK_MINNOW_DOLPHIN/flush_cache.c", "TRK_MINNOW_DOLPHIN", "debugger/embedded/MetroTRK/Processor/ppc/Generic/flush_cache.c"),
