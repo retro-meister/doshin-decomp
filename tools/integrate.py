@@ -19,6 +19,7 @@ RULES = [
     (re.compile(r"#\s*pragma"), "pragma"),
     (re.compile(r"force_active"), "force_active"),
 ]
+GUARDED = {"src", "include", "libs", "config", "configure.py", "tools", "docs", "orig"}
 BAD_MSG = re.compile(r"co-authored-by|claude|anthropic|generated with", re.I)
 
 
@@ -81,7 +82,7 @@ def unit_scores():
 
 
 def abort_merge():
-    run("git", "reset", "--hard", "HEAD", check=False)
+    run("git", "reset", "-q", "--merge", check=False)
 
 
 def main():
@@ -96,8 +97,10 @@ def main():
 
     if git("rev-parse", "--abbrev-ref", "HEAD").strip() != "main":
         sys.exit("not on main")
-    if git("status", "--porcelain", "--untracked-files=no").strip() and not args.check:
-        sys.exit("main has uncommitted changes")
+    dirty = [l[3:] for l in git("status", "--porcelain", "--untracked-files=no").splitlines()]
+    dirty = [d for d in dirty if d.split("/")[0] in GUARDED]
+    if dirty and not args.check:
+        sys.exit("main has uncommitted changes in " + ", ".join(dirty))
     if args.pick:
         base, revs = f"{args.branch}^", f"{args.branch}^!"
     else:
