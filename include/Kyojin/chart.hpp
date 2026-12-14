@@ -114,27 +114,16 @@ public:
 			cards[idx].drawFront(gfx, tileTex, cardBgTex);
 		}
 	}
-	void drawChartManual(Gfx& gfx)
+	void drawManual(Gfx& gfx, Texture* const& manual)
 	{
 		Material mat;
 #ifdef VERSION_PAL
 		mat.blend = 0;
 #endif
 		mat.mode = 2;
-		mat.addTexture(chartManualTex, 0);
+		mat.addTexture(manual);
 		gfx.useMaterial(&mat);
-		chartManualTex->drawCenter(gfx, 320, 425);
-	}
-	void drawCardManual(Gfx& gfx)
-	{
-		Material mat;
-#ifdef VERSION_PAL
-		mat.blend = 0;
-#endif
-		mat.mode = 2;
-		mat.addTexture(cardManualTex, 0);
-		gfx.useMaterial(&mat);
-		cardManualTex->drawCenter(gfx, 320, 425);
+		manual->drawCenter(gfx, 320, 425);
 	}
 
 	Texture* bgTex;

@@ -13,6 +13,7 @@ public:
 	virtual void initGfx(Gfx&);
 	virtual void draw(Gfx&);
 
+	void setLine(int index, Texture::Tile* list, int love);
 	void drawComment(Gfx& gfx, Texture::Tile* tile, int y, float fade)
 	{
 		Material m;
@@ -27,18 +28,18 @@ public:
 
 	void drawLine(Gfx& gfx, int line, int& y)
 	{
+		int spacing = 40;
 #ifdef VERSION_PAL
-		int lang = gameOptions.language;
-		if (lang != 1) {
+		if (!gameOptions.isJapanese()) {
 			Texture::Tile tile;
 			tile.set(0, 0, values[line] * 20, 360, values[line] * 20 + 20);
 			text->tile = line;
-			drawComment(gfx, &tile, y += 40, fade[line]);
+			drawComment(gfx, &tile, y += spacing, fade[line]);
 		} else {
 #else
 		if (tiles[line]) {
 #endif
-			drawComment(gfx, tiles[line], y += 40, fade[line]);
+			drawComment(gfx, tiles[line], y += spacing, fade[line]);
 		}
 	}
 

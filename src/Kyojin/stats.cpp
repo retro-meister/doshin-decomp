@@ -154,7 +154,6 @@ static char* statNames[] = {
 
 Stats* Stats::getDay(int day)
 {
-	int dayNumber = day;
 	int index = gameStats[1].counters[36] - day + 1;
 	if (index > 49)
 		index = 49;
@@ -261,18 +260,16 @@ void StatsOverlay::initGfx(Gfx& gfx)
 {
 #ifdef VERSION_PAL
 	Path dir;
-	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	texture = gfx.loadTexture("showstats.tpl");
-	if (gameOptions.language == 1)
-		texture->tiles = statTiles;
+	if (gameOptions.isJapanese())
+		texture->setTiles(statTiles);
 	else
-		texture->tiles = statTilesEN;
+		texture->setTiles(statTilesEN);
 #else
-	char padding[8];
 	texture = gfx.loadTexture("/doshin/textures/showstats.tpl");
-	texture->tiles = statTiles;
+	texture->setTiles(statTiles);
 #endif
 }
 
@@ -307,24 +304,24 @@ void StatsOverlay::update()
 
 inline void StatsOverlay::drawTitle(Gfx& gfx, int tile, int titleX, int number, int day)
 {
+	Texture::Tile* art = texture->findTile(tile);
 #ifdef VERSION_PAL
-	if (Texture::Tile* art = texture->findTile(tile))
+	if (art)
 		texture->drawTile(gfx, art, titleX, 80, 1.0f, 1.0f);
 	texture->drawNum(gfx, 64, number, 450, 84, 1.0f, 1.0f);
 	x = 100;
 #else
+	if (art)
+		texture->drawTile(gfx, art, titleX, titleX == 210 ? 80 : 60, 1.0f, 1.0f);
 	if (titleX == 210) {
-		if (Texture::Tile* art = texture->findTile(tile))
-			texture->drawTile(gfx, art, titleX, 80, 1.0f, 1.0f);
 		if (day > 1)
 			texture->drawNum(gfx, 64, day, 190, 87, 1.0f, 1.0f);
 		texture->drawNum(gfx, 64, number, 400, 87, 1.0f, 1.0f);
 	} else {
-		if (Texture::Tile* art = texture->findTile(tile))
-			texture->drawTile(gfx, art, titleX, 60, 1.0f, 1.0f);
 		if (day > 1)
 			texture->drawNum(gfx, 64, day, 230, 67, 1.0f, 1.0f);
-		if (Texture::Tile* art = texture->findTile(41))
+		art = texture->findTile(41);
+		if (art)
 			texture->drawTile(gfx, art, 240, 90, 1.0f, 1.0f);
 		texture->drawNum(gfx, 64, number, 420, 94, 1.0f, 1.0f);
 	}
@@ -341,24 +338,19 @@ inline void StatsOverlay::drawRow(Gfx& gfx, int caption, int counter, int unit, 
 	int rowX = x;
 	if (Texture::Tile* label = texture->findTile(caption))
 		texture->drawTile(gfx, label, rowX, rowY, 1.0f, 1.0f);
-	int value = stats->counters[counter];
-	if (scale != 1)
-		value /= scale;
+	int value = stats->get(counter);
+	value /= scale;
 #ifdef VERSION_PAL
 	texture->drawNum(gfx, 54, value, x + 400, y, 1.0f, 1.0f);
 #else
 	texture->drawNum(gfx, 54, value, x + 200, y, 1.0f, 1.0f);
 #endif
-#ifdef VERSION_PAL
-	if (gameOptions.language == 1) {
-#endif
+	if (gameOptions.isJapanese()) {
 		unitY = y;
 		unitX = x + 230;
 		if (Texture::Tile* units = texture->findTile(unit))
 			texture->drawTile(gfx, units, unitX, unitY, 1.0f, 1.0f);
-#ifdef VERSION_PAL
 	}
-#endif
 	y += 35;
 }
 
@@ -388,18 +380,16 @@ void StatsOverlay::draw(Gfx& gfx)
 		text.colour.set(255, 255, 255, 255.0f * fade);
 		text.addTexture(texture);
 		gfx.useMaterial(&text);
-#ifdef VERSION_PAL
-		char padding[344];
-#else
-		char padding[296];
-#endif
 
-		int singleDay = stats->get(36);
-		int actionTitle = singleDay == 1 ? 39 : 37;
-		int worldTitle = singleDay == 1 ? 40 : 38;
+#ifdef VERSION_PAL
+		char padding[8];
+#endif
+		int day = stats->get(36);
+		int actionTitle = day == 1 ? 39 : 37;
+		int worldTitle = day == 1 ? 40 : 38;
 		switch (page) {
 		case 1:
-			drawTitle(gfx, actionTitle, 210, 1, singleDay);
+			drawTitle(gfx, actionTitle, 210, 1, day);
 			drawRow(gfx, 1, 1, 42);
 			drawRow(gfx, 2, 2, 43);
 			drawRow(gfx, 3, 3, 44);
@@ -407,7 +397,7 @@ void StatsOverlay::draw(Gfx& gfx)
 			drawRow(gfx, 5, 5, 46);
 			break;
 		case 2:
-			drawTitle(gfx, actionTitle, 210, 2, singleDay);
+			drawTitle(gfx, actionTitle, 210, 2, day);
 			drawRow(gfx, 6, 6, 47);
 			drawRow(gfx, 7, 7, 48);
 			drawRow(gfx, 8, 8, 47);
@@ -415,14 +405,14 @@ void StatsOverlay::draw(Gfx& gfx)
 			drawRow(gfx, 10, 10, 51);
 			break;
 		case 3:
-			drawTitle(gfx, actionTitle, 210, 3, singleDay);
+			drawTitle(gfx, actionTitle, 210, 3, day);
 			drawRow(gfx, 11, 11, 43);
 			drawRow(gfx, 12, 12, 43);
 			drawRow(gfx, 14, 14, 43);
 			drawRow(gfx, 30, 30, 52, 60);
 			break;
 		case 4:
-			drawTitle(gfx, actionTitle, 210, 4, singleDay);
+			drawTitle(gfx, actionTitle, 210, 4, day);
 			drawRow(gfx, 15, 15, 52, 60);
 			drawRow(gfx, 16, 16, 52, 60);
 			drawRow(gfx, 17, 17, 52, 60);
@@ -431,14 +421,14 @@ void StatsOverlay::draw(Gfx& gfx)
 			drawRow(gfx, 20, 20, 52, 60);
 			break;
 		case 5:
-			drawTitle(gfx, worldTitle, 245, 1, singleDay);
+			drawTitle(gfx, worldTitle, 245, 1, day);
 			drawRow(gfx, 21, 21, 47);
 			drawRow(gfx, 23, 23, 51);
 			drawRow(gfx, 25, 25, 50);
 			drawRow(gfx, 31, 31, 48);
 			break;
 		case 6:
-			drawTitle(gfx, worldTitle, 245, 2, singleDay);
+			drawTitle(gfx, worldTitle, 245, 2, day);
 			drawRow(gfx, 26, 26, 53);
 			drawRow(gfx, 29, 29, 53);
 			drawRow(gfx, 28, 28, 53);

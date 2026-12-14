@@ -14,6 +14,16 @@ public:
 #ifdef VERSION_PAL
 	Path getLangDir(char*);
 #endif
+
+	bool isJapanese() const
+	{
+#ifdef VERSION_PAL
+		return language == 1;
+#else
+		return true;
+#endif
+	}
+
 	void configure();
 	void setDefaults();
 	void read(Stream*);

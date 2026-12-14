@@ -230,7 +230,7 @@ static inline int halfWidth(Texture::Tile& tile)
 void NiceMap::drawMsg(Gfx& gfx, int msg, int x, int y)
 {
 	Texture::Tile* tiles;
-	if (gameOptions.language == 1) {
+	if (gameOptions.isJapanese()) {
 		tiles = msgTiles;
 	} else {
 		tiles = msgTilesEN;

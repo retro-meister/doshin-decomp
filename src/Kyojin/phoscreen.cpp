@@ -55,18 +55,17 @@ void Photo::init(int w, int h)
 
 void Photo::grab(Gfx& gfx)
 {
+#ifdef VERSION_PAL
+	const int widthLine = 83;
+	const int heightLine = 84;
+#else
+	const int widthLine = 33;
+	const int heightLine = 34;
+#endif
 	if (width != 320)
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 83, "width == 320");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 33, "width == 320");
-#endif
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", widthLine, "width == 320");
 	if (height != 224)
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 84, "height == 224");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 34, "height == 224");
-#endif
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", heightLine, "height == 224");
 	sys->getLog(0)->printf("Grabbing photo %dx%d.\n", width, height);
 	int x;
 	int iconY, iconX;
@@ -226,19 +225,15 @@ PhotoFileHandler::PhotoFileHandler(char* name, Photo* image)
 		description = commentsEN[1];
 		break;
 	}
-
+#else
+	int format = 1;
+	static char title[] = "\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93";
+	static char description[] = "\x8e\xca\x90\x5e\x83\x66\x81\x5b\x83\x5e";
+#endif
 	TimeString time = sys->getTimeStr(format, 0);
 	char banner[64];
 	sprintf(banner, "%s %s", description, time.str);
 	setBanner(title, banner, sys->getGfx().cardIcon);
-#else
-	static char line1[] = "\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93";
-	static char line2[] = "\x8e\xca\x90\x5e\x83\x66\x81\x5b\x83\x5e";
-	TimeString time = sys->getTimeStr(1, 0);
-	char banner[64];
-	sprintf(banner, "%s %s", line2, time.str);
-	setBanner(line1, banner, sys->getGfx().cardIcon);
-#endif
 	photo = image;
 }
 
@@ -289,19 +284,17 @@ void PhotoGameMode::initGfx(Gfx& gfx)
 {
 #ifdef VERSION_PAL
 	Path dir;
-	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	buttons = gfx.loadTexture("album1.tpl");
-	if (gameOptions.language == 1)
-		buttons->tiles = msgTiles;
+	if (gameOptions.isJapanese())
+		buttons->setTiles(msgTiles);
 	else
-		buttons->tiles = msgTilesEN;
+		buttons->setTiles(msgTilesEN);
 	background = gfx.loadTexture("album2.tpl");
 #else
-	char padding[8];
 	buttons = gfx.loadTexture("/doshin/textures/album1.tpl");
-	buttons->tiles = msgTiles;
+	buttons->setTiles(msgTiles);
 	background = gfx.loadTexture("/doshin/textures/album2.tpl");
 #endif
 }

@@ -170,76 +170,40 @@ static Texture::Tile actionLoveTiles[31] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+inline void CommentsGameMode::setLine(int index, Texture::Tile* list, int love)
+{
+	int value = love;
+	value /= 3;
+	if (value < 0)
+		value = 0;
+	if (value > 29)
+		value = 29;
+	tiles[index] = &list[value];
 #ifdef VERSION_PAL
-static inline int clampInt(int v, int min, int max)
-{
-	if (v < min) v = min;
-	if (v > max) v = max;
-	return v;
-}
-#else
-static inline int loveIndex(int v)
-{
-	v /= 3;
-	if (v < 0) v = 0;
-	if (v > 29) v = 29;
-	return v;
-}
+	values[index] = value;
 #endif
+}
 
 bool CommentsGameMode::init(int mode)
 {
 	if (BasicGameMode::init(mode)) {
-	timer = 0;
-	line = 0;
-	for (int i = 0; i < 5; i++) {
-		fade[i] = 0.0f;
-		tiles[i] = 0;
-	}
+		timer = 0;
+		line = 0;
+		for (int i = 0; i < 5; i++) {
+			fade[i] = 0.0f;
+			tiles[i] = 0;
+		}
 
-	Stats& stats = gameStats[1];
-	stats.calcLoveValues();
+		Stats& stats = gameStats[1];
+		stats.calcLoveValues();
+		setLine(0, heightLoveTiles, stats.heightLove);
+		setLine(1, humanLoveTiles, stats.humanLove);
+		setLine(2, natureLoveTiles, stats.natureLove);
+		setLine(3, walkLoveTiles, stats.walkLove);
+		setLine(4, actionLoveTiles, stats.actionLove);
 
-#ifdef VERSION_PAL
-	int v = stats.heightLove;
-	v /= 3;
-	v = clampInt(v, 0, 29);
-	tiles[0] = &heightLoveTiles[v];
-	values[0] = v;
-
-	v = stats.humanLove;
-	v /= 3;
-	v = clampInt(v, 0, 29);
-	tiles[1] = &humanLoveTiles[v];
-	values[1] = v;
-
-	v = stats.natureLove;
-	v /= 3;
-	v = clampInt(v, 0, 29);
-	tiles[2] = &natureLoveTiles[v];
-	values[2] = v;
-
-	v = stats.walkLove;
-	v /= 3;
-	v = clampInt(v, 0, 29);
-	tiles[3] = &walkLoveTiles[v];
-	values[3] = v;
-
-	v = stats.actionLove;
-	v /= 3;
-	v = clampInt(v, 0, 29);
-	tiles[4] = &actionLoveTiles[v];
-	values[4] = v;
-#else
-	tiles[0] = &heightLoveTiles[loveIndex(stats.heightLove)];
-	tiles[1] = &humanLoveTiles[loveIndex(stats.humanLove)];
-	tiles[2] = &natureLoveTiles[loveIndex(stats.natureLove)];
-	tiles[3] = &walkLoveTiles[loveIndex(stats.walkLove)];
-	tiles[4] = &actionLoveTiles[loveIndex(stats.actionLove)];
-#endif
-
-	sndMgr->playStereoGroup(18, 0.5f);
-	return true;
+		sndMgr->playStereoGroup(18, 0.5f);
+		return true;
 	}
 	return false;
 }
@@ -261,9 +225,6 @@ void CommentsGameMode::initGfx(Gfx& gfx)
 void CommentsGameMode::draw(Gfx& gfx)
 {
 	Material mat;
-#ifdef VERSION_JP
-	char padding[4];
-#endif
 	mat.addTexture(background);
 	mat.mode = 2;
 	gfx.useMaterial(&mat);

@@ -54,6 +54,11 @@ Texture::Tile optionTiles[8] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+struct OptionPosition {
+	int x;
+	int y;
+};
+
 #ifdef VERSION_PAL
 Texture::Tile optionTilesEN[8] = {
 	{ 1, 0, 0, 93, 32 },
@@ -65,10 +70,8 @@ Texture::Tile optionTilesEN[8] = {
 	{ 7, 0, 93, 183, 139 },
 	{ 0, 0, 0, 0, 0 },
 };
-#endif
 
-#ifdef VERSION_PAL
-int optionTilesPos[7][2] = {
+OptionPosition optionTilesPos[7] = {
 	{ 284, 193 },
 	{ 378, 193 },
 	{ 284, 256 },
@@ -78,7 +81,7 @@ int optionTilesPos[7][2] = {
 	{ 284, 362 },
 };
 
-int optionTilesPosEN[7][2] = {
+OptionPosition optionTilesPosEN[7] = {
 	{ 236, 122 },
 	{ 385, 122 },
 	{ 236, 176 },
@@ -160,26 +163,24 @@ void TitleGameMode::initGfx(Gfx& gfx)
 {
 #ifdef VERSION_PAL
 	Path dir;
-	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	menuTexture = gfx.loadTexture("topmenu.tpl");
-	if (gameOptions.language == 1) {
-		menuTexture->tiles = titleTiles;
+	if (gameOptions.isJapanese()) {
+		menuTexture->setTiles(titleTiles);
 	} else {
-		menuTexture->tiles = titleTilesEN;
+		menuTexture->setTiles(titleTilesEN);
 	}
 	copyright = gfx.loadTexture("/doshin/textures/cpyrght.tpl");
 	background = gfx.loadTexture("/doshin/textures/tpmnubg01.tpl");
-	if (gameOptions.language == 1) {
+	if (gameOptions.isJapanese()) {
 		logo = gfx.loadTexture("/doshin/textures/tpmnulg.tpl");
 	} else {
 		logo = gfx.loadTexture("/doshin/textures/tpmnulgEU.tpl");
 	}
 #else
-	char padding[8];
 	menuTexture = gfx.loadTexture("/doshin/textures/topmenu.tpl");
-	menuTexture->tiles = titleTiles;
+	menuTexture->setTiles(titleTiles);
 	background = gfx.loadTexture("/doshin/textures/tpmnubg01.tpl");
 	copyright = gfx.loadTexture("/doshin/textures/cpyrght.tpl");
 	logo = gfx.loadTexture("/doshin/textures/tpmnulg.tpl");
@@ -190,14 +191,13 @@ Menu* TitleGameMode::createMenu()
 {
 	Menu* menu;
 #ifdef VERSION_PAL
-	if (gameOptions.language != 1) {
+	if (!gameOptions.isJapanese()) {
 		menu = new Menu(370, 210, 256, 220);
-	} else {
+	} else
+#endif
+	{
 		menu = new Menu(390, 210, 220, 220);
 	}
-#else
-	menu = new Menu(390, 210, 220, 220);
-#endif
 	menu->texture = menuTexture;
 	menu->add("Start Game", 0, 1);
 	if (gameOptions.newMap) {
@@ -215,7 +215,7 @@ Menu* TitleGameMode::createMenu()
 	}
 	menu->add("Options", 7, 6);
 #ifdef VERSION_PAL
-	if (gameOptions.language != 1) {
+	if (!gameOptions.isJapanese()) {
 		menu->add("Language", 10, 8);
 	} else {
 		menu->add("Language", 10, 0);
@@ -313,10 +313,7 @@ void TitleGameMode::draw(Gfx& gfx)
 		} else if (frame > 3600) {
 			state = 1;
 		}
-		Menu* currentMenu = menu;
-		currentMenu->visible = true;
-		currentMenu->confirmed = false;
-		currentMenu->blinkSelection = false;
+		menu->show();
 		if (fade < 1.0f) {
 			fade += 0.02;
 		}
@@ -459,21 +456,19 @@ void OptionsGameMode::initGfx(Gfx& gfx)
 {
 #ifdef VERSION_PAL
 	Path dir;
-	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures/options");
 	sys->changeDir(dir.str);
 	background = gfx.loadTexture("optnbg.tpl");
 	items = gfx.loadTexture("optnitm.tpl");
-	if (gameOptions.language == 1) {
-		items->tiles = optionTiles;
+	if (gameOptions.isJapanese()) {
+		items->setTiles(optionTiles);
 	} else {
-		items->tiles = optionTilesEN;
+		items->setTiles(optionTilesEN);
 	}
 #else
-	char padding[8];
 	background = gfx.loadTexture("/doshin/textures/options/optnbg.tpl");
 	items = gfx.loadTexture("/doshin/textures/options/optnitm.tpl");
-	items->tiles = optionTiles;
+	items->setTiles(optionTiles);
 #endif
 	bgMaterial.numTex = 0;
 	bgMaterial.addTexture(background);
@@ -485,24 +480,52 @@ void OptionsGameMode::initGfx(Gfx& gfx)
 	offMaterial.type = 3;
 }
 
+static inline bool saveOptions()
+{
+	sys->showMsg(MSG_SAVING, 1);
+	return gameFile.saveSection(0);
+}
+
+static inline void applyOptions(GameMode& mode)
+{
+	gameOptions.configure();
+	mode.state = 2;
+	if (GameMode::checkSaveGame(0, true) == 0) {
+		bool saved = saveOptions();
+		if (!saved) {
+			sys->askMsg(10, 0);
+		}
+	}
+}
+
+static inline void drawOption(Gfx& gfx, const OptionsGameMode& menu, const OptionPosition* pos,
+                              int tile, float scale, float shift)
+{
+#ifdef VERSION_PAL
+	menu.items->drawTile(gfx, tile, pos[tile - 1].x + 32, pos[tile - 1].y - shift, scale, scale);
+#else
+	int x = (tile & 1) ? 316 : 410;
+	menu.items->drawTile(gfx, tile, x, (tile == 7 ? 362 : 193 + (tile - 1) / 2 * 63) - shift, scale, scale);
+#endif
+}
+
 void OptionsGameMode::draw(Gfx& gfx)
 {
-	char padding[8];
 	int x = 32;
 	gfx.useMaterial(&bgMaterial);
 	gfx.drawRectangle(x, 0.0f, background->getWidth(), background->getHeight());
 
+	const OptionPosition* pos;
 #ifdef VERSION_PAL
-	int* pos;
-	if (gameOptions.language == 1) {
-		pos = optionTilesPos[0];
+	if (gameOptions.isJapanese()) {
+		pos = optionTilesPos;
 	} else {
-		pos = optionTilesPosEN[0];
+		pos = optionTilesPosEN;
 	}
-
 	float scale = selection == 0 ? 1.2 : 1.0;
 	float shift = selection == 0 ? 6 : 0;
 #else
+	pos = 0;
 	float scale = selection == 0 ? 1.5 : 1.0;
 	float shift = selection == 0 ? 12 : 0;
 #endif
@@ -511,21 +534,13 @@ void OptionsGameMode::draw(Gfx& gfx)
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 1, pos[0] + 32, pos[1] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 1, 316, 193 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 1, scale, shift);
 	if (!options.stereo) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 2, pos[2] + 32, pos[3] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 2, 410, 193 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 2, scale, shift);
 
 	scale = selection == 1 ? 1.5 : 1.0;
 	shift = selection == 1 ? 12 : 0;
@@ -534,21 +549,13 @@ void OptionsGameMode::draw(Gfx& gfx)
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 3, pos[4] + 32, pos[5] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 3, 316, 256 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 3, scale, shift);
 	if (!options.rumble) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 4, pos[6] + 32, pos[7] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 4, 410, 256 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 4, scale, shift);
 
 	scale = selection == 2 ? 1.5 : 1.0;
 	shift = selection == 2 ? 12 : 0;
@@ -557,30 +564,18 @@ void OptionsGameMode::draw(Gfx& gfx)
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 5, pos[8] + 32, pos[9] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 5, 316, 319 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 5, scale, shift);
 	if (options.subtitles != 0) {
 		gfx.useMaterial(&onMaterial);
 	} else {
 		gfx.useMaterial(&offMaterial);
 	}
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 6, pos[10] + 32, pos[11] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 6, 410, 319 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 6, scale, shift);
 
 	scale = selection == 3 ? 1.5 : 1.0;
 	shift = selection == 3 ? 12 : 0;
 	gfx.useMaterial(&offMaterial);
-#ifdef VERSION_PAL
-	items->drawTile(gfx, 7, pos[12] + 32, pos[13] - shift, scale, scale);
-#else
-	items->drawTile(gfx, 7, 316, 362 - shift, scale, scale);
-#endif
+	drawOption(gfx, *this, pos, 7, scale, shift);
 
 	int buttons = sys->getController(0)->buttons;
 	if (buttons & 0x8002) {
@@ -620,14 +615,7 @@ void OptionsGameMode::draw(Gfx& gfx)
 		if (buttons & 0x810) {
 			sndMgr->playFX(2, false, 0);
 			gameOptions = options;
-			gameOptions.configure();
-			state = 2;
-			if (checkSaveGame(0, true) == 0) {
-				sys->showMsg(MSG_SAVING, 1);
-				if (!gameFile.saveSection(0)) {
-					sys->askMsg(10, 0);
-				}
-			}
+			applyOptions(*this);
 		}
 		break;
 	}
@@ -655,19 +643,17 @@ bool FormatGameMode::init(int mode)
 
 void FormatGameMode::initGfx(Gfx& gfx)
 {
-#ifdef VERSION_PAL
+#ifdef VERSION_JP
+	background = gfx.loadTexture("/doshin/textures/format/frmtbg.tpl");
+#endif
 	no = gfx.loadTexture("/doshin/textures/format/no.tpl");
 	yes = gfx.loadTexture("/doshin/textures/format/yes.tpl");
 	message = gfx.loadTexture("/doshin/textures/format/msg.tpl");
+#ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures/format");
 	sys->changeDir(dir.str);
 	background = gfx.loadTexture("frmtbg.tpl");
-#else
-	background = gfx.loadTexture("/doshin/textures/format/frmtbg.tpl");
-	no = gfx.loadTexture("/doshin/textures/format/no.tpl");
-	yes = gfx.loadTexture("/doshin/textures/format/yes.tpl");
-	message = gfx.loadTexture("/doshin/textures/format/msg.tpl");
 #endif
 	selection = 0;
 }
@@ -746,21 +732,19 @@ void NewMapGameMode::initGfx(Gfx& gfx)
 {
 #ifdef VERSION_PAL
 	Path dir;
-	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	background = gfx.loadTexture("nwmpbg.tpl");
 	items = gfx.loadTexture("nwmpitm.tpl");
-	if (gameOptions.language == 1) {
-		items->tiles = newmapTiles;
+	if (gameOptions.isJapanese()) {
+		items->setTiles(newmapTiles);
 	} else {
-		items->tiles = newmapTilesEN;
+		items->setTiles(newmapTilesEN);
 	}
 #else
-	char padding[8];
 	background = gfx.loadTexture("/doshin/textures/nwmpbg.tpl");
 	items = gfx.loadTexture("/doshin/textures/nwmpitm.tpl");
-	items->tiles = newmapTiles;
+	items->setTiles(newmapTiles);
 #endif
 }
 
@@ -809,9 +793,9 @@ void NewMapGameMode::onMenu(int id)
 #ifdef VERSION_PAL
 void LangSelGameMode::initGfx(Gfx& gfx)
 {
-	char padding[76];
+	Path dir;
 	texture = gfx.loadTexture("/doshin/textures/options/ls.tpl");
-	texture->tiles = langselTiles;
+	texture->setTiles(langselTiles);
 	material.numTex = 0;
 	material.addTexture(texture);
 	material.mode = 2;
@@ -819,7 +803,6 @@ void LangSelGameMode::initGfx(Gfx& gfx)
 
 void LangSelGameMode::draw(Gfx& gfx)
 {
-	char padding[8];
 	gfx.useMaterial(&material);
 	texture->drawTile(gfx, 10, 80, 40, 1.0f, 1.0f);
 	texture->drawTile(gfx, 11, 80, 60, 1.0f, 1.0f);
@@ -858,14 +841,7 @@ void LangSelGameMode::draw(Gfx& gfx)
 		}
 		gameOptions.language = lang;
 		gameOptions.textLanguage = lang;
-		gameOptions.configure();
-		state = 2;
-		if (checkSaveGame(0, true) == 0) {
-			sys->showMsg(MSG_SAVING, 1);
-			if (!gameFile.saveSection(0)) {
-				sys->askMsg(10, 0);
-			}
-		}
+		applyOptions(*this);
 	}
 	if (buttons & 0x4001) {
 		sndMgr->playFX(0, false, 0);

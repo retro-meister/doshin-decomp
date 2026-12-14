@@ -9,7 +9,12 @@
 #include "Kyojin/showmsg.hpp"
 
 #ifdef VERSION_PAL
-static int msgIndex[46][2] = {
+struct MsgIndex {
+	int id;
+	int index;
+};
+
+static MsgIndex msgIndex[46] = {
 	{ 3, 1 },
 	{ 1, 2 },
 	{ 4, 3 },
@@ -61,21 +66,7 @@ static int msgIndex[46][2] = {
 #include "errmsgTex.inc"
 #endif
 
-#ifdef VERSION_PAL
-struct MsgPos {
-	int id;
-	int x0;
-	int y0;
-	int x1;
-	int y1;
-};
-#endif
-
-#ifdef VERSION_PAL
-MsgPos msgData[45] = {
-#else
 Texture::Tile msgData[45] = {
-#endif
 	{ 3, 0, 0, 275, 75 },
 	{ 1, 0, 450, 275, 500 },
 	{ 4, 0, 500, 275, 550 },
@@ -126,27 +117,25 @@ Texture::Tile msgData[45] = {
 #ifdef VERSION_PAL
 static inline int findMsg(int id)
 {
-	for (int* p = msgIndex[0]; p[0] != 0; p += 2) {
-		if (p[0] == id) {
-			return p[1];
+	for (MsgIndex* p = msgIndex; p->id != 0; p++) {
+		if (p->id == id) {
+			return p->index;
 		}
 	}
 	return 0;
 }
+#endif
 
-void ErrorMessage::initGfx(Gfx&)
-{
-	font = 0;
-}
-#else
 void ErrorMessage::initGfx(Gfx& gfx)
 {
-	char padding[8];
+#ifdef VERSION_PAL
+	font = 0;
+#else
 	font = gfx.createTexture();
 	font->loadFromRAM(errmsgTex);
-	font->tiles = msgData;
-}
+	font->setTiles(msgData);
 #endif
+}
 
 bool ErrorMessage::drawMsg(Gfx& gfx, int msg, int wait)
 {
@@ -155,138 +144,134 @@ bool ErrorMessage::drawMsg(Gfx& gfx, int msg, int wait)
 #endif
 	Controller* pad = sys->getController(0);
 	int sel = 1;
-#ifdef VERSION_PAL
-	if (msg > 43) {
-#else
-	if (msg > 42) {
-#endif
+	if (msg > MSG_ASK_OVERWRITE) {
 		sel = 2;
 	}
 	int result = 0;
 	do {
 		for (int i = 0; i < 2; i++) {
-		gfx.startDraw();
-		gfx.setupDraw2D();
+			gfx.startDraw();
+			gfx.setupDraw2D();
 
 #ifdef VERSION_PAL
-		Material back;
-		back.setColour(Colour::BLACK, 100);
-		back.type = 2;
-		gfx.useMaterial(&back);
-		gfx.drawRectangle(50.0f, 100.0f, 550.0f, 200.0f);
+			Material back;
+			back.setColour(Colour::BLACK, 100);
+			back.type = 2;
+			gfx.useMaterial(&back);
+			gfx.drawRectangle(50.0f, 100.0f, 550.0f, 200.0f);
 
-		Material text;
-		text.mode = 2;
-		text.type = 2;
-		text.addTexture(font);
-		Material normal;
-		Material highlight;
-		normal = text;
-		highlight = text;
-		highlight.type = 1;
-		highlight.mode = 5;
-		gfx.useMaterial(&normal);
-		gfx.curFont = &gfx.font;
-
-		int idx = findMsg(msg);
-		char** list = msgListEN;
-		switch (gameOptions.language) {
-		case 1:
-			list = msgListJP;
-			break;
-		case 2:
-			list = msgListEN;
-			break;
-		case 5:
-			list = msgListES;
-			break;
-		case 3:
-			list = msgListDE;
-			break;
-		case 4:
-			list = msgListFR;
-			break;
-		case 6:
-			list = msgListIT;
-			break;
-		}
-		gfx.drawString(list[idx], 60.0f, 150.0f);
-
-		if (msg > 40) {
-			gfx.useMaterial(sel == 1 ? &highlight : &normal);
-			gfx.drawString(list[findMsg(33)], 50.0f, 300.0f);
-			gfx.useMaterial(sel == 2 ? &highlight : &normal);
-			gfx.drawString(list[findMsg(34)], 200.0f, 300.0f);
-		}
-#else
-		if (tile) {
 			Material text;
 			text.mode = 2;
+			text.type = 2;
 			text.addTexture(font);
-			gfx.useMaterial(&text);
-			int x = 320 - tile->getWidth() / 2;
-			int y = 224 - tile->getHeight() / 2;
-			font->drawTile(gfx, tile, x, y, 1.0f, 1.0f);
-			if (msg > 39) {
-				y += tile->getHeight() + 20;
-				Texture::Tile* yes = font->findTile(MSG_YES);
-				Texture::Tile* no = font->findTile(MSG_NO);
-				Material back;
-				Material highlight;
-				highlight.mode = 3;
-				highlight.type = 9;
-				highlight.addTexture(font);
+			Material normal;
+			Material highlight;
+			normal = text;
+			highlight = text;
+			highlight.type = 1;
+			highlight.mode = 5;
+			gfx.useMaterial(&normal);
+			gfx.curFont = &gfx.font;
+
+			int idx = findMsg(msg);
+			char** list = msgListEN;
+			switch (gameOptions.language) {
+			case 1:
+				list = msgListJP;
+				break;
+			case 2:
+				list = msgListEN;
+				break;
+			case 5:
+				list = msgListES;
+				break;
+			case 3:
+				list = msgListDE;
+				break;
+			case 4:
+				list = msgListFR;
+				break;
+			case 6:
+				list = msgListIT;
+				break;
+			}
+			gfx.drawString(list[idx], 60.0f, 150.0f);
+
+			if (msg > MSG_ASK_DISPLAY) {
+				gfx.useMaterial(sel == 1 ? &highlight : &normal);
+				gfx.drawString(list[findMsg(MSG_YES)], 50.0f, 300.0f);
+				gfx.useMaterial(sel == 2 ? &highlight : &normal);
+				gfx.drawString(list[findMsg(MSG_NO)], 200.0f, 300.0f);
+			}
+#else
+			if (tile) {
+				Material text;
+				text.mode = 2;
+				text.addTexture(font);
 				gfx.useMaterial(&text);
-				font->drawTile(gfx, yes, x, y, 1.0f, 1.0f);
-				font->drawTile(gfx, no, x + 100, y, 1.0f, 1.0f);
-				gfx.useMaterial(&back);
-				if (sel == 1) {
-					gfx.drawRectangle(x, y, yes->x1 - yes->x0 + 2, yes->y1 - yes->y0 + 2);
-					gfx.useMaterial(&highlight);
+				int x = 320 - tile->getWidth() / 2;
+				int y = 224 - tile->getHeight() / 2;
+				font->drawTile(gfx, tile, x, y, 1.0f, 1.0f);
+				if (msg > MSG_ASK_DISPLAY) {
+					y += tile->getHeight() + 20;
+					Texture::Tile* yes = font->findTile(MSG_YES);
+					Texture::Tile* no = font->findTile(MSG_NO);
+					Material back;
+					Material highlight;
+					highlight.mode = 3;
+					highlight.type = 9;
+					highlight.addTexture(font);
+					gfx.useMaterial(&text);
 					font->drawTile(gfx, yes, x, y, 1.0f, 1.0f);
-				}
-				if (sel == 2) {
-					x += 100;
-					gfx.drawRectangle(x, y, no->x1 - no->x0 + 2, no->y1 - no->y0 + 2);
-					gfx.useMaterial(&highlight);
-					font->drawTile(gfx, no, x, y, 1.0f, 1.0f);
+					font->drawTile(gfx, no, x + 100, y, 1.0f, 1.0f);
+					gfx.useMaterial(&back);
+					if (sel == 1) {
+						gfx.drawRectangle(x, y, yes->x1 - yes->x0 + 2, yes->y1 - yes->y0 + 2);
+						gfx.useMaterial(&highlight);
+						font->drawTile(gfx, yes, x, y, 1.0f, 1.0f);
+					}
+					if (sel == 2) {
+						x += 100;
+						gfx.drawRectangle(x, y, no->x1 - no->x0 + 2, no->y1 - no->y0 + 2);
+						gfx.useMaterial(&highlight);
+						font->drawTile(gfx, no, x, y, 1.0f, 1.0f);
+					}
 				}
 			}
-		}
 #endif
 
-		gfx.endDraw();
+			gfx.endDraw();
 #ifdef VERSION_PAL
-		if (msg != 16) {
-			sys->update();
-		} else {
-			wait = 0;
-		}
+			if (msg != MSG_FATAL_ERROR) {
+				sys->update();
+			} else {
+				wait = 0;
+			}
 #else
-		sys->update();
+			sys->update();
 #endif
 
-		int buttons = pad->buttons;
-		if (buttons & 0x1004) {
-			sel = 1;
-			result = 0;
+			int buttons = pad->buttons;
+			if (buttons & 0x1004) {
+				sel = 1;
+				result = 0;
+			}
+			if (buttons & 0x2008) {
+				sel = 2;
+				result = 0;
+			}
+			if (buttons & 0x10) {
+				result = wait + 1;
+			}
+			if (buttons & 0x20) {
+				result = wait + 1;
+				sel = 2;
+			}
+			gfx.endFrame();
+			if (wait) {
+				result++;
+			}
 		}
-		if (buttons & 0x2008) {
-			sel = 2;
-			result = 0;
-		}
-		if (buttons & 0x10) {
-			result = wait + 1;
-		}
-		if (buttons & 0x20) {
-			result = wait + 1;
-			sel = 2;
-		}
-		gfx.endFrame();
-		if (wait) {
-			result++;
-		}
-	}
 	} while (result <= wait);
 
 	return sel == 1;

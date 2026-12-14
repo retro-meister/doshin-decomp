@@ -119,7 +119,7 @@ void ChartGameMode::initGfx(Gfx& gfx)
 	dir = gameOptions.getLangDir("/doshin/textures/chart");
 	sys->changeDir(dir.str);
 	tileTex = gfx.loadTexture("chrttrp.tpl");
-	if (gameOptions.language == 1) {
+	if (gameOptions.isJapanese()) {
 		tileTex->setTiles(chartTiles);
 	} else {
 		tileTex->setTiles(chartTilesEN);
@@ -230,21 +230,17 @@ void ChartGameMode::drawDayList(Gfx& gfx)
 		if (dayEnabled[day]) {
 			tileTex->drawTile(gfx, 1, 470, y, 1.0f, 1.0f);
 		}
-#ifdef VERSION_PAL
-		if (gameOptions.language == 1) {
-#endif
+		if (gameOptions.isJapanese()) {
 			if (day == 1) {
 				tileTex->drawTile(gfx, 7, 530, y, 1.0f, 1.0f);
 			} else {
 				tileTex->drawNum(gfx, 10, day, 500, y, 1.0f, 1.0f);
 				tileTex->drawTile(gfx, 8, 530, y, 1.0f, 1.0f);
 			}
-#ifdef VERSION_PAL
 		} else {
 			tileTex->drawTile(gfx, 9, 500, y, 1.0f, 1.0f);
 			tileTex->drawNum(gfx, 10, day, 585, y + 2, 1.0f, 1.0f);
 		}
-#endif
 		day++;
 		y += 22;
 		if (day > maxDay) {
@@ -289,21 +285,17 @@ void ChartGameMode::Card::drawFront(Gfx& gfx, Texture* tileTex, Texture* bgTex)
 	mat2.type = 9;
 	mat2.blend = 0;
 	gfx.useMaterial(&mat2);
-#ifdef VERSION_PAL
-	if (gameOptions.language == 1) {
-#endif
+	if (gameOptions.isJapanese()) {
 		if (day == 1) {
 			tileTex->drawTile(gfx, 7, 100, 30, 1.5f, 1.5f);
 		} else {
 			tileTex->drawNum(gfx, 10, day, 100, 33, 1.5f, 1.5f);
 			tileTex->drawTile(gfx, 8, 130, 30, 1.5f, 1.5f);
 		}
-#ifdef VERSION_PAL
 	} else {
 		tileTex->drawTile(gfx, 9, 80, 30, 1.5f, 1.5f);
 		tileTex->drawNum(gfx, 10, day, 200, 33, 1.5f, 1.5f);
 	}
-#endif
 #ifdef VERSION_PAL
 	const float scale = 1.0f;
 	const int numberX = 190;
@@ -397,7 +389,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		}
 		drawChart(gfx);
 		drawDayList(gfx);
-		drawChartManual(gfx);
+		drawManual(gfx, chartManualTex);
 		break;
 	case 5:
 		if (curDay > 1) {
@@ -413,7 +405,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		}
 		drawDayList(gfx);
 		drawChart(gfx);
-		drawChartManual(gfx);
+		drawManual(gfx, chartManualTex);
 		break;
 	case 10:
 		cards[1].load(gfx, curDay - 1);
@@ -436,7 +428,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		cards[1].rot = 0.0f;
 		cards[2].rot = 1.0f;
 		cards[3].rot = 1.0f;
-		drawCardManual(gfx);
+		drawManual(gfx, cardManualTex);
 		drawCard(gfx, 1);
 		drawCard(gfx, 2);
 		if (pressed & 0x20) {
@@ -456,7 +448,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		}
 		break;
 	case 3:
-		drawCardManual(gfx);
+		drawManual(gfx, cardManualTex);
 		drawCard(gfx, 1);
 		drawCard(gfx, 3);
 		drawCard(gfx, 2);
@@ -470,7 +462,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		}
 		break;
 	case 4:
-		drawCardManual(gfx);
+		drawManual(gfx, cardManualTex);
 		drawCard(gfx, 2);
 		drawCard(gfx, 0);
 		drawCard(gfx, 1);
