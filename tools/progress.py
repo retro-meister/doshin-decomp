@@ -1,4 +1,4 @@
-"""Render build/progress-map.svg (game code treemap by translation unit) from objdiff's report.json."""
+"""Render docs/progress-map.svg (game code treemap by translation unit) from objdiff's report.json."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "build" / "progress-map.svg"
+OUT = ROOT / "docs" / "progress-map.svg"
 
 BG = "#0d1117"
 TEXT = "#e6edf3"
@@ -192,14 +192,13 @@ def render(units, title):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="GKDP01")
-    parser.add_argument("--report", type=Path, help="objdiff report.json (default: build/<version>/report.json)")
+    parser.add_argument("--report", type=Path, help="objdiff report.json (default: build/GKDP01/report.json)")
     args = parser.parse_args()
-    report = args.report or ROOT / "build" / args.version / "report.json"
+    report = args.report or ROOT / "build" / "GKDP01" / "report.json"
     if not report.is_file():
         raise SystemExit(f"{report} not found; run ninja first")
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(render(load_units(report), f"Doshin the Giant ({args.version})"), encoding="utf-8")
+    OUT.write_text(render(load_units(report), "Doshin the Giant (PAL, GKDP01)"), encoding="utf-8")
     print(OUT.relative_to(ROOT))
 
 
