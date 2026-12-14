@@ -145,7 +145,10 @@ static BOOL RemapRegisters(s32 remap[2][4], s32 *colors, s32 *alphas, s32 *color
 
 static inline BOOL HasOperation(const ShaderTEVStage *stage)
 {
-	return stage->args[1] != 201 || stage->args[2] != 201 || stage->args[3] != 201;
+	if (stage->args[1] == 201 && stage->args[2] == 201 && stage->args[3] == 201) {
+		return FALSE;
+	}
+	return TRUE;
 }
 
 static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 *alphas)
@@ -165,12 +168,9 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 
 	}
 	if (first != 99) {
 		for (i = first; i <= last; ++i) {
-			ShaderTEVStage *c = &CompiledTEVColorPool[i];
-			ShaderTEVStage *a = &CompiledTEVAlphaPool[i];
-
-			if (HasOperation(c)) {
+			if (HasOperation(&CompiledTEVColorPool[i])) {
 				for (j = 0; j < 4; ++j) {
-					s32 reg = c->args[j];
+					s32 reg = CompiledTEVColorPool[i].args[j];
 
 					if (reg >= 0 && reg <= 3) {
 						color[reg] = 0;
@@ -178,17 +178,17 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 
 						color[reg - 4] = 0;
 					}
 				}
-				color[c->output] = 0;
+				color[CompiledTEVColorPool[i].output] = 0;
 			}
-			if (HasOperation(a)) {
+			if (HasOperation(&CompiledTEVAlphaPool[i])) {
 				for (j = 0; j < 4; ++j) {
-					s32 reg = a->args[j];
+					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
 					if (reg >= 4 && reg <= 7) {
 						alpha[reg - 4] = 0;
 					}
 				}
-				((u8 *)open)[a->output] = 0;
+				((u8 *)open)[CompiledTEVAlphaPool[i].output] = 0;
 			}
 		}
 	}
@@ -231,12 +231,9 @@ static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 	}
 	if (first != 99) {
 		for (i = first; i < CompiledTEVCounter; ++i) {
-			ShaderTEVStage *c = &CompiledTEVColorPool[i];
-			ShaderTEVStage *a = &CompiledTEVAlphaPool[i];
-
-			if (HasOperation(c)) {
+			if (HasOperation(&CompiledTEVColorPool[i])) {
 				for (j = 0; j < 4; ++j) {
-					s32 reg = c->args[j];
+					s32 reg = CompiledTEVColorPool[i].args[j];
 
 					if (reg >= 0 && reg <= 3 && color[reg] == 99) {
 						color[reg] = 0;
@@ -244,20 +241,20 @@ static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 						color[reg - 4] = 0;
 					}
 				}
-				if (color[c->output] == 99) {
-					color[c->output] = 1;
+				if (color[CompiledTEVColorPool[i].output] == 99) {
+					color[CompiledTEVColorPool[i].output] = 1;
 				}
 			}
-			if (HasOperation(a)) {
+			if (HasOperation(&CompiledTEVAlphaPool[i])) {
 				for (j = 0; j < 4; ++j) {
-					s32 reg = a->args[j];
+					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
 					if (reg >= 4 && reg <= 7 && alpha[reg - 4] == 99) {
 						alpha[reg - 4] = 0;
 					}
 				}
-				if (((u8 *)open)[a->output] == 99) {
-					((u8 *)open)[a->output] = 1;
+				if (((u8 *)open)[CompiledTEVAlphaPool[i].output] == 99) {
+					((u8 *)open)[CompiledTEVAlphaPool[i].output] = 1;
 				}
 			}
 		}
@@ -269,8 +266,16 @@ static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 		}
 	}
 	for (i = 0; i < 4; ++i) {
-		colors[i] = color[i] == 0 ? 2 : 0;
-		alphas[i] = alpha[i] == 0 ? 2 : 0;
+		if (color[i] != 0) {
+			colors[i] = 0;
+		} else {
+			colors[i] = 2;
+		}
+		if (alpha[i] != 0) {
+			alphas[i] = 0;
+		} else {
+			alphas[i] = 2;
+		}
 	}
 }
 
@@ -385,23 +390,54 @@ static void FindRegisterUsage(s32 *colors, s32 *alphas, const ShaderTEVStage *st
 
 static void CopyTexShaders(Shader *shader);
 
+static inline void PrepareTevPool(u8 first, u8 count)
+{
+	s8 i;
+
+	if (CompiledTEVCounter + count > 16) {
+		OSPanic("shaderExecute.c", 867, "too many TEV stages - PrepareTevPool");
+	}
+	if (first != 99) {
+		for (i = CompiledTEVCounter - 1; i >= (s8)first; --i) {
+			CopyCompiledStage(&CompiledTEVColorPool[i], &CompiledTEVColorPool[i + count]);
+			CopyCompiledStage(&CompiledTEVAlphaPool[i], &CompiledTEVAlphaPool[i + count]);
+		}
+	}
+	CompiledTEVCounter += count;
+}
+
+static inline void InsertTevStages(u8 first, Shader *shader, const s32 *textureMap, const s32 *rasterMap,
+                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[2][4], u8 texCoordBase)
+{
+	u8 stage;
+
+	for (stage = 0; stage < shader->stageCount; ++stage) {
+		RemapStage(&shader->colorStages[stage], &CompiledTEVColorPool[first + stage],
+		           textureMap, rasterMap, constantMap, complexMap, &regMap[0][0], texCoordBase);
+		RemapStage(&shader->alphaStages[stage], &CompiledTEVAlphaPool[first + stage],
+		           textureMap, rasterMap, constantMap, complexMap, &regMap[0][0], texCoordBase);
+	}
+}
+
 #pragma dont_inline on
 static void CopyTEVStages(Shader *shader)
 {
+	s32 textureMap[8];
+	s32 rasterMap[2];
+	s32 constantMap[4];
+	s32 complexMap[8];
+	s32 regMap[2][4];
 	s32 colorUsed[4] = { 0, 0, 0, 0 };
 	s32 alphaUsed[4] = { 0, 0, 0, 0 };
 	s32 colorOpen[4] = { 0, 0, 0, 0 };
 	s32 alphaOpen[4] = { 0, 0, 0, 0 };
-	s32 regMap[2][4];
-	s32 complexMap[8];
-	s32 constantMap[4];
-	s32 rasterMap[2];
-	s32 textureMap[8];
-	u8 first, last;
+	ShaderResources *resources;
 	s8 i, j;
-	u8 stage;
-	u8 texCoordBase = CurrentTexExp;
-	ShaderResources *resources = shader->resources;
+	u8 first, last;
+	u8 texCoordBase;
+
+	resources = shader->resources;
+	texCoordBase = CurrentTexExp;
 
 	for (i = 0; i < 8; ++i) {
 		if (resources->textureUsed[i]) {
@@ -467,10 +503,10 @@ static void CopyTEVStages(Shader *shader)
 		if (resources->constantUsed[i]) {
 			for (j = 0; j < 4; ++j) {
 				if (CurrentShaderResources.constantUsed[j]) {
-					GXColor *a = &resources->colors[i];
-					GXColor *b = &CurrentShaderResources.colors[j];
-
-					if (a->r == b->r && a->g == b->g && a->b == b->b && a->a == b->a) {
+					if (resources->colors[i].r == CurrentShaderResources.colors[j].r &&
+					    resources->colors[i].g == CurrentShaderResources.colors[j].g &&
+					    resources->colors[i].b == CurrentShaderResources.colors[j].b &&
+					    resources->colors[i].a == CurrentShaderResources.colors[j].a) {
 						constantMap[i] = j;
 						break;
 					}
@@ -508,25 +544,11 @@ static void CopyTEVStages(Shader *shader)
 	if (first != 99) {
 		RemapComplexReferences(shader, regMap);
 	}
-	if (CompiledTEVCounter + shader->stageCount > 16) {
-		OSPanic("shaderExecute.c", 867, "too many TEV stages - PrepareTevPool");
-	}
-	if (first != 99) {
-		for (i = CompiledTEVCounter - 1; i >= (s8)first; --i) {
-			CopyCompiledStage(&CompiledTEVColorPool[i], &CompiledTEVColorPool[i + shader->stageCount]);
-			CopyCompiledStage(&CompiledTEVAlphaPool[i], &CompiledTEVAlphaPool[i + shader->stageCount]);
-		}
-	}
-	CompiledTEVCounter += shader->stageCount;
+	PrepareTevPool(first, shader->stageCount);
 	if (first == 99) {
 		first = 0;
 	}
-	for (stage = 0; stage < shader->stageCount; ++stage) {
-		RemapStage(&shader->colorStages[stage], &CompiledTEVColorPool[first + stage],
-		           textureMap, rasterMap, constantMap, complexMap, &regMap[0][0], texCoordBase);
-		RemapStage(&shader->alphaStages[stage], &CompiledTEVAlphaPool[first + stage],
-		           textureMap, rasterMap, constantMap, complexMap, &regMap[0][0], texCoordBase);
-	}
+	InsertTevStages(first, shader, textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
 	for (i = 0; i < 8; ++i) {
 		if (resources->complexUsed[i]) {
 			CopyTEVStages(resources->complex[i]);

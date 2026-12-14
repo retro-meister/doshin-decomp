@@ -83,14 +83,13 @@ void ANIMGet(ANIMBank **bank, char *name)
 		loaded->userData = (Ptr)((u32)loaded->userData + (u32)loaded);
 	}
 	i = 0;
-	sequences = (ANIMSequence *)(loaded + 1);
-	record = (Ptr)sequences;
-	tracks = (ANIMTrack *)(sequences + loaded->sequenceCount);
-	frames = (ANIMKeyFrame *)(tracks + loaded->trackCount);
+	sequences = (ANIMSequence *)((u32)loaded + sizeof(ANIMBank));
+	tracks = (ANIMTrack *)&sequences[loaded->sequenceCount];
+	frames = (ANIMKeyFrame *)&tracks[loaded->trackCount];
 	loaded->sequences = (ANIMSequence *)((u32)loaded->sequences + (u32)loaded);
-	for (; i < loaded->sequenceCount; ++i, record += sizeof(ANIMSequence)) {
-		((ANIMSequence *)record)->name = (Ptr)loaded + (u32)((ANIMSequence *)record)->name;
-		((ANIMSequence *)record)->tracks = (ANIMTrack *)((Ptr)loaded + (u32)((ANIMSequence *)record)->tracks);
+	for (; i < loaded->sequenceCount; ++i) {
+		sequences[i].name = (Ptr)loaded + (u32)sequences[i].name;
+		sequences[i].tracks = (ANIMTrack *)((Ptr)loaded + (u32)sequences[i].tracks);
 	}
 	for (record = (Ptr)tracks, i = 0; i < loaded->trackCount; ++i, record += sizeof(ANIMTrack)) {
 		((ANIMTrack *)record)->frames = (ANIMKeyFrame *)((Ptr)loaded + (u32)((ANIMTrack *)record)->frames);

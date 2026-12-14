@@ -137,7 +137,7 @@ static inline f32 FrameFraction(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFr
 {
 	f32 elapsed = state->time - first->time;
 
-	if (elapsed == 0.0f) {
+	if (!elapsed) {
 		return 0.0f;
 	}
 	if (second->time > first->time) {
@@ -243,11 +243,10 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 	u8 type = quantization >> 4;
 	u32 elementSize;
 	u32 size;
-	u32 valueOffset = 0;
-	u32 tangentOffset;
+	u32 offset;
 	f32 incoming[3], outgoing[3], value[3], to[3], from[3];
 	f32 easeIn, easeOut;
-	f32 elapsed, t;
+	f32 t;
 
 	switch (type) {
 	case 0:
@@ -266,57 +265,50 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		break;
 	}
 	size = 3 * elementSize;
+	offset = 0;
 	if (track->type & ANIM_SCALE) {
-		valueOffset = size;
+		offset = size;
 	}
 	if (track->type & ANIM_ROTATION) {
-		valueOffset += size;
+		offset += size;
 	}
 	if (track->type & ANIM_QUAT) {
-		valueOffset += 8;
+		offset += 8;
 	}
-	GetData(type, first->value + valueOffset, from, 3, scale);
-	GetData(type, second->value + valueOffset, to, 3, scale);
+	GetData(type, first->value + offset, from, 3, scale);
+	GetData(type, second->value + offset, to, 3, scale);
 
-	elapsed = state->time - first->time;
-	t = 0.0f;
-	if (elapsed != 0.0f) {
-		if (second->time > first->time) {
-			t = elapsed / (second->time - first->time);
-		} else {
-			t = elapsed / (state->track->duration - first->time);
-		}
-	}
+	t = FrameFraction(state, first, second);
 	track = state->track;
-	tangentOffset = 0;
+	offset = 0;
 	if (track->type & ANIM_SCALE) {
 		u32 mode = (track->interpolation >> 2) & 3;
 
 		if (mode == 2) {
-			tangentOffset = 2 * size;
+			offset = 2 * size;
 		}
 		if (mode == 3) {
-			tangentOffset = 2 * size + 4;
+			offset = 2 * size + 4;
 		}
 	}
 	if (track->type & ANIM_QUAT) {
 		u32 mode = (track->interpolation >> 4) & 7;
 
 		if (mode == 4) {
-			tangentOffset += 16;
+			offset += 16;
 		}
 		if (mode == 5) {
-			tangentOffset += 20;
+			offset += 20;
 		}
 	} else if (track->type & ANIM_ROTATION) {
 		u32 mode = (track->interpolation >> 4) & 7;
 
 		if (mode == 2) {
-			tangentOffset += 2 * size;
+			offset += 2 * size;
 		}
 		if (mode == 3) {
-			tangentOffset += 2 * size;
-			tangentOffset += 4;
+			offset += 2 * size;
+			offset += 4;
 		}
 	}
 	switch (track->interpolation & 3) {
@@ -326,18 +318,18 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		value[2] = from[2];
 		break;
 	case 1: {
-		f32 u = 1.0f - t;
+		u32 i;
 
-		value[0] = u * from[0] + t * to[0];
-		value[1] = u * from[1] + t * to[1];
-		value[2] = u * from[2] + t * to[2];
+		for (i = 0; i < 3; ++i) {
+			value[i] = t * to[i] + (1.0f - t) * from[i];
+		}
 		break;
 	}
 	case 2: {
 		f32 u, square, cube, firstWeight, secondWeight;
 
-		GetData(type, first->tangent + (tangentOffset + size), outgoing, 3, scale);
-		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		GetData(type, first->tangent + (offset + size), outgoing, 3, scale);
+		GetData(type, second->tangent + offset, incoming, 3, scale);
 		u = 1.0f - t;
 		square = t * t;
 		cube = t * square;
@@ -349,13 +341,13 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		break;
 	}
 	case 3: {
-		Ptr tangent = first->tangent + (tangentOffset + size);
+		Ptr tangent = first->tangent + (offset + size);
 		f32 square, cube, endpoint, fromWeight, toWeight, outWeight, inWeight;
 
 		GetData(type, tangent, outgoing, 3, scale);
 		GetData(EaseType, tangent + (size + 2), &easeIn, 1, EaseShift);
-		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
-		GetData(EaseType, second->tangent + (tangentOffset + 2 * size), &easeOut, 1, EaseShift);
+		GetData(type, second->tangent + offset, incoming, 3, scale);
+		GetData(EaseType, second->tangent + (offset + 2 * size), &easeOut, 1, EaseShift);
 		t = Ease(t, easeIn, easeOut);
 		square = t * t;
 		cube = square * t;
@@ -392,10 +384,9 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 	u8 type = quantization >> 4;
 	u32 elementSize;
 	u32 size;
-	u32 valueOffset = 0;
-	u32 tangentOffset;
+	u32 offset;
 	f32 incoming[3], outgoing[3], value[3], to[3], from[3];
-	f32 elapsed, t;
+	f32 t;
 
 	switch (type) {
 	case 0:
@@ -414,31 +405,24 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 		break;
 	}
 	size = 3 * elementSize;
+	offset = 0;
 	if (track->type & ANIM_SCALE) {
-		valueOffset = size;
+		offset = size;
 	}
-	GetData(type, first->value + valueOffset, from, 3, scale);
-	GetData(type, second->value + valueOffset, to, 3, scale);
+	GetData(type, first->value + offset, from, 3, scale);
+	GetData(type, second->value + offset, to, 3, scale);
 
-	elapsed = state->time - first->time;
-	t = 0.0f;
-	if (elapsed != 0.0f) {
-		if (second->time > first->time) {
-			t = elapsed / (second->time - first->time);
-		} else {
-			t = elapsed / (state->track->duration - first->time);
-		}
-	}
+	t = FrameFraction(state, first, second);
 	track = state->track;
-	tangentOffset = 0;
+	offset = 0;
 	if (track->type & ANIM_SCALE) {
 		u32 mode = (track->interpolation >> 2) & 3;
 
 		if (mode == 2) {
-			tangentOffset = 2 * size;
+			offset = 2 * size;
 		}
 		if (mode == 3) {
-			tangentOffset = 2 * size + 4;
+			offset = 2 * size + 4;
 		}
 	}
 	switch ((track->interpolation >> 4) & 7) {
@@ -466,8 +450,8 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 	case 2: {
 		f32 u, square, cube, firstWeight, secondWeight;
 
-		GetData(type, first->tangent + (tangentOffset + size), outgoing, 3, scale);
-		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
+		GetData(type, first->tangent + (offset + size), outgoing, 3, scale);
+		GetData(type, second->tangent + offset, incoming, 3, scale);
 		u = 1.0f - t;
 		square = t * t;
 		cube = t * square;

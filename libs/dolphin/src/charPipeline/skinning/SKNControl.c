@@ -104,59 +104,47 @@ static inline u32 Blocks(u32 size)
 	return (size + 31) >> 5;
 }
 
-static inline void LoadSingle(SKN1List *list, u32 buffer, u16 *sizes)
+static inline u32 LoadSingle(u8 slot, Ptr source, u32 size)
 {
-	u32 size = list->count * 12 + list->offset;
-
-	LCLoadData(SKBuffers[(u8)(2 * buffer)], list->source, size);
-	sizes[buffer] = size;
+	LCLoadData(SKBuffers[slot], source, size);
+	return size;
 }
 
-static inline void ProcessSingle(SKN1List *list, u32 buffer, u16 *sizes)
+static inline void ProcessSingle(ROMtx matrix, Ptr destination, u32 count, u8 slot, u8 offset, u32 size)
 {
-	s16 *vectors = (s16 *)(SKBuffers[(u8)(2 * buffer)] + list->offset);
-	Ptr destination = list->destination;
-	u16 size = sizes[buffer];
+	s16 *vectors = (s16 *)(SKBuffers[slot] + offset);
 
-	SKN1Vecs16Norms16(list->matrix, vectors, vectors, list->count);
-	LCStoreData(destination, SKBuffers[(u8)(2 * buffer)], size);
+	SKN1Vecs16Norms16(matrix, vectors, vectors, count);
+	LCStoreData(destination, SKBuffers[slot], size);
 }
 
-static inline void LoadDouble(SKN2List *list, u32 buffer, u16 *sizes)
+static inline u32 LoadDouble(u8 slot, Ptr source, u32 size)
 {
-	u32 blocks = Blocks(list->count * 12 + list->offset);
-
-	LCLoadBlocks(SKBuffers[(u8)(2 * buffer)], list->source, blocks);
-	sizes[buffer] = blocks;
-	LCLoadBlocks(SKBuffers[(u8)(2 * buffer) + 1], list->weights, Blocks(list->count * 2));
+	size = Blocks(size);
+	LCLoadBlocks(SKBuffers[slot], source, size);
+	return size;
 }
 
-static inline void ProcessDouble(SKN2List *list, u32 buffer, u16 *sizes)
+static inline void ProcessDouble(ROMtx first, ROMtx second, u8 slot, Ptr destination, u32 count, u8 offset, u32 size)
 {
-	s16 *vectors = (s16 *)(SKBuffers[(u8)(2 * buffer)] + list->offset);
-	Ptr destination = list->destination;
-	u16 size = sizes[buffer];
+	s16 *vectors = (s16 *)(SKBuffers[slot] + offset);
 
-	SKN2Vecs16Norms16NoTouch(list->matrix[0], list->matrix[1], (u8 *)SKBuffers[(u8)(2 * buffer) + 1],
-	                        vectors, vectors, list->count);
-	LCStoreBlocks(destination, SKBuffers[(u8)(2 * buffer)], size);
+	SKN2Vecs16Norms16NoTouch(first, second, (u8 *)SKBuffers[slot + 1], vectors, vectors, count);
+	LCStoreBlocks(destination, SKBuffers[slot], size);
 }
 
-static inline void LoadAccumulate(SKNAccList *list, Ptr buffers[3])
+static inline void LoadAccumulate(u8 buffer, Ptr source, u16 *indices, u8 *weights, u32 count)
 {
-	u16 count = list->count;
-	u16 *indices = list->indices;
-	u8 *weights = list->weights;
-
-	LCLoadBlocks(buffers[0], list->source, Blocks(count * 12));
-	LCLoadBlocks(buffers[1], indices, Blocks(count * 2));
-	LCLoadBlocks(buffers[2], weights, Blocks(count));
+	LCLoadBlocks(SKAccBuffers[buffer][0], source, Blocks(count * 12));
+	LCLoadBlocks(SKAccBuffers[buffer][1], indices, Blocks(count * 2));
+	LCLoadBlocks(SKAccBuffers[buffer][2], weights, Blocks(count));
 }
 
 void SKNIt(Bone **bones, SKNFile *file)
 {
-	u16 sizes[2];
 	u32 i;
+	u32 size;
+	u16 sizes[2];
 	SKN1List *single;
 	SKN2List *dual;
 	SKNAccList *accumulate;
@@ -167,36 +155,42 @@ void SKNIt(Bone **bones, SKNFile *file)
 
 	StartStats(&SKNStatistics[1]);
 	if (file->singleCount != 0) {
-		LoadSingle(&file->singles[0], 0, sizes);
+		size = file->singles[0].offset + file->singles[0].count * 12;
+		sizes[0] = LoadSingle(0, file->singles[0].source, size);
 		for (i = 0; i < (u32)(file->singleCount - 1); ++i) {
 			single = &file->singles[i];
-			LoadSingle(single + 1, (i + 1) & 1, sizes);
+			size = single[1].offset + single[1].count * 12;
+			sizes[(i + 1) & 1] = LoadSingle(((i + 1) & 1) * 2, single[1].source, size);
 			PSMTXReorder(bones[single->bone]->skinForward, single->matrix);
 			LCQueueWait(1);
-			ProcessSingle(single, i & 1, sizes);
+			ProcessSingle(single->matrix, single->destination, single->count, (i & 1) * 2, single->offset, sizes[i & 1]);
 		}
 		single = &file->singles[i];
 		PSMTXReorder(bones[single->bone]->skinForward, single->matrix);
-		ProcessSingle(single, i & 1, sizes);
+		ProcessSingle(single->matrix, single->destination, single->count, (i & 1) * 2, single->offset, sizes[i & 1]);
 	}
 	EndStats(&SKNStatistics[1]);
 
 	StartStats(&SKNStatistics[2]);
 	if (file->doubleCount != 0) {
-		LoadDouble(&file->doubles[0], 0, sizes);
+		size = file->doubles[0].offset + file->doubles[0].count * 12;
+		sizes[0] = LoadDouble(0, file->doubles[0].source, size);
+		LoadDouble(1, (Ptr)file->doubles[0].weights, file->doubles[0].count * 2);
 		for (i = 0; i < (u32)(file->doubleCount - 1); ++i) {
 			dual = &file->doubles[i];
-			LoadDouble(dual + 1, (i + 1) & 1, sizes);
+			size = dual[1].offset + dual[1].count * 12;
+			sizes[(i + 1) & 1] = LoadDouble(((i + 1) & 1) * 2, dual[1].source, size);
+			LoadDouble(((i + 1) & 1) * 2 + 1, (Ptr)dual[1].weights, dual[1].count * 2);
 			PSMTXReorder(bones[dual->bones[0]]->skinForward, dual->matrix[0]);
 			PSMTXReorder(bones[dual->bones[1]]->skinForward, dual->matrix[1]);
 			LCQueueWait(2);
-			ProcessDouble(dual, i & 1, sizes);
+			ProcessDouble(dual->matrix[0], dual->matrix[1], (i & 1) * 2, dual->destination, dual->count, dual->offset, sizes[i & 1]);
 		}
 		dual = &file->doubles[i];
 		PSMTXReorder(bones[dual->bones[0]]->skinForward, dual->matrix[0]);
 		PSMTXReorder(bones[dual->bones[1]]->skinForward, dual->matrix[1]);
 		LCQueueWait(0);
-		ProcessDouble(dual, i & 1, sizes);
+		ProcessDouble(dual->matrix[0], dual->matrix[1], (i & 1) * 2, dual->destination, dual->count, dual->offset, sizes[i & 1]);
 	}
 	EndStats(&SKNStatistics[2]);
 
@@ -208,19 +202,21 @@ void SKNIt(Bone **bones, SKNFile *file)
 		}
 		EndStats(&SKNStatistics[4]);
 
-		LoadAccumulate(&file->accumulates[0], SKAccBuffers[0]);
+		LoadAccumulate(0, file->accumulates[0].source, file->accumulates[0].indices,
+		               file->accumulates[0].weights, file->accumulates[0].count);
 		LCQueueWait(0);
 		for (i = 0; i < (u32)(file->accumulateCount - 1); ++i) {
 			accumulate = &file->accumulates[i];
-			LoadAccumulate(accumulate + 1, SKAccBuffers[(i + 1) & 1]);
+			LoadAccumulate((i + 1) & 1, accumulate[1].source, accumulate[1].indices,
+			               accumulate[1].weights, accumulate[1].count);
 			PSMTXReorder(bones[accumulate->bone]->skinForward, accumulate->matrix);
-			buffers = SKAccBuffers[i & 1];
+			buffers = SKAccBuffers[(u8)(i & 1)];
 			SKNAccVecs16Norms16Iu16(accumulate->matrix, accumulate->count, (s16 *)buffers[0],
 			                       (s16 *)accumulate->destination, (u16 *)buffers[1], (u8 *)buffers[2]);
 		}
 		accumulate = &file->accumulates[i];
 		PSMTXReorder(bones[accumulate->bone]->skinForward, accumulate->matrix);
-		buffers = SKAccBuffers[i & 1];
+		buffers = SKAccBuffers[(u8)(i & 1)];
 		SKNAccVecs16Norms16Iu16(accumulate->matrix, accumulate->count, (s16 *)buffers[0],
 		                       (s16 *)accumulate->destination, (u16 *)buffers[1], (u8 *)buffers[2]);
 		EndStats(&SKNStatistics[3]);
