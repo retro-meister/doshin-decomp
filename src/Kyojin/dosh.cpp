@@ -1474,13 +1474,15 @@ static inline void tryPickup(Doshin& giant)
 {
 	Object* object = giant.facePickup(true);
 	if (object) {
-		float pickupHeight = (giant.birdHelpPos.y + giant.pos.y) / 2.0f;
+		float helpY = giant.birdHelpPos.y;
+		float groundY = giant.pos.y;
+		float pickupHeight = (helpY + groundY) / 2.0f;
 		if (absf(object->pos.y - pickupHeight) < 100.0f && pickupHeight <= water->level) {
 			giant.stateAnim.setState(&Doshin::s_pickupWater);
 			return;
 		}
 	}
-	giant.stateAnim.setState(&Doshin::s_pickupGnd);
+	giant.stateAnim.state = &Doshin::s_pickupGnd;
 }
 
 void Doshin::s_pickupGnd()

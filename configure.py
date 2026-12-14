@@ -340,7 +340,7 @@ config.libs = [
             Object(Matching, "Kyojin/cubesys.cpp"),
             Object(NonMatching, "Kyojin/cubegfx.cpp"),
             Object(Matching, "Kyojin/map.cpp", extab_padding=[0x03, 0x04] * 4),
-            Object(NonMatching, "Kyojin/dosh.cpp"),
+            Object(Matching, "Kyojin/dosh.cpp"),
             Object(Matching, "Kyojin/anim.cpp"),
             Object(Matching, "Kyojin/human.cpp"),
             Object(Matching, "Kyojin/biped.cpp"),
