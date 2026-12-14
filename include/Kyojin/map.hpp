@@ -32,6 +32,8 @@ public:
 	virtual void draw(Gfx&);
 	void load(char*, bool);
 	void setTreasure(int);
+	bool getTreasure(int);
+	void clearTreasure(int);
 	void setColourIndex(int, int);
 	void setColourIndex(float, float, int);
 	int getColourIndex(float, float);
@@ -47,9 +49,12 @@ public:
 	void updateObject(Object*);
 	int getObjectSearch(Vector3&, float, Object**);
 	bool inWater(float, float);
+	bool isGrass(float, float);
+	bool isLevel(Vector3&, float, float);
 	int getVertex(float, float);
 	int getVertexIndex(float, float);
 	void moveRadius(float, float, float, float);
+	void flattenRadius(float, float, float, float, float);
 	void moveVertex(float, float, float);
 	void colourVertex(int, int, int, int);
 	Object* createObject(int, float, float);

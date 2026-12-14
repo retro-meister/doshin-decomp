@@ -32,11 +32,13 @@ public:
 	int buildType;
 	int _2CC;
 	int loveChange;
-	char pad2D4[8];
+	char pad2D4[4];
+	int _2D8;
 	int updateTime;
 	char pad2E0[0x10];
 };
 
 extern char* buildTypes;
+extern char* stage4Types;
 
 #endif
