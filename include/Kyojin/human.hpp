@@ -7,6 +7,7 @@ class Human : public Biped {
 public:
 	Human(int);
 	bool isDead();
+	static Human* create(int, float, float);
 	static void scareCloseTo(Vector3&, float, Object*);
 };
 

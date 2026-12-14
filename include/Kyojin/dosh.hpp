@@ -8,6 +8,11 @@ public:
 	Doshin();
 	char pad26C[0xCC];
 	bool angry;
+	char pad339[0xF];
+	int birdFlightMode;
+	int helpingBirds;
+	char pad350[0x30];
+	Vector3 birdHelpPos;
 };
 
 extern Doshin* dosh;
