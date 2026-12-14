@@ -5,8 +5,6 @@
 
 class MemStream : public Stream {
 public:
-	MemStream() { _C = 0; }
-
 	virtual int read(void*, int);
 	virtual int write(void*, int);
 	virtual void skip(int);
@@ -23,10 +21,23 @@ public:
 		position = 0;
 	}
 
-	int pad14;
 	int length;
 	int position;
 	unsigned char* buffer;
+};
+
+class FileStream : public Stream {
+public:
+	virtual int syncRead();
+	virtual bool checkRead();
+	virtual void writeBytes(int, void*, int);
+	virtual void readBytes(int, void*, int);
+	virtual bool readBytesASync(int, void*, int);
+	virtual void* getFileInfo();
+	virtual char* getFilename();
+	virtual void setCallback(void (*)(int), int);
+
+	MemStream contents;
 };
 
 struct StreamError {

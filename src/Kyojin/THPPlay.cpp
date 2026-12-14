@@ -1,18 +1,10 @@
 #include "Kyojin/THPSimple.hpp"
-#include "Kyojin/stream.hpp"
+#include "Kyojin/filestream.hpp"
 #include "Kyojin/sys.hpp"
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
-
-class FileStream : public Stream {
-public:
-	virtual int syncRead();
-	virtual int checkRead();
-	virtual void writeBytes(int offset, void* buffer, int size);
-	virtual int readBytes(int offset, void* buffer, int size);
-};
 
 class Controller {
 public:

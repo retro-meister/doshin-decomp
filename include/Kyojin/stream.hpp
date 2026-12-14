@@ -3,6 +3,7 @@
 
 class Stream {
 public:
+	Stream() { _C = 0; }
 	virtual char readByte()
 	{
 		char value;
