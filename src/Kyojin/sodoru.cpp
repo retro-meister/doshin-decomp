@@ -281,10 +281,10 @@ void Sodoru::drawMemo(Gfx& g, int n)
 		back.colour.set(0, 0, 0, 150);
 		back.type = 2;
 		g.useMaterial(&back);
-		int bx = 75;
-		int by = 45;
-		int bw = 500;
-		int bh = 385;
+		short bx = 75;
+		short by = 45;
+		short bw = 500;
+		short bh = 385;
 		g.drawRectangle(bx, by, bw, bh);
 		if (n != memoId) {
 			memoTex->free();
@@ -359,6 +359,7 @@ void Sodoru::drawBackground(Gfx& g)
 		mouth = 1;
 		blinkTimer = 15;
 	}
+	char padBackground[8];
 	bgTex->tile = mouth & 1;
 }
 
@@ -388,10 +389,11 @@ void Sodoru::drawAuto(Gfx& g)
 	if (!sun->visible) {
 		gameTime++;
 	}
+	char padAuto[16];
 	bool playing = sndMgr->streams[0].state != 0;
+	FileDef* f;
 	bool vis = sun->visible;
 	bool curNight = current ? current->flags & 4 : 0;
-	FileDef* f;
 	for (int i = 0; i < 4; i++) {
 		f = next;
 		int* ev = &events[f->event];
