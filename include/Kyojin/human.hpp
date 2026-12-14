@@ -10,6 +10,7 @@ public:
 	static void loadIcons(Gfx&);
 	Human(int);
 	bool isDead();
+	void give(int);
 	static Human* create(int, float, float);
 	static void scareCloseTo(Vector3&, float, Object*);
 	static Texture* icons[8];
