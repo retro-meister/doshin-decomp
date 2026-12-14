@@ -123,10 +123,11 @@ def dead_local_data(obj: Path, target_obj: Path):
         for sec, roff, base, off in relocs:
             if sec != cur_o[0] or not (cur_o[1] <= roff < cur_o[1] + cur_o[2]) or base not in syms:
                 continue
-            o = owner(syms[base][0], syms[base][1] + off)
-            if o and o not in live and not o[5]:
-                live.add(o)
-                todo.append(o)
+            targets = [o for o in objs if o[0] == syms[base][0]] if base not in objnames else [owner(syms[base][0], syms[base][1] + off)]
+            for o in targets:
+                if o and o not in live and not o[5]:
+                    live.add(o)
+                    todo.append(o)
     return [o for o in objs if o not in live and o[4]]
 
 
