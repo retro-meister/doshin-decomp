@@ -80,25 +80,6 @@ static inline int movieAudioTrack()
 	return track;
 }
 
-inline int Sys::changeDir(char*)
-{
-	return 0;
-}
-
-inline int Sys::getDefaults(int)
-{
-	return 0;
-}
-
-inline void Sys::initGame()
-{
-}
-
-inline Gfx& Sys::getGfx()
-{
-	return *static_cast<Gfx*>(0);
-}
-
 int allStatsOR(int stat)
 {
 	int result = 0;

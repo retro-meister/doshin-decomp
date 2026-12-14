@@ -14,25 +14,6 @@
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/window.hpp"
 
-inline int Sys::getDefaults(int)
-{
-	return 0;
-}
-
-inline void Sys::initGame()
-{
-}
-
-inline int Sys::changeDir(char*)
-{
-	return 0;
-}
-
-inline Gfx& Sys::getGfx()
-{
-	return *static_cast<Gfx*>(0);
-}
-
 extern "C" s32 CARDGetSerialNo(s32 chan, u64* serialNo);
 
 static char* months[12] = {

@@ -25,7 +25,7 @@ struct TimeString {
 
 class Sys {
 public:
-	virtual int getDefaults(int);
+	virtual int getDefaults(int) { return 0; }
 	virtual void setDefaults(int, int) {}
 	virtual int useHeap(int) = 0;
 	virtual void resetHeap(int) = 0;
@@ -33,7 +33,7 @@ public:
 	virtual CardFileInfo getCardFileInfo(int) = 0;
 	virtual int getCardStatus(int) = 0;
 	virtual void setBlack(bool) {}
-	virtual void initGame();
+	virtual void initGame() {}
 	virtual void startMemTrack(int) {}
 	virtual void stopMemTrack(int) {}
 	virtual void resetMemTrack(int) {}
@@ -56,10 +56,10 @@ public:
 	virtual int keyState(char) { return 0; }
 	virtual void update() {}
 	virtual void updateGame() {}
-	virtual int changeDir(char*);
+	virtual int changeDir(char*) { return 0; }
 	virtual void getHeapInfo(int, int*, int*) {}
 	virtual MemStream getTempBuf(int) = 0;
-	virtual Gfx& getGfx();
+	virtual Gfx& getGfx() { return *(Gfx*)0; }
 	virtual void sleep(int) {}
 	virtual void resetTimer(int) {}
 	virtual void startTimer(int) {}
