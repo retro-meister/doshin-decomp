@@ -9,9 +9,9 @@ ShaderResources CurrentShaderResources;
 s32 CurrentColorState[4];
 s32 CurrentAlphaState[4];
 
-u8 CompiledTEVCounter;
-u8 MtxUsed[8];
 u8 CurrentTexExp;
+u8 MtxUsed[8];
+u8 CompiledTEVCounter;
 
 static void CopyTexShaders(Shader *shader);
 static inline void InitExecute(void);
@@ -425,17 +425,19 @@ static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 		}
 	}
 	if (first != 99) {
-		u8 count = CompiledTEVCounter;
-
-		for (i = first; i < count; ++i) {
+		for (i = first; i < CompiledTEVCounter; ++i) {
 			if (HasOperation(&CompiledTEVColorPool[i])) {
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVColorPool[i].args[j];
 
-					if (reg >= 0 && reg <= 3 && colorAccess[reg] == 99) {
-						colorAccess[reg] = 0;
-					} else if (reg >= 4 && reg <= 7 && colorAccess[reg - 4] == 99) {
-						colorAccess[reg - 4] = 0;
+					if (reg >= 0 && reg <= 3) {
+						if (colorAccess[reg] == 99) {
+							colorAccess[reg] = 0;
+						}
+					} else if (reg >= 4 && reg <= 7) {
+						if (colorAccess[reg - 4] == 99) {
+							colorAccess[reg - 4] = 0;
+						}
 					}
 				}
 				if (colorAccess[CompiledTEVColorPool[i].output] == 99) {
@@ -446,23 +448,14 @@ static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
-					if (reg >= 4 && reg <= 7 && alphaAccess[reg - 4] == 99) {
-						alphaAccess[reg - 4] = 0;
+					if (reg >= 4 && reg <= 7) {
+						if (alphaAccess[reg - 4] == 99) {
+							alphaAccess[reg - 4] = 0;
+						}
 					}
 				}
-				{
-					s32 output = CompiledTEVAlphaPool[i].output;
-					u8 *slot;
-
-					if (output < 4) {
-						slot = &alphaAccess[output];
-					} else {
-						slot = &colorAccess[output - 4];
-					}
-
-					if (*slot == 99) {
-						*slot = 1;
-					}
+				if (alphaAccess[CompiledTEVAlphaPool[i].output] == 99) {
+					alphaAccess[CompiledTEVAlphaPool[i].output] = 1;
 				}
 			}
 		}
@@ -501,7 +494,7 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 	u8 colorAccess[4] = { 99, 99, 99, 99 };
 	u8 alphaAccess[4] = { 99, 99, 99, 99 };
 
-	for (i = 0; i <= 3; ++i) {
+	for (i = 0; i <= 4; ++i) {
 		if (colors[i] != 0) {
 			colorAccess[i] = 0;
 		}
@@ -531,22 +524,11 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 						alphaAccess[reg - 4] = 0;
 					}
 				}
-				{
-					s32 output = CompiledTEVAlphaPool[i].output;
-					u8 *slot;
-
-					if (output < 4) {
-						slot = &alphaAccess[output];
-					} else {
-						slot = &colorAccess[output - 4];
-					}
-
-					*slot = 0;
-				}
+				alphaAccess[CompiledTEVAlphaPool[i].output] = 0;
 			}
 		}
 	}
-	for (i = 0; i <= 3; ++i) {
+	for (i = 0; i <= 4; ++i) {
 		if (colorAccess[i] == 99) {
 			remap[0] = i;
 			colors[i] = 2;
@@ -556,7 +538,7 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 	if (i == 4) {
 		OSPanic("shaderExecute.c", 804, "Cannot find color output register");
 	}
-	for (i = 0; i <= 3; ++i) {
+	for (i = 0; i <= 4; ++i) {
 		if (alphaAccess[i] == 99) {
 			remap[4] = i + 4;
 			alphas[i] = 2;
@@ -656,21 +638,19 @@ static void RemapStage(const ShaderTEVStage *source, ShaderTEVStage *destination
 	u8 i;
 
 	for (i = 0; i < 4; ++i) {
-		s32 arg = source->args[i];
-
-		if (arg <= 7) {
-			destination->args[i] = registers[arg];
-		} else if (arg >= 25 && arg <= 42) {
-			if (arg >= 35) {
-				destination->args[i] = complex[(int)(arg - 35)] + 35;
+		if (source->args[i] <= 7) {
+			destination->args[i] = registers[source->args[i]];
+		} else if (source->args[i] >= 25 && source->args[i] <= 42) {
+			if (source->args[i] >= 35) {
+				destination->args[i] = complex[(int)(source->args[i] - 35)] + 35;
 			} else {
-				destination->args[i] = complex[(int)(arg - 25)] + 25;
+				destination->args[i] = complex[(int)(source->args[i] - 25)] + 25;
 			}
-		} else if (arg >= 50 && arg <= 63) {
-			if (arg >= 60) {
-				destination->args[i] = constants[(int)(arg - 60)] + 60;
+		} else if (source->args[i] >= 50 && source->args[i] <= 63) {
+			if (source->args[i] >= 60) {
+				destination->args[i] = constants[(int)(source->args[i] - 60)] + 60;
 			} else {
-				destination->args[i] = constants[(int)(arg - 50)] + 50;
+				destination->args[i] = constants[(int)(source->args[i] - 50)] + 50;
 			}
 		} else {
 			destination->args[i] = source->args[i];
