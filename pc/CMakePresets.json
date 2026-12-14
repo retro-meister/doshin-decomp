@@ -1,0 +1,32 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/pc-${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    { "name": "macos", "inherits": "base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" } },
+    { "name": "linux", "inherits": "base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" } },
+    {
+      "name": "windows",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" }
+    },
+    { "name": "macos-jp", "inherits": "macos", "cacheVariables": { "DOSHIN_VERSION": "GKDJ01" } },
+    { "name": "linux-jp", "inherits": "linux", "cacheVariables": { "DOSHIN_VERSION": "GKDJ01" } },
+    { "name": "windows-jp", "inherits": "windows", "cacheVariables": { "DOSHIN_VERSION": "GKDJ01" } }
+  ],
+  "buildPresets": [
+    { "name": "macos", "configurePreset": "macos" },
+    { "name": "linux", "configurePreset": "linux" },
+    { "name": "windows", "configurePreset": "windows" },
+    { "name": "macos-jp", "configurePreset": "macos-jp" },
+    { "name": "linux-jp", "configurePreset": "linux-jp" },
+    { "name": "windows-jp", "configurePreset": "windows-jp" }
+  ]
+}

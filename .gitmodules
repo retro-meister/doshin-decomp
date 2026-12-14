@@ -1,0 +1,3 @@
+[submodule "pc/extern/aurora"]
+	path = pc/extern/aurora
+	url = https://github.com/encounter/aurora.git
