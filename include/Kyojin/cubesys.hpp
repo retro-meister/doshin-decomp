@@ -1,5 +1,8 @@
 #ifndef KYOJIN_CUBESYS_HPP
 #define KYOJIN_CUBESYS_HPP
+#ifdef TARGET_PC
+#include <atomic>
+#endif
 
 #include <dolphin/card.h>
 #include <dolphin/dvd.h>
@@ -75,7 +78,11 @@ public:
 };
 
 struct DVDFile : public DVDFileInfo {
+#ifdef TARGET_PC
+	std::atomic<bool> done;
+#else
 	bool done;
+#endif
 	int result;
 	CardFileInfo info;
 	void (*callback)(int);
@@ -96,7 +103,11 @@ public:
 	virtual void setCallback(void (*)(int), int);
 
 	bool open(char*);
+#ifdef TARGET_PC
+	static void readCallback(s32, DVDFileInfo*);
+#else
 	static void readCallback(long, DVDFileInfo*);
+#endif
 
 	DVDFile file;
 };
@@ -131,7 +142,11 @@ public:
 
 	CARDFileInfo file;
 	CardFileInfo info;
+#ifdef TARGET_PC
+	alignas(32) char workArea[CARD_WORKAREA_SIZE];
+#else
 	char workArea[CARD_WORKAREA_SIZE] ATTRIBUTE_ALIGN(32);
+#endif
 	s32 sectorSize;
 	int status;
 	int chan;

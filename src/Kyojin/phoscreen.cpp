@@ -176,8 +176,13 @@ void Photo::readJPEG(Stream& stream, int size)
 		}
 		texture->invalidate();
 	}
+#ifdef TARGET_PC
+	delete[] jpeg.buffer;
+	delete[] decoded.buffer;
+#else
 	::operator delete(jpeg.buffer);
 	::operator delete(decoded.buffer);
+#endif
 }
 
 void Photo::free()

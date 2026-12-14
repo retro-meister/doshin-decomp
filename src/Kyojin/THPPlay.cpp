@@ -16,7 +16,11 @@ extern "C" {
 #ifdef VERSION_JP
 static AIDCallback oldAudioCallback;
 static s32 SoundBufferNumber;
+#ifdef TARGET_PC
+alignas(32) static s16 SoundBuffer[2][480];
+#else
 static s16 SoundBuffer[2][480] ATTRIBUTE_ALIGN(32);
+#endif
 
 static void AudioCallback(void);
 #endif
@@ -32,7 +36,9 @@ void playMovie(char* path)
 	THPVideoInfo video;
 	s32 volume;
 	u32 memorySize;
+#ifndef TARGET_PC
 	u32 retrace;
+#endif
 	BOOL first;
 	void* buffer;
 	u32 frame;
@@ -55,7 +61,11 @@ void playMovie(char* path)
 		char* header = new char[32];
 		stream->readBytes(0, header, 32);
 		stream->close();
+#ifdef TARGET_PC
+		delete[] header;
+#else
 		delete header;
+#endif
 	}
 	if (!THPSimpleOpen(path)) {
 		_error("Can`t open movie");
@@ -91,7 +101,9 @@ void playMovie(char* path)
 		_error("THPSimplePreLoad fail");
 	}
 	first = TRUE;
+#ifndef TARGET_PC
 	retrace = VIGetRetraceCount();
+#endif
 	do {
 		cubeSys.checkDisk(true);
 		cubeGfx.startDraw();
@@ -103,13 +115,17 @@ void playMovie(char* path)
 			_error("Fail to decode video data");
 		}
 		frame = THPSimpleDrawCurrentFrame(mode, x, y, video.width, video.height);
+#ifndef TARGET_PC
 		++retrace;
 		while (VIGetRetraceCount() < retrace) {
 			VIWaitForRetrace();
 		}
+#endif
 		cubeGfx.endDraw();
 		cubeGfx.endFrame();
+#ifndef TARGET_PC
 		retrace = VIGetRetraceCount();
+#endif
 		if (first) {
 			THPSimpleAudioStart();
 			first = FALSE;

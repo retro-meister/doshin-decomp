@@ -76,7 +76,7 @@ public:
 	virtual void startDraw() {}
 	virtual void endDraw() {}
 	virtual void endFrame() {}
-#ifdef VERSION_PAL
+#if defined(VERSION_PAL) || defined(TARGET_PC)
 	virtual int waitDrawDone() { return 0; }
 #else
 	virtual int waitDrawDone() {}
@@ -84,11 +84,15 @@ public:
 	virtual void setClearScreen(bool, bool) {}
 	virtual void update() {}
 	virtual void setupDraw2D() {}
+#ifdef TARGET_PC
+	void setClearColour(Colour&& c) { setClearColour(c); }
+	void setColour(Colour&& c) { setColour(c); }
+#endif
 	virtual void setClearColour(Colour&) {}
 	virtual void setViewport(float, float, float, float) {}
 	virtual void setScissor(float, float, float, float) {}
 	virtual void setPixel(Colour&, int, int) {}
-#ifdef VERSION_PAL
+#if defined(VERSION_PAL) || defined(TARGET_PC)
 	virtual Colour getPixel(int, int) { return Colour::WHITE; }
 #else
 	virtual Colour getPixel(int, int) {}
@@ -111,12 +115,16 @@ public:
 	virtual void pushMatrix() {}
 	virtual void popMatrix() {}
 	virtual int startList() { return 0; }
+#ifdef TARGET_PC
+	virtual int endList() { return 0; }
+#else
 	virtual void endList() {}
+#endif
 	virtual void callList(int) {}
 	virtual void printStats() {}
 	virtual void drawCube() {}
 	virtual void drawSphere(int, int) {}
-#ifdef VERSION_PAL
+#if defined(VERSION_PAL) || defined(TARGET_PC)
 	virtual Shape* loadShape(char*, char*, char*) { return 0; }
 #else
 	virtual Shape* loadShape(char*, char*, char*) {}

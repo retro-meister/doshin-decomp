@@ -19,7 +19,11 @@ public:
 		b = blue;
 		a = alpha;
 	}
+#ifdef TARGET_PC
+	void operator*=(const Colour& c)
+#else
 	void operator*=(Colour& c)
+#endif
 	{
 		r = (r * c.r) >> 8;
 		g = (g * c.g) >> 8;

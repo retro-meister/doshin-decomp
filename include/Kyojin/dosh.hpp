@@ -10,7 +10,11 @@ class Doshin;
 class DoshinAnimator : public StateAnimator<Doshin> {
 public:
 	DoshinAnimator(Doshin* owner) : StateAnimator<Doshin>(owner) {}
+#ifdef TARGET_PC
+	virtual int getSeq(int);
+#else
 	virtual void* getSeq(int);
+#endif
 };
 
 class Doshin : public Biped {

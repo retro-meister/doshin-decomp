@@ -21,7 +21,11 @@ public:
 		bytesWritten += count;
 		return count;
 	}
+#ifdef TARGET_PC
+	virtual void* getBuffer() { return buffer + position; }
+#else
 	virtual int getBuffer() { return reinterpret_cast<int>(buffer + position); }
+#endif
 	virtual void skip(int count) { position += count; }
 	virtual bool eof() { return position >= length; }
 	virtual void rewind() { position = 0; }
@@ -64,7 +68,7 @@ public:
 	virtual int getPos() { return pos; }
 	virtual void writeBytes(int, void*, int) = 0;
 	virtual void readBytes(int, void*, int) = 0;
-#ifdef VERSION_PAL
+#if defined(VERSION_PAL) || defined(TARGET_PC)
 	virtual bool readBytesASync(int, void*, int) { return false; }
 #else
 	virtual bool readBytesASync(int, void*, int) {}

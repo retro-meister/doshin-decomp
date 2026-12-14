@@ -1,5 +1,8 @@
 #include "Kyojin/showmsg.hpp"
 #include <dolphin/dvd.h>
+#ifdef TARGET_PC
+#include <pc_gx.h>
+#endif
 #include <dolphin/gx.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,7 +243,11 @@ void GameMode::checkScreenGrab()
 			hio.write(1, row, n);
 		}
 		hio.flush();
+#ifdef TARGET_PC
+		delete[] row;
+#else
 		delete row;
+#endif
 		doScreenGrab = false;
 	}
 }

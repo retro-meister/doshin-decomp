@@ -1,6 +1,14 @@
 #include <charPipeline/shader.h>
 #include <dolphin/os.h>
 
+#ifdef TARGET_PC
+#define GX_CA_ONE GX_CA_KONST
+#define GX_CC_TEXRRR ((GXTevColorArg)16)
+#define GX_CC_TEXGGG ((GXTevColorArg)17)
+#define GX_CC_TEXBBB ((GXTevColorArg)18)
+#define GX_CC_QUARTER GX_CC_KONST
+
+#endif
 GXTexCoordID coordIDArray[8] = {
 	GX_TEXCOORD0, GX_TEXCOORD1, GX_TEXCOORD2, GX_TEXCOORD3,
 	GX_TEXCOORD4, GX_TEXCOORD5, GX_TEXCOORD6, GX_TEXCOORD7,

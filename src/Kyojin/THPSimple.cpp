@@ -8,7 +8,16 @@
 #include <dolphin/ai.h>
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
+#ifdef TARGET_PC
+namespace sdk {
 #include <dolphin/thp.h>
+}
+using sdk::THPInit;
+using sdk::THPVideoDecode;
+using sdk::THPAudioDecode;
+#else
+#include <dolphin/thp.h>
+#endif
 #include <string.h>
 #ifdef TARGET_PC
 #include "byte_order.hpp"
@@ -106,7 +115,11 @@ static s32 AudioSystem;
 #endif
 
 static THPSimpleControl SimpleControl;
+#ifdef TARGET_PC
+alignas(32) static u8 WorkBuffer[64];
+#else
 static u8 WorkBuffer[64] ATTRIBUTE_ALIGN(32);
+#endif
 #ifdef VERSION_PAL
 static s16 SoundBuffer[2][320];
 #endif

@@ -28,7 +28,11 @@ public:
 	Node* parent;
 	Node* child;
 	int refs;
+#ifdef TARGET_PC
+	int magic;
+#else
 	long magic;
+#endif
 	bool hidden;
 };
 

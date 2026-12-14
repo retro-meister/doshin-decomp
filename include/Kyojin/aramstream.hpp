@@ -6,7 +6,11 @@
 class ARAMStream : public Stream {
 public:
 	ARAMStream(unsigned int address, unsigned int size);
+#ifdef TARGET_PC
+	virtual void* getBuffer();
+#else
 	virtual int getBuffer();
+#endif
 	virtual int getLength();
 	virtual void rewind();
 	virtual bool newData(int);

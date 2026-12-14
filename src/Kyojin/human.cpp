@@ -114,7 +114,11 @@ static void checkMeal(Human* h)
 	}
 }
 
+#ifdef TARGET_PC
+int HumanAnimator::getSeq(int n) { return anims[n]; }
+#else
 void* HumanAnimator::getSeq(int n) { return (void*)anims[n]; }
+#endif
 
 void Human::printInfo()
 {
@@ -158,6 +162,9 @@ float Human::applyForce(Vector3 f, Object* o)
 		}
 		return force;
 	}
+#ifdef TARGET_PC
+	return force;
+#endif
 }
 
 void Human::procEvent(int event)
@@ -776,7 +783,12 @@ bool Human::findMate()
 		Object* list[16];
 		unsigned int kind = type & 0xFFFFFF00;
 		unsigned int woman = 'wom*' & 0xFFFFFF00;
+#ifdef TARGET_PC
+		char* pattern = kind == woman ? (char*)"man*" : (char*)"wom*";
+		int n = objMgr->findClosest(pos, 3000.0f, pattern, list, 16);
+#else
 		int n = objMgr->findClosest(pos, 3000.0f, kind == woman ? "man*" : "wom*", list, 16);
+#endif
 		for (int i = 0; i < n; i++) {
 			Human* h = (Human*)list[i];
 			if (!h->mate && !h->held) {

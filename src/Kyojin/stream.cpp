@@ -12,6 +12,9 @@ void Stream::skip(int count)
 int Stream::getPos()
 {
 	sys->getLog(1)->printf("Stream can`t getPos");
+#ifdef TARGET_PC
+	return 0;
+#endif
 }
 
 void Stream::addChecksum(void* buf, int len)

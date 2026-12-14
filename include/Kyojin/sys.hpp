@@ -74,7 +74,11 @@ public:
 #else
 	virtual MemStream getTempBuf() = 0;
 #endif
+#ifdef TARGET_PC
+	virtual Gfx& getGfx() = 0;
+#else
 	virtual Gfx& getGfx() { return *(Gfx*)0; }
+#endif
 	virtual void sleep(int) {}
 	virtual void resetTimer(int) {}
 	virtual void startTimer(int) {}
@@ -83,7 +87,7 @@ public:
 	virtual float readTimerSeconds(int) { return 0.0f; }
 	virtual void showMsg(char*) {}
 	virtual void showMsg(int, int) {}
-#ifdef VERSION_PAL
+#if defined(VERSION_PAL) || defined(TARGET_PC)
 	virtual bool askMsg(int, int) { return false; }
 #else
 	virtual bool askMsg(int, int) {}

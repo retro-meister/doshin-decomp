@@ -12,7 +12,11 @@ class WorkPlace;
 class HumanAnimator : public StateAnimator<Human> {
 public:
 	HumanAnimator(Human* owner) : StateAnimator<Human>(owner) {}
+#ifdef TARGET_PC
+	virtual int getSeq(int);
+#else
 	virtual void* getSeq(int);
+#endif
 };
 
 class Human : public Biped {

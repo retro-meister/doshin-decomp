@@ -182,7 +182,11 @@ bool FileHandler::check()
 				while (n--) {
 					s->readByte();
 				}
+#ifdef TARGET_PC
+				int calc = s->getChecksum();
+#else
 				long calc = s->getChecksum();
+#endif
 				int stored = s->readInt();
 				sectionValid[i] = (calc == stored);
 				sys->getLog(0)->printf("Section %d : ", i);

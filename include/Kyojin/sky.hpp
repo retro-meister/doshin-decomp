@@ -51,7 +51,11 @@ public:
 		spin = 0.0f;
 		phase = 0.0f;
 		flags |= 2;
+#ifdef TARGET_PC
+		radius = std::sqrt(r * r + h * h);
+#else
 		radius = std::sqrtf(r * r + h * h);
+#endif
 		ramp.add(Colour::WHITE);
 	}
 	virtual void update();

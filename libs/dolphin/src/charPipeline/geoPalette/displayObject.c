@@ -233,6 +233,15 @@ static void TranslateVCD(u32 bits)
 				break;
 			}
 		}
+#ifdef TARGET_PC
+		if (descriptors[i].attr != GX_VA_PNMTXIDX &&
+		    (descriptors[i].attr < GX_VA_POS || descriptors[i].attr > GX_VA_TEX7)) {
+			if (descriptors[i].type != GX_NONE) {
+				break;
+			}
+			continue;
+		}
+#endif
 		if (descriptors[i].attr == 0) {
 			shift = 0;
 		} else {
@@ -506,6 +515,13 @@ static inline GXColor ReadMaterialColor(const GXColor *color)
 	return *color;
 }
 
+#ifdef TARGET_PC
+static void SetArray(GXAttr attr, const void *data, u32 count, u8 stride, bool le)
+{
+	GXSetArray(attr, data, count * stride, stride, le);
+}
+
+#endif
 void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 {
 	u32 i;
@@ -526,7 +542,11 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 	}
 
 	array = object->positions;
+#ifdef TARGET_PC
+	SetArray(GX_VA_POS, array->data, array->count, ComponentSize(array->quantizeInfo >> 4) * array->components, false);
+#else
 	GXSetArray(GX_VA_POS, array->data, ComponentSize(array->quantizeInfo >> 4) * array->components);
+#endif
 	GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, TranslateCmpCount(GX_VA_POS, object->positions->components),
 	                object->positions->quantizeInfo >> 4, object->positions->quantizeInfo & 15);
 
@@ -536,7 +556,11 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 			GetColorFromQuant(object->colors->data, object->colors->quantizeInfo, &material.r, &material.g, &material.b, &material.a);
 			GXSetChanMatColor(GX_COLOR0A0, ReadMaterialColor(&material));
 		} else {
+#ifdef TARGET_PC
+			SetArray(GX_VA_CLR0, object->colors->data, object->colors->count, PackedColorSize(object->colors->quantizeInfo), false);
+#else
 			GXSetArray(GX_VA_CLR0, object->colors->data, PackedColorSize(object->colors->quantizeInfo));
+#endif
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, TranslateCmpCount(GX_VA_CLR0, object->colors->components),
 			                object->colors->quantizeInfo >> 4, 0);
 		}
@@ -551,7 +575,11 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 		for (i = 0; i < object->textureCount; ++i) {
 			GEOTexture *texture = &object->textures[i];
 
+#ifdef TARGET_PC
+			SetArray(GX_VA_TEX0 + i, texture->coordinates, texture->count, ComponentSize(texture->quantizeInfo >> 4) * texture->components, false);
+#else
 			GXSetArray(GX_VA_TEX0 + i, texture->coordinates, ComponentSize(texture->quantizeInfo >> 4) * texture->components);
+#endif
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0 + i, TranslateCmpCount(GX_VA_TEX0 + i, object->textures[i].components),
 			                object->textures[i].quantizeInfo >> 4, object->textures[i].quantizeInfo & 15);
 			GXSetTexCoordGen2(i, GX_TG_MTX2x4, GX_TG_TEX0 + i, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
@@ -563,11 +591,19 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 		Ptr data;
 
 		if ((data = normals->data) != NULL) {
+#ifdef TARGET_PC
+			SetArray(GX_VA_NRM, data, normals->count, ComponentSize(normals->quantizeInfo >> 4) * normals->components, false);
+#else
 			GXSetArray(GX_VA_NRM, data, ComponentSize(normals->quantizeInfo >> 4) * normals->components);
+#endif
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, TranslateCmpCount(GX_VA_NRM, object->normals->components),
 			                object->normals->quantizeInfo >> 4, object->normals->quantizeInfo & 15);
 		} else {
+#ifdef TARGET_PC
+			SetArray(GX_VA_NRM, normalTable, 252, ComponentSize(normalTableQuantizeInfo >> 4) * normalTableNumComponents, true);
+#else
 			GXSetArray(GX_VA_NRM, normalTable, ComponentSize(normalTableQuantizeInfo >> 4) * normalTableNumComponents);
+#endif
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, TranslateCmpCount(GX_VA_NRM, normalTableNumComponents),
 	                normalTableQuantizeInfo >> 4, normalTableQuantizeInfo & 15);
 		}

@@ -310,7 +310,12 @@ void Rain::update()
 			if (map->getHeight(splash.x, splash.z, 0) <= water->level) {
 				effMgr->add(5, splash, 0.2f, 0);
 			}
+#ifdef TARGET_PC
+			Vector3 velocity(0.0f, -100.0f, 0.0f);
+			waterSplash->add(splash, velocity, 50.0f);
+#else
 			waterSplash->add(splash, Vector3(0.0f, -100.0f, 0.0f), 50.0f);
+#endif
 		}
 		pos.y = water->level;
 	}
@@ -380,7 +385,11 @@ static inline float horizontalDistance(Vector3& a, Vector3& b)
 {
 	float dx = a.x - b.x;
 	float dz = a.z - b.z;
+#ifdef TARGET_PC
+	return std::sqrt(dx * dx + dz * dz);
+#else
 	return std::sqrtf(dx * dx + dz * dz);
+#endif
 }
 
 void Volcano::update()

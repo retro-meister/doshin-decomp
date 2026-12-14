@@ -45,11 +45,18 @@ static int anims[61][2] = {
 	{102, 0},
 };
 
+#ifdef TARGET_PC
+int DoshinAnimator::getSeq(int anim)
+{
+	return anims[anim][owner->shape->form ? 1 : 0];
+}
+#else
 void* DoshinAnimator::getSeq(int anim)
 {
 	int form = owner->shape->form ? 1 : 0;
 	return (void*)anims[anim][form];
 }
+#endif
 
 void Doshin::updateStats(Stats* out)
 {

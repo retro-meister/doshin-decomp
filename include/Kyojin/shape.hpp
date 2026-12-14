@@ -27,7 +27,7 @@ public:
 	virtual void setTime(float) {}
 	virtual void setSeq(int) {}
 	virtual int numSeq() { return 0; }
-#ifdef VERSION_PAL
+#if defined(VERSION_PAL) || defined(TARGET_PC)
 	virtual Matrix* getBoneMtx(int) { return 0; }
 #else
 	virtual Matrix* getBoneMtx(int) {}

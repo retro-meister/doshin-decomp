@@ -13,6 +13,9 @@
 #include "Kyojin/cubegfx.hpp"
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/window.hpp"
+#ifdef TARGET_PC
+#include "pc_platform.h"
+#endif
 
 
 static char* months[12] = {
@@ -23,7 +26,9 @@ CubeSys cubeSys;
 MusyxMgr* sndMgr;
 
 static void drawLog();
+#ifndef TARGET_PC
 static void ErrorHandler(OSError, OSContext*, u32, u32);
+#endif
 
 inline void CubeSys::reset()
 {
@@ -75,7 +80,11 @@ inline void MemHeap::init(char* heapName, int size)
 	start = OSGetArenaLo();
 	end = (char*)start + size;
 	OSSetArenaLo(end);
+#ifdef TARGET_PC
+	OSReport("New %s heap : %d bytes at %p\n", name, size, start);
+#else
 	OSReport("New %s heap : %d bytes at 0x%x\n", name, size, start);
+#endif
 	reset();
 }
 
@@ -186,6 +195,18 @@ void DVDFileStream::close()
 	DVDClose(&file);
 }
 
+#ifdef TARGET_PC
+void DVDFileStream::readCallback(s32 result, DVDFileInfo* fileInfo)
+{
+	auto* f = static_cast<DVDFile*>(fileInfo);
+	auto callback = f->callback;
+	int arg = f->callbackArg;
+	f->result = result;
+	f->done = true;
+	if (result >= 0 && callback)
+		callback(arg);
+}
+#else
 void DVDFileStream::readCallback(long result, DVDFileInfo* fileInfo)
 {
 	DVDFile* f = (DVDFile*)fileInfo;
@@ -199,6 +220,7 @@ void DVDFileStream::readCallback(long result, DVDFileInfo* fileInfo)
 		cubeSys.dvdError = true;
 	}
 }
+#endif
 
 int DVDFileStream::syncRead()
 {
@@ -210,12 +232,20 @@ int DVDFileStream::syncRead()
 
 bool DVDFileStream::checkRead()
 {
+#ifdef TARGET_PC
+	if (file.done) {
+		if (file.result < 0)
+			sys->getLog(1)->printf("DVD read failed: %s (%d)\n", getFilename(), file.result);
+		return true;
+	}
+#else
 	if (file.result < 0) {
 		sys->getLog(0)->printf("DVDFileStream read error\n");
 	}
 	if (file.done) {
 		return true;
 	}
+#endif
 	cubeSys.checkDisk(true);
 	return false;
 }
@@ -249,7 +279,15 @@ bool DVDFileStream::readBytesASync(int offset, void* buf, int len)
 	}
 	file.done = false;
 	file.result = 0;
+#ifdef TARGET_PC
+	if (!DVDReadAsync(&file, buf, len, offset, readCallback)) {
+		file.result = DVD_RESULT_FATAL_ERROR;
+		file.done = true;
+		return false;
+	}
+#else
 	DVDReadAsync(&file, buf, len, offset, readCallback);
+#endif
 	return true;
 }
 
@@ -497,6 +535,7 @@ void CubeSys::updateGame()
 	frame++;
 }
 
+#ifndef TARGET_PC
 void operator delete(void* ptr) throw()
 {
 	OSFree(ptr);
@@ -530,6 +569,7 @@ void* operator new[](size_t size)
 	}
 	return ptr;
 }
+#endif
 
 void GfxLogStream::startPrint()
 {
@@ -541,17 +581,25 @@ void GfxLogStream::startPrint()
 void GfxLogStream::endPrint()
 {
 	if (logLevel == 1) {
+#ifdef TARGET_PC
+		abort();
+#else
 		drawLog();
 		while (true) {
 		}
+#endif
 	}
 }
 
 void GfxLogStream::writeln(char* str)
 {
+#ifdef TARGET_PC
+	OSReport("%s", str);
+#else
 	if (logLevel == 1) {
 		OSReport(str);
 	}
+#endif
 	char c;
 	do {
 		c = *str++;
@@ -585,15 +633,23 @@ void LogStream::startPrint()
 void LogStream::endPrint()
 {
 	if (logLevel == 1) {
+#ifdef TARGET_PC
+		abort();
+#else
 		drawLog();
 		while (true) {
 		}
+#endif
 	}
 }
 
 void LogStream::writeln(char* str)
 {
+#ifdef TARGET_PC
+	OSReport("%s", str);
+#else
 	OSReport(str);
+#endif
 }
 
 int CubeSys::changeDir(char* dir)
@@ -796,7 +852,13 @@ int CubeSys::readMemTrack(int id)
 
 static inline void initCards()
 {
+#ifdef TARGET_PC
+	char game[] = DOSHIN_VERSION;
+	game[4] = 0;
+	CARDInit(game, &DOSHIN_VERSION[4]);
+#else
 	CARDInit();
+#endif
 	for (int i = 0; i < 2; i++) {
 		cubeSys.cards[i].init(i);
 	}
@@ -814,20 +876,30 @@ static inline void initHeaps()
 #endif
 	cubeSys.jpegHeap.init("Jpeg", 0xC800);
 	lo = (void*)OSRoundUp32B(OSGetArenaLo());
+#ifdef TARGET_PC
+	cubeSys.mainHeap.init("Main", (char*)hi - (char*)lo);
+#else
 	cubeSys.mainHeap.init("Main", OSRoundUp32B(OSGetArenaHi()) - (u32)lo);
+#endif
 }
 
 void CubeSys::init()
 {
 	sys = &cubeSys;
 	PADSetSpec(5);
+#ifndef TARGET_PC
 	OSSetErrorHandler(2, ErrorHandler);
 	OSSetErrorHandler(5, ErrorHandler);
 	OSSetErrorHandler(15, ErrorHandler);
+#endif
 	OSInit();
 	DVDInit();
 	VIInit();
+#ifdef TARGET_PC
+	doshin_init_input();
+#else
 	PADInit();
+#endif
 	AIInit(0);
 	ARInit(0, 0);
 	ARQInit();
@@ -910,8 +982,14 @@ int CubeSys::getCardFreeBytes(int id)
 
 long long CubeSys::getCardID(int id)
 {
+#ifdef TARGET_PC
+	if (!cards[id].mount())
+		return -1;
+	u64 serial = 0;
+#else
 	cards[id].mount();
 	u64 serial;
+#endif
 	CARDGetSerialNo(cards[id].chan, &serial);
 	return serial;
 }
@@ -1376,6 +1454,7 @@ static void drawLog()
 	VIWaitForRetrace();
 }
 
+#ifndef TARGET_PC
 static void dispContext(OSContext* context)
 {
 	u32* sp = (u32*)context->gpr[1];
@@ -1407,3 +1486,4 @@ static void ErrorHandler(OSError error, OSContext* context, u32, u32)
 	while (true) {
 	}
 }
+#endif

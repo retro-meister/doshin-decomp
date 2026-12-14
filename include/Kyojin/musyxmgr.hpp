@@ -44,7 +44,11 @@ public:
 	void start();
 	void mix(int);
 	static void readCallback(int);
+#ifdef TARGET_PC
+	static unsigned int updateCallback(void*, unsigned int, void*, unsigned int, unsigned int);
+#else
 	static unsigned long updateCallback(void*, unsigned long, void*, unsigned long, unsigned long);
+#endif
 
 	enum State {
 		Idle,

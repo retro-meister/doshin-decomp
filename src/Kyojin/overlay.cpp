@@ -272,7 +272,11 @@ inline void NiceMap::centerMark()
 
 static inline float length2D(Vector2& v)
 {
+#ifdef TARGET_PC
+	return std::sqrt(v.x * v.x + v.y * v.y);
+#else
 	return std::sqrtf(v.x * v.x + v.y * v.y);
+#endif
 }
 
 struct IconPosition : Vector3 {

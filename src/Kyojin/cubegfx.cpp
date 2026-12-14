@@ -1,5 +1,8 @@
 #include <string.h>
 
+#ifdef TARGET_PC
+#include <pc_gx.h>
+#endif
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include <dolphin/os.h>
@@ -95,7 +98,11 @@ inline void CubeTexture::finishLoad(char* name)
 	loading = false;
 }
 
+#ifdef TARGET_PC
+alignas(32) static u8 font1Tex[] = {
+#else
 static u8 font1Tex[] ATTRIBUTE_ALIGN(32) = {
+#endif
 	0, 32, 175, 48, 0, 0, 0, 1,
 	0, 0, 0, 12, 0, 0, 0, 20,
 	0, 0, 0, 0, 0, 64, 0, 128,
@@ -748,7 +755,11 @@ static u8 font1Tex[] ATTRIBUTE_ALIGN(32) = {
 };
 
 #ifdef VERSION_PAL
+#ifdef TARGET_PC
+alignas(32) static u8 ninLogo[] = {
+#else
 static u8 ninLogo[] ATTRIBUTE_ALIGN(32) = {
+#endif
 	0, 32, 175, 48, 0, 0, 0, 1,
 	0, 0, 0, 12, 0, 0, 0, 20,
 	0, 0, 0, 0, 0, 104, 1, 120,
@@ -3223,7 +3234,11 @@ GXRenderModeObj Pal574IntDfScale = {
 	{ 8, 8, 10, 12, 10, 8, 8 },
 };
 #else
+#ifdef TARGET_PC
+#include "jp_assets.h"
+#else
 #include "Kyojin/ninLogo.inc"
+#endif
 #endif
 
 CubeGfx cubeGfx;
@@ -3801,6 +3816,9 @@ void CubeGfx::loadTextures()
 void CubeGfx::init()
 {
 #ifdef VERSION_PAL
+#ifdef TARGET_PC
+	setRenderMode(3);
+#else
 	int mode;
 	switch (VIGetTvFormat()) {
 	case VI_NTSC:
@@ -3820,6 +3838,7 @@ void CubeGfx::init()
 		break;
 	}
 	setRenderMode(mode);
+#endif
 #else
 	setRenderMode(1);
 #endif
@@ -3827,7 +3846,9 @@ void CubeGfx::init()
 	GXInit(fifoBuf, 0x40000);
 	VISetPreRetraceCallback(VIPreCallback);
 	GXSetDrawSyncCallback(drawSyncCallback);
+#ifndef TARGET_PC
 	GXSetDrawDoneCallback(drawDoneCallback);
+#endif
 	int fbSize = ((u16)(renderMode.fbWidth + 15) & 0xFFF0) * renderMode.xfbHeight * 2;
 	frameBuffer[0] = new FrameBuffer(fbSize);
 	frameBuffer[1] = new FrameBuffer(fbSize);
@@ -4146,7 +4167,11 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetBlendMode(GX_BM_BLEND, GX_BL_ZERO, GX_BL_ZERO, GX_LO_CLEAR);
 		break;
 	case 12:
+#ifdef TARGET_PC
+		GXSetBlendMode(GX_BM_BLEND, GX_BL_INVDSTCLR, GX_BL_ZERO, GX_LO_COPY);
+#else
 		GXSetBlendMode(GX_BM_LOGIC, GX_BL_ONE, GX_BL_ZERO, GX_LO_XOR);
+#endif
 		break;
 	}
 	int mode = mat->mode;
@@ -4653,6 +4678,20 @@ void CubeGfx::useVtxBuffer(VtxBuffer* vb)
 		return;
 	}
 	GXClearVtxDesc();
+#ifdef TARGET_PC
+	const auto bind = [](GXAttr attr, const auto* data, const int& count, GXCompCnt components, GXCompType type) {
+		if (!data)
+			return;
+		GXSetArray(attr, data, count * sizeof(*data), sizeof(*data), true);
+		GXSetVtxAttrFmt(GX_VTXFMT1, attr, components, type, 0);
+		GXSetVtxDesc(attr, GX_INDEX16);
+	};
+	bind(GX_VA_POS, vb->pos, vb->numPos, GX_POS_XYZ, GX_F32);
+	bind(GX_VA_NRM, vb->normals, vb->numNormals, GX_NRM_XYZ, GX_F32);
+	bind(GX_VA_CLR0, vb->colours, vb->numColours, GX_CLR_RGBA, GX_RGBA8);
+	bind(GX_VA_CLR1, vb->colours2, vb->numColours2, GX_CLR_RGBA, GX_RGBA8);
+	bind(GX_VA_TEX0, vb->tex, vb->numTex, GX_TEX_ST, GX_F32);
+#else
 	if (vb->pos) {
 		DCFlushRange(vb->pos, vb->numPos * 12);
 		GXSetArray(GX_VA_POS, vb->pos, 12);
@@ -4683,6 +4722,7 @@ void CubeGfx::useVtxBuffer(VtxBuffer* vb)
 		GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
 		GXSetVtxDesc(GX_VA_TEX0, GX_INDEX16);
 	}
+#endif
 	curVtxBuf = vb;
 }
 
@@ -4756,6 +4796,9 @@ void CubeGfx::sendGeo(Geo* geo)
 						GXTexCoord1x16(v);
 					}
 				}
+#ifdef TARGET_PC
+				GXEnd();
+#endif
 			}
 		} else {
 			int cnt;
@@ -4778,6 +4821,9 @@ void CubeGfx::sendGeo(Geo* geo)
 						GXTexCoord1x16(*idx++);
 					}
 				}
+#ifdef TARGET_PC
+				GXEnd();
+#endif
 			}
 		}
 	} else {
@@ -4802,6 +4848,9 @@ void CubeGfx::sendGeo(Geo* geo)
 					GXTexCoord1x16(v);
 				}
 			}
+#ifdef TARGET_PC
+			GXEnd();
+#endif
 		} else {
 			GXBegin(prim, GX_VTXFMT1, geo->numIndices);
 			for (int i = 0; i < geo->numIndices; i++) {
@@ -4821,6 +4870,9 @@ void CubeGfx::sendGeo(Geo* geo)
 					GXTexCoord1x16(*idx++);
 				}
 			}
+#ifdef TARGET_PC
+			GXEnd();
+#endif
 		}
 	}
 }
@@ -5129,7 +5181,11 @@ void CubeGfx::setRenderMode(int mode)
 	switch (mode) {
 #ifdef VERSION_PAL
 	case 5:
+#ifdef TARGET_PC
+		renderMode = GXNtsc480IntDf;
+#else
 		renderMode = GXEurgb60Hz480IntDf;
+#endif
 		renderMode.viWidth = 660;
 		renderMode.viXOrigin = 30;
 		GXAdjustForOverscan(&renderMode, &renderMode, 0, 16);
@@ -5153,7 +5209,11 @@ void CubeGfx::setRenderMode(int mode)
 		GXAdjustForOverscan(&renderMode, &renderMode, 0, 16);
 		break;
 	case 2:
+#ifdef TARGET_PC
+		renderMode = GXNtsc480IntDf;
+#else
 		renderMode = GXNtsc480Prog;
+#endif
 		renderMode.viWidth = 660;
 		renderMode.viXOrigin = 30;
 		GXAdjustForOverscan(&renderMode, &renderMode, 0, 16);
@@ -5216,6 +5276,7 @@ void CubeGfx::endFrame()
 {
 	sys->resetTimer(2);
 	sys->startTimer(2);
+#ifndef TARGET_PC
 	retraceCount = 0;
 	while (dispFB != drawFB) {
 		bool aborted;
@@ -5237,6 +5298,7 @@ void CubeGfx::endFrame()
 		}
 		OSYieldThread();
 	}
+#endif
 	sys->stopTimer(2);
 	if (drawFB == frameBuffer[0]) {
 		drawFB = frameBuffer[1];
@@ -5254,8 +5316,13 @@ void CubeGfx::endFrame()
 		setZFunc(0);
 	}
 	GXCopyDisp(drawFB->ptr, GX_TRUE);
+#ifdef TARGET_PC
+	drawDoneCallback();
+	VIWaitForRetrace();
+#else
 	GXSetDrawDone();
 	GXFlush();
+#endif
 	drawing = false;
 }
 
@@ -5309,6 +5376,9 @@ void CubeGfx::primClr(Colour& col)
 
 void CubeGfx::endPrim()
 {
+#ifdef TARGET_PC
+	GXEnd();
+#endif
 }
 
 void CubeGfx::setCullMode(int mode)
@@ -5411,6 +5481,9 @@ void CubeGfx::drawString(char* str, float x, float y)
 		GXTexCoord2f32(u + du, v + dv);
 		GXPosition2f32(x, y + ch);
 		GXTexCoord2f32(u, v + dv);
+#ifdef TARGET_PC
+		GXEnd();
+#endif
 		x += cw;
 	}
 	curVtxBuf = 0;
@@ -5446,6 +5519,7 @@ void CubeGfx::printHangDiag()
 
 void CubeGfx::setHangDiag(bool enable)
 {
+#ifndef TARGET_PC
 	if (enable) {
 		GXSetGPMetric(GX_PERF0_NONE, GX_PERF1_NONE);
 		GXWGFifo.u8 = 0x61;
@@ -5466,6 +5540,7 @@ void CubeGfx::setHangDiag(bool enable)
 		GXWGFifo.u16 = 0x1006;
 		GXWGFifo.u32 = 0;
 	}
+#endif
 }
 
 void CubeShape::doTick()

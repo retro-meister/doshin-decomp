@@ -24,7 +24,11 @@ static inline float planarSquare(Vector3& a, Vector3& b)
 
 static inline float planarDistance(Vector3& a, Vector3& b)
 {
+#ifdef TARGET_PC
+	return std::sqrt(planarSquare(a, b));
+#else
 	return std::sqrtf(planarSquare(a, b));
+#endif
 }
 
 static inline bool nearDosh(Vector3& at)
@@ -412,7 +416,12 @@ void Bird::s_flyTree()
 	} else if (!tree->isGenki()) {
 		stateAnim.setState(&Bird::s_rndTree);
 	} else {
+#ifdef TARGET_PC
+		Vector3 target = tree->bushPos();
+		if (flyTo(target) < 50.0f) {
+#else
 		if (flyTo(tree->bushPos()) < 50.0f) {
+#endif
 			if (carriedFish) {
 #ifdef VERSION_PAL
 				deadFish = carriedFish->shapeId == 'fis0';

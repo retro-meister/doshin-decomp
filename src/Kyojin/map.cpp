@@ -60,7 +60,11 @@ Map::Map(int n, int s, Camera* cam)
 	max.z = half - 400;
 	stride = 1;
 	blockSize = grain * spacing / 8;
+#ifdef TARGET_PC
+	blockRadius = std::sqrt(2.0f * (blockSize / 2.0f * blockSize / 2.0f));
+#else
 	blockRadius = std::sqrtf(2.0f * (blockSize / 2.0f * blockSize / 2.0f));
+#endif
 	origin.x = -half;
 	origin.y = 0.0f;
 	origin.z = -half;
@@ -887,7 +891,11 @@ void Map::moveVertex(int i, float dy)
 				int dx2 = k * k;
 				int dz2 = j * j;
 				int d2 = dx2 + dz2;
+#ifdef TARGET_PC
+				float t = 1.0f - std::sqrt(static_cast<float>(d2)) / 3.0f;
+#else
 				float t = 1.0f - std::sqrtf(d2) / 3.0f;
+#endif
 				int vx = x + k;
 				int vz = z + j;
 				if (vx <= 6 || vx >= 250 || vz <= 6 || vz >= 250) {

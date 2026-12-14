@@ -184,7 +184,11 @@ void MonumentGameMode::drawInfo(Gfx& gfx, int index)
 	infoTexture->drawTile(gfx, &tile, 80, 50, 1.0f, 1.0f);
 }
 
+#ifdef TARGET_PC
+static inline void rotateAxis(Matrix& view, Vector3 axis, float angle)
+#else
 static inline void rotateAxis(Matrix& view, Vector3& axis, float angle)
+#endif
 {
 	Matrix rotation;
 	PSMTXRotAxisRad(rotation.m, &axis, angle);

@@ -63,7 +63,11 @@ static MsgIndex msgIndex[46] = {
 	{ 0, 0 },
 };
 #else
+#ifdef TARGET_PC
+#include "jp_assets.h"
+#else
 #include "errmsgTex.inc"
+#endif
 #endif
 
 Texture::Tile msgData[45] = {

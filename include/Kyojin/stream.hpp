@@ -97,9 +97,17 @@ public:
 	virtual void close() {}
 	virtual void flush() {}
 	virtual int getLength() { return 0; }
+#ifdef TARGET_PC
+	virtual void* getBuffer() { return nullptr; }
+#else
 	virtual int getBuffer() { return 0; }
+#endif
 	virtual void resetChecksum() { checksum = 0; }
+#ifdef TARGET_PC
+	virtual int getChecksum() { return ~checksum; }
+#else
 	virtual long getChecksum() { return ~checksum; }
+#endif
 	virtual bool newData(int) { return false; }
 	virtual int getPos();
 
@@ -109,7 +117,11 @@ public:
 	int bytesWritten;
 	int bytesRead;
 	int unused;
+#ifdef TARGET_PC
+	unsigned int checksum;
+#else
 	long checksum;
+#endif
 };
 
 #endif

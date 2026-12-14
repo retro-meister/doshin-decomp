@@ -44,7 +44,11 @@ static int _aramPtr = 0x4500;
 
 inline bool ARAMStream::newData(int bytes)
 {
+#ifdef TARGET_PC
+	memcpy(static_cast<u8*>(ARGetStorageAddress()) + base + position, buffer, bytes);
+#else
 	ARStartDMAWrite(reinterpret_cast<unsigned int>(buffer), base + position, bytes);
+#endif
 	position += bytes;
 	return position < length;
 }
@@ -59,10 +63,17 @@ inline int ARAMStream::getLength()
 	return 1024;
 }
 
+#ifdef TARGET_PC
+inline void* ARAMStream::getBuffer()
+{
+	return buffer;
+}
+#else
 inline int ARAMStream::getBuffer()
 {
 	return reinterpret_cast<int>(buffer);
 }
+#endif
 
 inline ARAMStream::ARAMStream(unsigned int address, unsigned int size)
 {
@@ -72,14 +83,22 @@ inline ARAMStream::ARAMStream(unsigned int address, unsigned int size)
 	buffer = new unsigned char[1024];
 }
 
+#ifdef TARGET_PC
+static void* sndAlloc(size_t size)
+#else
 static void* sndAlloc(unsigned long size)
+#endif
 {
 	return new unsigned char[size];
 }
 
 static void sndFree(void* ptr)
 {
+#ifdef TARGET_PC
+	delete[] static_cast<unsigned char*>(ptr);
+#else
 	::operator delete(ptr);
+#endif
 }
 
 inline void SndGroup::play(int vol, int balance)
@@ -265,7 +284,11 @@ static void checkSndStreamFile(FileStream* file);
 
 void SndStream::readCallback(int user)
 {
+#ifdef TARGET_PC
+	SndStream* s = &sndMgr->streams[user];
+#else
 	SndStream* s = reinterpret_cast<SndStream*>(user);
+#endif
 	switch (s->state) {
 	case HeaderPending: {
 #ifdef TARGET_PC
@@ -309,13 +332,24 @@ static inline SndStream::State streamState(const SndStream::State& state)
 	return state;
 }
 
+#ifdef TARGET_PC
+u32 SndStream::updateCallback(void*, u32 len1, void*, u32 len2, u32 user)
+{
+	SndStream* s = &sndMgr->streams[user];
+	u32 result = s->halfSamples;
+#else
 unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsigned long len2, unsigned long user)
 {
 	SndStream* s = reinterpret_cast<SndStream*>(user);
 	unsigned long result = s->halfSamples;
+#endif
 	if (!s->file)
 		return 0;
+#ifdef TARGET_PC
+	switch (s->state) {
+#else
 	switch (reinterpret_cast<SndStream*>(user)->state) {
+#endif
 	case BufferPending:
 		break;
 	case Draining:
@@ -391,7 +425,11 @@ void SndStream::init()
 	buf[bufLen + 1] = 0x69;
 	sys->getLog(0)->printf("init %d %d\n", bufLen, samples);
 	stream = sndStreamAllocEx(255, buf, samples, 0, 0, 64, 0, 0, 0, 0, streamFlags,
+#ifdef TARGET_PC
+	                          updateCallback, this - sndMgr->streams, 0);
+#else
 	                          updateCallback, reinterpret_cast<unsigned long>(this), 0);
+#endif
 	if (stream == SND_ID_ERROR)
 		sys->getLog(1)->printf("Cant alloc snd Stream");
 }
@@ -433,7 +471,11 @@ bool SndStream::open(char* filename, char* volumeName)
 	file = static_cast<FileStream*>(sys->openDVDFile(filename, 0));
 	sys->getLog(0)->printf("Stream open: %s %s\n", filename, file ? "OK" : "NG");
 	if (file) {
+#ifdef TARGET_PC
+		file->setCallback(readCallback, this - sndMgr->streams);
+#else
 		file->setCallback(readCallback, reinterpret_cast<int>(this));
+#endif
 		state = HeaderPending;
 		file->readBytesASync(0, header, 96);
 	} else {
@@ -479,7 +521,11 @@ void SndGroup::load(int group, int effect, char* name)
 	if (!sndPushGroup(project.buffer, groupID, sample, sampleDir.buffer, pool.buffer))
 #endif
 		sys->getLog(1)->printf("Unable to load sound group: %s", name);
+#ifdef TARGET_PC
+	delete[] sample;
+#else
 	::operator delete(sample);
+#endif
 	sys->useHeap(previousHeap);
 	aram = new ARAMStream(aramAddress, sampleBytes);
 	sequence = -1;

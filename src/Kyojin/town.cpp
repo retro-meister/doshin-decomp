@@ -201,7 +201,11 @@ float flagRot[] = {
 	-0.785398185f, 0.785398185f, 3.92699075f, 2.3561945f,
 };
 
+#ifdef TARGET_PC
+void Vector3::set(float fx, float fy, float fz)
+#else
 inline void Vector3::set(float fx, float fy, float fz)
+#endif
 {
 	x = fx;
 	y = fy;

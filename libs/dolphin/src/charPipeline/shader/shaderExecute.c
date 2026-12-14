@@ -494,7 +494,11 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 	u8 colorAccess[4] = { 99, 99, 99, 99 };
 	u8 alphaAccess[4] = { 99, 99, 99, 99 };
 
+#ifdef TARGET_PC
+	for (i = 0; i < 4; ++i) {
+#else
 	for (i = 0; i <= 4; ++i) {
+#endif
 		if (colors[i] != 0) {
 			colorAccess[i] = 0;
 		}
@@ -528,7 +532,11 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 			}
 		}
 	}
+#ifdef TARGET_PC
+	for (i = 0; i < 4; ++i) {
+#else
 	for (i = 0; i <= 4; ++i) {
+#endif
 		if (colorAccess[i] == 99) {
 			remap[0] = i;
 			colors[i] = 2;
@@ -538,7 +546,11 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 	if (i == 4) {
 		OSPanic("shaderExecute.c", 804, "Cannot find color output register");
 	}
+#ifdef TARGET_PC
+	for (i = 0; i < 4; ++i) {
+#else
 	for (i = 0; i <= 4; ++i) {
+#endif
 		if (alphaAccess[i] == 99) {
 			remap[4] = i + 4;
 			alphas[i] = 2;

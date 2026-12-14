@@ -25,8 +25,13 @@ extern "C" {
 		OSRestoreInterrupts(enabled);                                                          \
 	}
 
+#ifdef TARGET_PC
+alignas(32) static u8 Buffer[HIO_BUFFER_SIZE * 2];
+alignas(32) static u8 inBuffer[HIO_BUFFER_SIZE];
+#else
 static u8 Buffer[HIO_BUFFER_SIZE * 2] ATTRIBUTE_ALIGN(32);
 static u8 inBuffer[HIO_BUFFER_SIZE] ATTRIBUTE_ALIGN(32);
+#endif
 static u8* Current = Buffer;
 static u8* Pointer = Buffer;
 static volatile BOOL Ready = TRUE;

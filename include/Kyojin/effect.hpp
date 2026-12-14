@@ -10,7 +10,11 @@ class EffectObj;
 class EffectAnimator : public StateAnimator<EffectObj> {
 public:
 	EffectAnimator(EffectObj* owner) : StateAnimator<EffectObj>(owner) {}
+#ifdef TARGET_PC
+	virtual int getSeq(int anim) { return anim; }
+#else
 	virtual void* getSeq(int anim) { return (void*)anim; }
+#endif
 };
 
 class EffectObj : public Object {

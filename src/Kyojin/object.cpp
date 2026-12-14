@@ -129,7 +129,12 @@ void Object::moveTo(Vector3& p)
 
 void Object::moveTo(float x, float z)
 {
+#ifdef TARGET_PC
+	Vector3 destination(x, map->getHeight(pos.x, pos.z, 0), z);
+	moveTo(destination);
+#else
 	moveTo(Vector3(x, map->getHeight(pos.x, pos.z, 0), z));
+#endif
 }
 
 int ObjectMgr::collDetect(Object* obj, Object** hits, int max)
@@ -210,8 +215,10 @@ float Object::distFrom(Object* o)
 
 void ObjectMgr::update()
 {
+#ifndef TARGET_PC
 	char buf[32];
 	sprintf(buf, "Obj srch: %d, Coll chk: %d", searches, collChecks);
+#endif
 	searches = 0;
 	collChecks = 0;
 }

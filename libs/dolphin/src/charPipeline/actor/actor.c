@@ -320,8 +320,14 @@ static void InitActorWithLayout(Actor *actor, ActorLayout *layout)
 	actor->id = layout->id;
 	actor->layout = layout;
 	actor->boneCount = layout->boneCount;
+#ifdef TARGET_PC
+	Bone sample;
+	DSInitTree(&actor->skeleton, (Ptr)&sample, &sample.branch);
+	DSInitList(&actor->drawList, (Ptr)&sample, &sample.drawLink);
+#else
 	DSInitTree(&actor->skeleton, NULL, &((Bone *)0)->branch);
 	DSInitList(&actor->drawList, NULL, &((Bone *)0)->drawLink);
+#endif
 	actor->geometry = NULL;
 	if (layout->geometryName != NULL) {
 		actor->skinData = GEOGetPalette(&actor->geometry, layout->geometryName);

@@ -231,7 +231,11 @@ static inline void setGameBanner()
 }
 #endif
 
+#ifdef TARGET_PC
+extern "C" int doshin_main()
+#else
 int main()
+#endif
 {
 	CubeSys::init();
 	resetStats();
