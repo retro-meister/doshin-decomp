@@ -9,7 +9,7 @@ void Stream::skip(int count)
 	}
 }
 
-void Stream::getPos()
+int Stream::getPos()
 {
 	sys->getLog(1)->printf("Stream can`t getPos");
 }

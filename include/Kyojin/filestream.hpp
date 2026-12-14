@@ -22,11 +22,11 @@ public:
 		return count;
 	}
 	virtual void skip(int count) { position += count; }
-	virtual int eof() { return position >= length; }
+	virtual bool eof() { return position >= length; }
 	virtual void rewind() { position = 0; }
 	virtual int getLength() { return length - position; }
 	virtual int getBuffer() { return reinterpret_cast<int>(buffer + position); }
-	virtual void getPos() {}
+	virtual int getPos() { return position; }
 
 	void allocate(int bytes)
 	{
@@ -42,16 +42,30 @@ public:
 
 class FileStream : public Stream {
 public:
-	virtual int syncRead();
-	virtual bool checkRead();
-	virtual void writeBytes(int, void*, int);
-	virtual void readBytes(int, void*, int);
-	virtual bool readBytesASync(int, void*, int);
-	virtual void* getFileInfo();
-	virtual char* getFilename();
-	virtual void setCallback(void (*)(int), int);
+	virtual int read(void*, int);
+	virtual int write(void*, int);
+	virtual void skip(int);
+	virtual bool eof();
+	virtual void rewind();
+	virtual void flush();
+	virtual int getLength() = 0;
+	virtual int getPos() { return pos; }
+	virtual int syncRead() { return 0; }
+	virtual bool checkRead() { return false; }
+	virtual void writeBytes(int, void*, int) = 0;
+	virtual void readBytes(int, void*, int) = 0;
+	virtual bool readBytesASync(int, void*, int) { return false; }
+	virtual void* getFileInfo() = 0;
+	virtual char* getFilename() = 0;
+	virtual void setCallback(void (*)(int), int) {}
+
+	void init(int);
 
 	MemStream contents;
+	int pos;
+	int mode;
+	int readSize;
+	int writePos;
 };
 
 struct StreamError {
@@ -65,6 +79,14 @@ struct NoSpaceError : public StreamError {
 struct CorruptError : public StreamError {
 	CorruptError() {}
 	explicit CorruptError(int errorCode) { error = errorCode; }
+};
+struct NotReadyError : public StreamError {
+	NotReadyError() {}
+	explicit NotReadyError(int errorCode) { error = errorCode; }
+};
+struct NoFileError : public StreamError {
+	NoFileError() {}
+	explicit NoFileError(int errorCode) { error = errorCode; }
 };
 
 #endif

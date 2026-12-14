@@ -1,0 +1,392 @@
+#include <string.h>
+#include "Kyojin/sys.hpp"
+#include "Kyojin/filehandler.hpp"
+#include "Kyojin/filestream.hpp"
+#include "Kyojin/texture.hpp"
+#include "Kyojin/txtstream.hpp"
+
+Sys* sys;
+
+void FileHandler::init(char* name)
+{
+	filename = name;
+	numSections = 0;
+	comment1[0] = 0;
+	comment2[0] = 0;
+	iconTex = 0;
+	cardID = 0;
+}
+
+void FileHandler::addSection(int size)
+{
+	if (size & 0x1fff) {
+		sys->getLog(1)->printf("Bad section size");
+	}
+	if (numSections < 8) {
+		sectionSizes[numSections] = size;
+		sectionValid[numSections] = false;
+		numSections++;
+	}
+}
+
+void FileHandler::setBanner(char* c1, char* c2, Texture* tex)
+{
+	if (!(c1 && c2 && tex)) {
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 43, "c1 && c2 && tex");
+	}
+	strcpy(comment1, c1);
+	strcpy(comment2, c2);
+	iconTex = tex;
+}
+
+int FileHandler::getTotalSize()
+{
+	int total = 0;
+	for (int i = 0; i < numSections; i++) {
+		total += sectionSizes[i];
+	}
+	return total;
+}
+
+int FileHandler::getSectionSize(int sec)
+{
+	return sectionSizes[sec] - 4;
+}
+
+bool FileHandler::getSectionCheck(int sec)
+{
+	return sectionValid[sec];
+}
+
+bool FileHandler::erase()
+{
+	sys->deleteCardFile(filename);
+	for (int i = 0; i < 8; i++) {
+		sectionValid[i] = false;
+	}
+	return true;
+}
+
+int FileHandler::bannerSize()
+{
+	return 0x840;
+}
+
+void FileHandler::skipBanner(Stream& s)
+{
+	s.skip(0x840);
+}
+
+void FileHandler::writeBanner(Stream& s)
+{
+	char buf[64];
+	strcpy(buf, comment1);
+	strcpy(buf + 32, comment2);
+	s.write(buf, 64);
+	if (!iconTex) {
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 104, "iconTex");
+	}
+	iconTex->write(s);
+}
+
+bool FileHandler::exists()
+{
+	try {
+		Stream* s = sys->openCardFile(filename, 'r');
+		if (s) {
+			cardID = sys->getCardID(0);
+			s->close();
+			return true;
+		}
+	} catch (StreamError e) {
+		sys->getLog(0)->printf("Cardfile exists error: %d\n", e.error);
+	}
+	return false;
+}
+
+bool FileHandler::create()
+{
+	int total = 0;
+	for (int i = 0; i < numSections; i++) {
+		total += sectionSizes[i];
+	}
+	sys->getLog(0)->printf("Creating %s (%dk)\n", filename, total / 1024);
+	try {
+		int total2 = 0;
+		for (int i = 0; i < numSections; i++) {
+			total2 += sectionSizes[i];
+		}
+		Stream* s = sys->createCardFile(filename, total2);
+		if (s) {
+			cardID = sys->getCardID(0);
+			sys->setCardFileOffsets(0, 64);
+			for (int i = 0; i < numSections; i++) {
+				sys->getLog(0)->printf("Creating section %d of %s\n", i, filename);
+				s->resetChecksum();
+				int start = s->getPos();
+				if (i == 0) {
+					writeSection(*s, i);
+				}
+				int end = s->getPos();
+				int pad = sectionSizes[i] - 4 - (end - start);
+				if (pad < 0) {
+					sys->getLog(1)->printf("Section overflow: %d,%d", start, end);
+				}
+				while (pad--) {
+					s->writeByte(0);
+				}
+				int chk = s->getChecksum();
+				if (i != 0) {
+					chk = 0;
+				}
+				s->writeInt(chk);
+			}
+			s->close();
+			return true;
+		}
+		return false;
+	} catch (StreamError e) {
+		sys->getLog(0)->printf("Error (%d)\n", e.error);
+		return false;
+	}
+}
+
+bool FileHandler::loadSection(void* buf, int len, int sec)
+{
+	MemStream ms;
+	ms.buffer = (unsigned char*)buf;
+	ms.length = len;
+	ms.position = 0;
+	try {
+		readSection(ms, sec);
+		return true;
+	} catch (StreamError e) {
+		sys->getLog(1)->printf("RAM load error: %d\n", e.error);
+		return false;
+	}
+}
+
+bool FileHandler::saveSection(void* buf, int len, int sec)
+{
+	MemStream ms;
+	ms.buffer = (unsigned char*)buf;
+	ms.length = len;
+	ms.position = 0;
+	try {
+		writeSection(ms, sec);
+		return true;
+	} catch (StreamError e) {
+		sys->getLog(1)->printf("RAM save error: %d\n", e.error);
+		return false;
+	}
+}
+
+bool FileHandler::check()
+{
+	sys->getLog(0)->printf("File check\n");
+	try {
+		Stream* s = sys->openCardFile(filename, 'r');
+		if (s) {
+			cardID = sys->getCardID(0);
+			for (int i = 0; i < numSections; i++) {
+				s->resetChecksum();
+				int n = sectionSizes[i] - 4;
+				while (n--) {
+					s->readByte();
+				}
+				long calc = s->getChecksum();
+				int stored = s->readInt();
+				sectionValid[i] = (stored == calc);
+				sys->getLog(0)->printf("Section %d : ", i);
+				if (sectionValid[i]) {
+					sys->getLog(0)->printf("OK\n");
+				} else {
+					sys->getLog(0)->printf("BAD (%x/%x)\n", stored, calc);
+				}
+			}
+			s->close();
+			return sectionValid[0];
+		}
+	} catch (StreamError e) {
+		sys->getLog(0)->printf("Cardfile check error: %d\n", e.error);
+	}
+	return false;
+}
+
+bool FileHandler::loadSection(int sec)
+{
+	try {
+		Stream* s = sys->openCardFile(filename, 'r');
+		if (s) {
+			for (int i = 0; i < sec; i++) {
+				s->skip(sectionSizes[i]);
+			}
+			sys->getLog(0)->printf("Reading section %d from %s\n", sec, filename);
+			s->resetChecksum();
+			int start = s->getPos();
+			readSection(*s, sec);
+			int end = s->getPos();
+			s->skip(sectionSizes[sec] - 4 - (end - start));
+			s->getChecksum();
+			s->readInt();
+			s->close();
+			return true;
+		}
+	} catch (CorruptError e) {
+		sys->getLog(0)->printf("Corrupt/Out of date Data\n");
+	} catch (StreamError e) {
+		sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
+	}
+	return false;
+}
+
+bool FileHandler::saveSection(int sec)
+{
+	try {
+		Stream* s;
+		do {
+			s = sys->openCardFile(filename, 'w');
+		} while (!s);
+		for (int i = 0; i < sec; i++) {
+			s->skip(sectionSizes[i]);
+		}
+		sys->getLog(0)->printf("Writing section %d to %s\n", sec, filename);
+		s->resetChecksum();
+		int start = s->getPos();
+		writeSection(*s, sec);
+		int end = s->getPos();
+		int pad = sectionSizes[sec] - 4 - (end - start);
+		if (pad < 0) {
+			sys->getLog(1)->printf("Section overflow: %d,%d", start, end);
+		}
+		while (pad--) {
+			s->writeByte(0);
+		}
+		s->writeInt(s->getChecksum());
+		s->flush();
+		s->close();
+		sectionValid[sec] = true;
+		return true;
+	} catch (NoFileError& e) {
+		sys->getLog(0)->printf("No file.\n");
+	} catch (NoSpaceError e) {
+		sys->getLog(0)->printf("Card full\n");
+	} catch (NotReadyError e) {
+		sys->getLog(0)->printf("Insert card\n");
+	} catch (StreamError e) {
+		sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
+	}
+	return false;
+}
+
+void FileStream::init(int len)
+{
+	if (len) {
+		contents.allocate(len);
+	} else {
+		contents.buffer = 0;
+		contents.length = 0;
+		contents.position = 0;
+	}
+	mode = 0;
+	rewind();
+}
+
+void FileStream::rewind()
+{
+	contents.rewind();
+	pos = 0;
+	readSize = 0;
+	writePos = 0;
+}
+
+void FileStream::skip(int count)
+{
+	pos += count;
+	contents.rewind();
+	readSize = 0;
+	writePos += count;
+}
+
+bool FileStream::eof()
+{
+	return pos >= getLength();
+}
+
+int FileStream::read(void* dest, int count)
+{
+	if (!contents.length) {
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 385, "memBuf.len");
+	}
+	mode = 2;
+	unsigned char* p = (unsigned char*)dest;
+	int total = 0;
+	while (count) {
+		if (!readSize) {
+			if (eof()) {
+				return total;
+			}
+			contents.rewind();
+			readSize = getLength() - pos;
+			readSize = (readSize + 31) & ~31;
+			if (readSize > contents.length) {
+				readSize = contents.length;
+			}
+			readBytes(pos, contents.buffer, readSize);
+		}
+		int n = count;
+		if (contents.position + count > readSize) {
+			n = readSize - contents.position;
+		}
+		if (!n) {
+			return total;
+		}
+		contents.read(p, n);
+		addChecksum(p, n);
+		p += n;
+		pos += n;
+		count -= n;
+		total += n;
+		if (contents.eof()) {
+			readSize = 0;
+		}
+	}
+	mode = 0;
+	return total;
+}
+
+int FileStream::write(void* src, int count)
+{
+	if (!contents.length) {
+		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 430, "memBuf.len");
+	}
+	mode = 3;
+	unsigned char* p = (unsigned char*)src;
+	int total = 0;
+	while (count) {
+		int n = count;
+		if (contents.position + count > contents.length) {
+			n = contents.length - contents.position;
+		}
+		contents.write(p, n);
+		addChecksum(p, n);
+		count -= n;
+		pos += n;
+		p += n;
+		total += n;
+		if (contents.eof()) {
+			flush();
+		}
+	}
+	mode = 0;
+	return total;
+}
+
+void FileStream::flush()
+{
+	if (contents.position) {
+		writeBytes(writePos, contents.buffer, contents.position);
+		writePos += contents.position;
+		contents.rewind();
+	}
+}

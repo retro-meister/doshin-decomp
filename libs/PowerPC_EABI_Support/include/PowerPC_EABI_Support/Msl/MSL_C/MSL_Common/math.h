@@ -105,6 +105,8 @@ inline float fmodf(float x, float y)
 inline float atan2f(float y, float x) { return ::atan2((double)y, (double)x); }
 inline float sinf(float x) { return ::sin((double)x); }
 inline float cosf(float x) { return ::cos((double)x); }
+inline float sin(float x) { return ::sinf(x); }
+inline float cos(float x) { return ::cosf(x); }
 inline float tanf(float x) { return ::tan((double)x); }
 inline float powf(float e, float x) { return ::powf(e, x); }
 

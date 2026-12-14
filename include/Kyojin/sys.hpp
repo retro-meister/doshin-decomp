@@ -38,17 +38,17 @@ public:
 	virtual void checkHeaps() {}
 	virtual Window* openWindow(char*, char*, int, int, int, int);
 	virtual Stream* openDVDFile(char*, int);
-	virtual Stream* openCardFile(char*, int);
-	virtual Stream* createCardFile(char*, int);
+	virtual Stream* openCardFile(char*, int) { return 0; }
+	virtual Stream* createCardFile(char*, int) { return 0; }
 	virtual void* loadDVDFileASync(char*, char*);
 	virtual void* loadDVDFileSync(char*, char*);
 	virtual int formatCard(int);
-	virtual int deleteCardFile(char*);
+	virtual void deleteCardFile(char*) {}
 	virtual int renameCardFile(char*, char*);
-	virtual void setCardFileOffsets(int, int);
+	virtual void setCardFileOffsets(int, int) {}
 	virtual int getCardFreeBytes(int);
 	virtual int getCardFreeFiles(int);
-	virtual int getCardID(int);
+	virtual long long getCardID(int) { return 0; }
 	virtual int keyState(char);
 	virtual void update();
 	virtual void updateGame();

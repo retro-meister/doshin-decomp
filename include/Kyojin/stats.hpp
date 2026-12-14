@@ -16,6 +16,7 @@ public:
 	void bitOR(int, int);
 	int get(int);
 	void add(int, int);
+	int getLove(int idx) { return (&heightLove)[idx]; }
 	static Stats* getDay(int);
 
 	int counters[37];

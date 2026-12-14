@@ -52,7 +52,7 @@ public:
 		rewind();
 		skip(count);
 	}
-	virtual int eof() { return 0; }
+	virtual bool eof() { return false; }
 	virtual void rewind() {}
 	virtual void close() {}
 	virtual void flush() {}
@@ -61,7 +61,7 @@ public:
 	virtual void resetChecksum() { checksum = 0; }
 	virtual long getChecksum() { return ~checksum; }
 	virtual bool newData(int) { return false; }
-	virtual void getPos();
+	virtual int getPos();
 
 	void addChecksum(void* buf, int len);
 

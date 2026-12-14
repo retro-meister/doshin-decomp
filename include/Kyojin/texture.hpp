@@ -43,6 +43,7 @@ public:
 	void drawTile(Gfx&, Tile*, int, int, float, float);
 	void drawTile(Gfx&, int, int, int, float, float);
 	void drawCenter(Gfx&, int, int);
+	void setTiles(Tile* t) { tiles = t; }
 
 	int tile;
 	Tile* tiles;

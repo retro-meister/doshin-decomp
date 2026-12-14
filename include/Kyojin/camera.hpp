@@ -38,6 +38,19 @@ public:
 		PSMTXIdentity(view.m);
 		frustum(top, bottom, left, right, nearZ, farZ);
 	}
+	void setPersp(float f, float n, float far, float aspect)
+	{
+		fov = f;
+		nearZ = n;
+		farZ = far;
+		top = 0.5f * (aspect * 0.5f);
+		bottom = -0.5f * (aspect * 0.5f);
+		left = -0.5f;
+		right = 0.5f;
+		type = 0;
+		PSMTXIdentity(view.m);
+		frustum(top, bottom, left, right, nearZ, farZ);
+	}
 	void frustum(float t, float b, float l, float r, float n, float f)
 	{
 		C_MTXFrustum((Mtx44Ptr)proj.m, t, b, l, r, n, f);

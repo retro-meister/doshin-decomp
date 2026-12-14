@@ -25,6 +25,12 @@ public:
 		v.y = m[1][3];
 		v.z = m[2][3];
 	}
+	void getZ(Vector3& v)
+	{
+		v.x = m[2][0];
+		v.y = m[2][1];
+		v.z = m[2][2];
+	}
 
 	void identity() { PSMTXIdentity(m); }
 	void translate(const Vector3& v)

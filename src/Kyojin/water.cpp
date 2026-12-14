@@ -9,8 +9,9 @@
 #include "Kyojin/material.hpp"
 #include "Kyojin/matrix.hpp"
 
-static inline void drawWall(Gfx& gfx, float y, float h, float x1, float z1, float x0, float z0)
+static inline void drawWall(Gfx& gfx, float y, float x1, float z1, float x0, float z0)
 {
+	int h = -6000;
 	gfx.beginPrim(5, 3, 4);
 	gfx.primPos(x0, y, z0);
 	gfx.primTex(50.0f, 0.0f);
@@ -57,7 +58,9 @@ void Water::draw(Gfx& gfx)
 	mat.blend = 6;
 	mat.flags = 0;
 	Matrix* view = gfx.getViewMtx();
-	alphaF = 1.0f - std::fabs(view->m[2][1]);
+	Vector3 dir;
+	view->getZ(dir);
+	alphaF = 1.0f - std::fabs(dir.y);
 	alpha = 255.0f * alphaF;
 	if (alpha < 50) {
 		alpha = 50;
@@ -78,12 +81,11 @@ void Water::draw(Gfx& gfx)
 		wallMat.colour.set(100, 100, 0, 255);
 		wallMat.colour *= sun->light.colour;
 		gfx.useMaterial(&wallMat);
-		int top = -map->wallTop * 0.5f + 5.0f;
-		int depth = -6000;
-		drawWall(gfx, top, depth, map->min.x + 1.0f, map->min.z, map->min.x + 1.0f, map->max.z);
-		drawWall(gfx, top, depth, map->min.x, map->max.z - 1.0f, map->max.x, map->max.z - 1.0f);
-		drawWall(gfx, top, depth, map->max.x - 1.0f, map->max.z, map->max.x - 1.0f, map->min.z);
-		drawWall(gfx, top, depth, map->max.x, map->min.z + 1.0f, map->min.x, map->min.z + 1.0f);
+		int top = -map->wallTop / 2.0f + 5.0f;
+		drawWall(gfx, top, map->min.x + 1.0f, map->min.z, map->min.x + 1.0f, map->max.z);
+		drawWall(gfx, top, map->min.x, map->max.z - 1.0f, map->max.x, map->max.z - 1.0f);
+		drawWall(gfx, top, map->max.x - 1.0f, map->max.z, map->max.x - 1.0f, map->min.z);
+		drawWall(gfx, top, map->max.x, map->min.z + 1.0f, map->min.x, map->min.z + 1.0f);
 	}
 
 	if (doshCam->mode == -1 || doshCam->outside) {
@@ -93,14 +95,14 @@ void Water::draw(Gfx& gfx)
 		skirtMat.addTexture(gfx.waterTex, 3);
 		skirtMat.type = 2;
 		skirtMat.mode = 4;
-		skirtMat.setColour(sky->fogColour, 100);
+		skirtMat.colour = sky->fogColour;
+		skirtMat.colour.a = 100;
 		gfx.useMaterial(&skirtMat);
 		gfx.setCullMode(0);
-		int depth = -6000;
-		drawWall(gfx, level, depth, map->min.x, map->min.z, map->min.x, map->max.z);
-		drawWall(gfx, level, depth, map->min.x, map->max.z, map->max.x, map->max.z);
-		drawWall(gfx, level, depth, map->max.x, map->max.z, map->max.x, map->min.z);
-		drawWall(gfx, level, depth, map->max.x, map->min.z, map->min.x, map->min.z);
+		drawWall(gfx, level, map->min.x, map->min.z, map->min.x, map->max.z);
+		drawWall(gfx, level, map->min.x, map->max.z, map->max.x, map->max.z);
+		drawWall(gfx, level, map->max.x, map->max.z, map->max.x, map->min.z);
+		drawWall(gfx, level, map->max.x, map->min.z, map->min.x, map->min.z);
 		gfx.setCullMode(2);
 	}
 
