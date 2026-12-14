@@ -579,11 +579,11 @@ void Doshin::update()
 {
 	niceMap->addIcon(angry ? 1 : 0, pos, rotY);
 	int cameraMode = doshCam->currentMode;
-	if (cameraMode != 1 && cameraMode != 2 && cameraMode != 0) {
+	if (cameraMode != CAM_FOLLOW && cameraMode != CAM_GROW && cameraMode != CAM_INTRO) {
 		return;
 	}
 	if (sun->night && birdFlightMode != 3) {
-		doshCam->setMode(4, this);
+		doshCam->setMode(CAM_NIGHTFALL, this);
 		stateAnim.setState(&Doshin::s_die);
 	}
 	if (sun->lunchTime) {
@@ -1832,7 +1832,7 @@ void Doshin::s_growStart()
 	releaseHold(true);
 	stateAnim.play(41, 1.0f);
 	stateAnim.setNext(&Doshin::s_growLoop);
-	doshCam->setMode(2, this);
+	doshCam->setMode(CAM_GROW, this);
 }
 
 void Doshin::s_growLoop()

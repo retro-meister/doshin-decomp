@@ -148,7 +148,7 @@ void Human::scareCloseTo(Vector3& p, float radius, Object* o)
 float Human::applyForce(Vector3 f, Object* o)
 {
 	float force = Object::applyForce(f, o);
-	if (o->flags & OBJ_BURNING)
+	if (o->flags & OBJ_SHOCKWAVE)
 		safe = true;
 	if (action != 3) {
 		scare(o, force);
@@ -752,7 +752,7 @@ void Human::s_enterRocket()
 		if (walkTo(rocket, 1.0f, false) > 50.0f) {
 			playWalk(this);
 		} else {
-			flags &= ~OBJ_VISIBLE;
+			flags &= ~OBJ_ACTIVE;
 			stopWalk();
 		}
 	}

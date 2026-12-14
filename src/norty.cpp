@@ -27,7 +27,7 @@ Norty::Norty(int t, Town* h, Town* tg, Vector3& p) : Biped(t), stateAnim(this)
 	anim = &stateAnim;
 	mode = 2;
 	flags |= OBJ_SHADOW;
-	flags &= ~OBJ_DUST;
+	flags &= ~OBJ_LANDING_FX;
 	waitCount = 600;
 	stateAnim.setState(&Norty::s_wait);
 	timer = 5400;

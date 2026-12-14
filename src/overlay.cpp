@@ -184,7 +184,7 @@ void NiceMap::setMark(Object* obj, int msg)
 	if (state == 3 || state == 4) {
 		return;
 	}
-	if (!mark && doshCam->currentMode == 1) {
+	if (!mark && doshCam->currentMode == CAM_FOLLOW) {
 		clearMark();
 		markTime = 0;
 		mark = obj;

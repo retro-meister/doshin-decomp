@@ -143,7 +143,7 @@ FlockObj::FlockObj() : Object('fobj')
 	limitDistance = false;
 	maxDistance = 4000.0f;
 	flags &= ~OBJ_KILL_BELOW;
-	flags &= ~OBJ_VISIBLE;
+	flags &= ~OBJ_ACTIVE;
 }
 
 void FlockObj::turnTo(Vector3& target, float rate)
@@ -215,7 +215,7 @@ void FlockObj::update()
 					flockMgr->numCows--;
 					break;
 				}
-				flags &= ~OBJ_VISIBLE;
+				flags &= ~OBJ_ACTIVE;
 				stop();
 				map->removeObject(this);
 				type = 0;
@@ -562,7 +562,7 @@ void Bird::init(Vector3& position, int)
 	active = true;
 	timer = 0;
 	type = 'bird';
-	flags |= OBJ_VISIBLE;
+	flags |= OBJ_ACTIVE;
 	yOffset = 10.0f;
 	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	setShape(type, false);
@@ -599,7 +599,7 @@ void Fish::init(Vector3& position, int kind)
 {
 	active = true;
 	type = kind;
-	flags |= OBJ_VISIBLE;
+	flags |= OBJ_ACTIVE;
 #ifdef VERSION_PAL
 	const int fishModels = 6;
 	scale = 4.0f + (rand() & 127) / 127.0f;
@@ -869,7 +869,7 @@ void Cow::init(Vector3& position, int kind)
 		break;
 	}
 	flags |= OBJ_SAVED;
-	flags |= OBJ_VISIBLE;
+	flags |= OBJ_ACTIVE;
 	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	gravity = -0.8f;
 	moveTo(position);

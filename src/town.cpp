@@ -723,7 +723,7 @@ void Tree::update()
 	if (stage < 0) {
 		stateAnim.stop();
 		kill();
-		flags &= ~OBJ_VISIBLE;
+		flags &= ~OBJ_ACTIVE;
 	}
 }
 
@@ -789,12 +789,12 @@ Town::Town(int t) : Object(t)
 		flagObjects[i] = flag;
 		map->copyObjectParms(flag, 'fla1');
 		flag->yOffset = -400.0f;
-		flag->flags &= ~(OBJ_SHADOW | OBJ_DUST);
+		flag->flags &= ~(OBJ_SHADOW | OBJ_LANDING_FX);
 		flag->friction = 1.0f;
 		flag->flags2 = 0;
 		flag->viewDist = 10000.0f;
 	}
-	flags &= ~(OBJ_RIPPLES | OBJ_DUST);
+	flags &= ~(OBJ_RIPPLES | OBJ_LANDING_FX);
 }
 
 void Town::give(int feeling)
@@ -1434,7 +1434,7 @@ void Rocket::update()
 			}
 		}
 		if (timer > 3000) {
-			doshCam->setMode(13, this);
+			doshCam->setMode(CAM_ROCKET, this);
 		}
 		if (timer > 4200) {
 			currGameMode->procEvent(GAME_CREDITS);
@@ -1461,7 +1461,7 @@ Monument::Monument(int t) : WorkPlace(t)
 void Monument::procEvent(int event)
 {
 	switch (event) {
-	case EVT_MONUMENT_SHOWN:
+	case EVT_CAMERA_ARRIVED:
 		if (monumentType <= 16 && isBuilt()) {
 			int e = memCompNAs[monumentType];
 			if (e < 150) {
@@ -1544,7 +1544,7 @@ void Monument::buildChange()
 			town->forceRefresh = true;
 		}
 		if (monumentType == 16) {
-			doshCam->setMode(11, this);
+			doshCam->setMode(CAM_MONUMENT, this);
 		}
 		break;
 	case 1:
@@ -1739,7 +1739,7 @@ float WorkPlace::applyForce(Vector3 force, Object* obj)
 {
 	float strength = Object::applyForce(force, obj);
 	if (strength > 5.0f) {
-		destroy(obj->isType("dos1|shck"), true, obj->flags & OBJ_BURNING);
+		destroy(obj->isType("dos1|shck"), true, obj->flags & OBJ_SHOCKWAVE);
 	}
 	return strength;
 }
@@ -1889,7 +1889,7 @@ void WorkPlace::update()
 				constructionFrames++;
 			}
 		} else {
-			flags &= ~(OBJ_SAVED | OBJ_RIPPLES | OBJ_DUST);
+			flags &= ~(OBJ_SAVED | OBJ_RIPPLES | OBJ_LANDING_FX);
 			if (progress < -1000) {
 				releaseBuildShapes(this);
 				Object::kill();

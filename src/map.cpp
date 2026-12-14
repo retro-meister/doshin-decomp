@@ -186,7 +186,7 @@ Object* Map::createObject(int id, float x, float z)
 	case 'tr4*':
 	case 'tre*':
 		obj = new Tree(id);
-		obj->flags |= OBJ_SHADOW | OBJ_SHADOW_TEXTURED;
+		obj->flags |= OBJ_SHADOW | OBJ_SHADOW_ALPHA;
 		break;
 	case 'flo*':
 		if (id == 'flo3') {
@@ -1476,7 +1476,7 @@ void Map::draw(Gfx& gfx)
 		if (blocks[k].visible) {
 			for (Object* o = blocks[k].objects; o; o = o->mapNext) {
 				if (o->flags & OBJ_SORTED) {
-					if ((o->flags & OBJ_VISIBLE) && surface.numObjects < surface.capacity) {
+					if ((o->flags & OBJ_ACTIVE) && surface.numObjects < surface.capacity) {
 						surface.objects[surface.numObjects++] = o;
 					}
 				} else {

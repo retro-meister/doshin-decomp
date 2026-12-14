@@ -86,7 +86,7 @@ Object::Object(int t)
 	onGround = true;
 	inWater = false;
 	blockActive = true;
-	flags = OBJ_VISIBLE | OBJ_GROUND | OBJ_RIPPLES | OBJ_DUST | OBJ_KILL_BELOW;
+	flags = OBJ_ACTIVE | OBJ_GROUND | OBJ_RIPPLES | OBJ_LANDING_FX | OBJ_KILL_BELOW;
 	held = false;
 	rotX = 0.0f;
 	rotY = 0.0f;
@@ -354,7 +354,7 @@ Object* ObjectMgr::findClosest(Vector3& p, float r, unsigned int type, Object* e
 	r *= r;
 	for (int i = 0; i < num; i++) {
 		for (Object* o = list[i]; o; o = o->mapNext) {
-			if (type == (o->type & mask) && o != excl && (o->flags & OBJ_VISIBLE)) {
+			if (type == (o->type & mask) && o != excl && (o->flags & OBJ_ACTIVE)) {
 				d = squareDistXZ(o->pos, p);
 				if (d < r) {
 					r = d;
@@ -383,7 +383,7 @@ int ObjectMgr::findClosest(Vector3& p, float r, char* types, Object** out, int m
 		searches++;
 		for (int i = 0; i < num; i++) {
 			for (Object* o = list[i]; o; o = o->mapNext) {
-				if (type == (o->type & mask) && (o->flags & OBJ_VISIBLE)) {
+				if (type == (o->type & mask) && (o->flags & OBJ_ACTIVE)) {
 					float d = squareDistXZ(o->pos, p);
 					if (d < r && n < max) {
 						out[n++] = o;
@@ -497,7 +497,7 @@ bool Object::onScreen(Gfx& g)
 void Object::draw(Gfx& g)
 {
 	flags &= ~OBJ_ON_SCREEN;
-	if ((flags & OBJ_VISIBLE) && onScreen(g)) {
+	if ((flags & OBJ_ACTIVE) && onScreen(g)) {
 		flags |= OBJ_ON_SCREEN;
 		if ((flags & OBJ_SHADOW) && dist < 4000.0f) {
 			shadMgr->addShadow(this);
@@ -630,7 +630,7 @@ void Object::checkRipple()
 
 void Object::hitGround()
 {
-	if ((flags & OBJ_DUST) && (flags & OBJ_ON_SCREEN) && pos.y > water->level && vel.y < -5.0f) {
+	if ((flags & OBJ_LANDING_FX) && (flags & OBJ_ON_SCREEN) && pos.y > water->level && vel.y < -5.0f) {
 		float s = (-vel.y * viewDist) / 100.0f;
 		if (s > 5.0f) {
 			if (s > 10.0f) {
@@ -719,7 +719,7 @@ void Object::update()
 		}
 		inWater = pos.y <= water->level;
 		if (flags & OBJ_GROUND) {
-			if (flags & OBJ_FLOATS) {
+			if (flags & OBJ_RIDES_SURFACE) {
 				if (inWater) {
 					pos.y = water->level;
 				}

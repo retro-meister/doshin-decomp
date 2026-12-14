@@ -50,7 +50,7 @@ Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(th
 	vel.z = 1.0f;
 	viewDist = 3000.0f;
 	radius = 2000.0f;
-	flags |= OBJ_SORTED | OBJ_FLOATS;
+	flags |= OBJ_SORTED | OBJ_RIDES_SURFACE;
 	friction2 = 0.0f;
 	friction = 0.05f;
 	shape->material = &mat;
@@ -79,7 +79,7 @@ float Tornado::applyForce(Vector3 force, Object* other)
 
 void Tornado::s_wait()
 {
-	flags &= ~OBJ_VISIBLE;
+	flags &= ~OBJ_ACTIVE;
 	if (wait) {
 		wait--;
 	}
@@ -90,7 +90,7 @@ void Tornado::s_wait()
 
 void Tornado::s_appear()
 {
-	flags |= OBJ_VISIBLE;
+	flags |= OBJ_ACTIVE;
 	stateAnim.play(0, 1.0f);
 	stateAnim.setNext(&Tornado::s_doit);
 }
@@ -194,7 +194,7 @@ void Tornado::s_dead()
 		town = 0;
 	}
 	sndMgr->stopFX(0x92);
-	flags &= ~OBJ_VISIBLE;
+	flags &= ~OBJ_ACTIVE;
 	kill();
 	sun->visible = false;
 	stateAnim.setState(0);
@@ -247,7 +247,7 @@ void RainCloud::s_die()
 void RainCloud::s_dead()
 {
 	active = false;
-	flags &= ~OBJ_VISIBLE;
+	flags &= ~OBJ_ACTIVE;
 	stateAnim.stop();
 }
 
@@ -267,7 +267,7 @@ Rain::Rain(Town* origin, Vector3& position) : Object('disR')
 	pos = position;
 	friction2 = 0.0f;
 	friction = 0.05f;
-	flags &= ~(OBJ_RIPPLES | OBJ_DUST);
+	flags &= ~(OBJ_RIPPLES | OBJ_LANDING_FX);
 	damage = 0;
 	lifetime = 0;
 	for (int i = 0; i < 10; i++) {
@@ -599,7 +599,7 @@ void Rock::s_die()
 void Rock::s_dead()
 {
 	kill();
-	flags &= ~OBJ_VISIBLE;
+	flags &= ~OBJ_ACTIVE;
 }
 
 static inline void rotateRock(Matrix& mtx, Quaternion& rotation)

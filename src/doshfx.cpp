@@ -22,7 +22,7 @@ DoshCamera::DoshCamera()
 	wantedPitch = pitch = 0.0f;
 	wantedYaw = yaw = 3.1415927f;
 	wantedDistance = distance = 1000.0f;
-	defaultMode = currentMode = 1;
+	defaultMode = currentMode = CAM_FOLLOW;
 	holdFrames = townIndex = 0;
 	sweep = tilt = sweepSpeed = 0.0f;
 	subject = defaultFocus = 0;
@@ -45,7 +45,7 @@ void DoshCamera::setMode(int nextMode, Object* nextFocus)
 		currentMode = nextMode;
 		subject = nextFocus;
 		modeFrames = 0;
-		if (currentMode == 5) {
+		if (currentMode == CAM_TOWN_TOUR) {
 			townCount = objMgr->find('Town', towns, 32);
 		}
 	}
@@ -109,7 +109,7 @@ void DoshCamera::update()
 	char padView[4];
 	modeFrames++;
 	switch (currentMode) {
-	case 0:
+	case CAM_INTRO:
 		if (holdFrames++ > 2400) {
 			resetMode(this);
 		}
@@ -117,7 +117,7 @@ void DoshCamera::update()
 		eye = pos;
 		look.y += 100.0f;
 		break;
-	case 1: {
+	case CAM_FOLLOW: {
 		Controller* pad = sys->getController(0);
 		int held = pad->held;
 		if (fabs((double)pad->subStickX) > 20.0) {
@@ -175,7 +175,7 @@ void DoshCamera::update()
 		}
 		break;
 	}
-	case 2: {
+	case CAM_GROW: {
 		eye = subject->pos;
 		forward = subject->front;
 		forward.scale(150.0f * subject->scale);
@@ -189,7 +189,7 @@ void DoshCamera::update()
 		}
 		break;
 	}
-	case 4:
+	case CAM_NIGHTFALL:
 		eye = subject->pos;
 		eye.x += 200.0f * subject->scale;
 		eye.z += 10.0f * subject->scale;
@@ -202,7 +202,7 @@ void DoshCamera::update()
 		if (holdFrames++ == 1800) {
 			statsPage->startAuto();
 			if (objMgr->find('Town', (Object*)0)) {
-				setMode(5, 0);
+				setMode(CAM_TOWN_TOUR, 0);
 			}
 		} else {
 			sweep += 0.5;
@@ -251,7 +251,7 @@ void DoshCamera::update()
 		}
 		break;
 	}
-	case 13:
+	case CAM_ROCKET:
 		eye = subject->pos;
 		look = subject->pos;
 		eye.z += 300.0f;
@@ -294,7 +294,7 @@ void DoshCamera::update()
 		}
 		break;
 	}
-	case 5:
+	case CAM_TOWN_TOUR:
 		if (townCount) {
 			if (holdFrames++ > 1200) {
 				sweep = tilt = 0.0f;
@@ -324,13 +324,13 @@ void DoshCamera::update()
 			eye += look;
 		}
 		break;
-	case 9:
+	case CAM_ZOOM_WAIT:
 		if (modeFrames > 100) {
-			setMode(10, subject);
+			setMode(CAM_ZOOM_IN, subject);
 		}
 		break;
-	case 10:
-	case 11:
+	case CAM_ZOOM_IN:
+	case CAM_MONUMENT:
 		look = subject->pos;
 		eye = look;
 		eye.y += 17000.0f + sweep;
@@ -352,9 +352,9 @@ void DoshCamera::update()
 			sweep -= 60.0f;
 		}
 		if (modeFrames > 180) {
-			subject->procEvent(EVT_MONUMENT_SHOWN);
+			subject->procEvent(EVT_CAMERA_ARRIVED);
 		}
-		if (currentMode == 11) {
+		if (currentMode == CAM_MONUMENT) {
 			if (modeFrames > 1200) {
 				currGameMode->procEvent(GAME_END_DAY);
 			}
@@ -428,7 +428,7 @@ void SmokeInst::init(Vector3& p, int frames, int type)
 	lifetime = frames;
 	flags |= OBJ_SORTED;
 	style = type;
-	flags |= OBJ_VISIBLE;
+	flags |= OBJ_ACTIVE;
 	age = 0;
 	submerged = false;
 	windAngle = (float)(rand() & 4095) * 0.0015339807878856412;
@@ -475,7 +475,7 @@ void SmokeInst::update()
 	}
 	lifetime--;
 	if (!lifetime) {
-		flags &= ~OBJ_VISIBLE;
+		flags &= ~OBJ_ACTIVE;
 	}
 	map->updateObject(this);
 	age++;
@@ -672,7 +672,7 @@ DoshShock::DoshShock(float r) : Object('shck')
 	flags2 = 0;
 	life = 180;
 	viewDist = 1000.0f;
-	flags |= OBJ_SORTED | OBJ_BURNING;
+	flags |= OBJ_SORTED | OBJ_SHOCKWAVE;
 	frame = 0;
 	scale = 0.0f;
 	extraParticles = true;

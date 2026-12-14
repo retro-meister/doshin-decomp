@@ -13,7 +13,7 @@ enum ObjectEvent {
 	EVT_FIRE = 3,
 	EVT_SAVE = 4,
 	EVT_TREE_DIE = 6,
-	EVT_MONUMENT_SHOWN = 7,
+	EVT_CAMERA_ARRIVED = 7,
 	EVT_EARTHQUAKE = 8,
 };
 

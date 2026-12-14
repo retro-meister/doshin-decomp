@@ -694,9 +694,9 @@ bool MainGameMode::initMap(int mode)
 	doshCam->pos.z -= 100;
 	doshCam->pos.y += 100;
 	lookAtDosh(*doshCam);
-	doshCam->setDefaultMode(1, dosh);
+	doshCam->setDefaultMode(CAM_FOLLOW, dosh);
 	if (mapID == 1 && !stats->get(33) && stats->get(36) == 1) {
-		doshCam->setMode(0, dosh);
+		doshCam->setMode(CAM_INTRO, dosh);
 	}
 	sys->startMemTrack(6);
 	Cloud::loadTextures(sys->getGfx());
@@ -975,9 +975,9 @@ int MainGameMode::go()
 		Controller* pad = sys->getController(0);
 		if (!overlay->current) {
 #ifdef VERSION_PAL
-			if (doshCam->currentMode == 1 && !dosh->slowTime()) {
+			if (doshCam->currentMode == CAM_FOLLOW && !dosh->slowTime()) {
 #else
-			if (doshCam->currentMode == 1) {
+			if (doshCam->currentMode == CAM_FOLLOW) {
 #endif
 				if (!paused && canPause) {
 					sndMgr->restart();
@@ -1007,7 +1007,7 @@ int MainGameMode::go()
 						niceMap->zooming = true;
 						sndMgr->restart();
 						if (niceMap->mark) {
-							doshCam->setMode(9, niceMap->mark);
+							doshCam->setMode(CAM_ZOOM_WAIT, niceMap->mark);
 						}
 						break;
 					case 1:

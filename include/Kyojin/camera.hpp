@@ -80,6 +80,18 @@ public:
 	}
 };
 
+enum CameraMode {
+	CAM_INTRO = 0,
+	CAM_FOLLOW = 1,
+	CAM_GROW = 2,
+	CAM_NIGHTFALL = 4,
+	CAM_TOWN_TOUR = 5,
+	CAM_ZOOM_WAIT = 9,
+	CAM_ZOOM_IN = 10,
+	CAM_MONUMENT = 11,
+	CAM_ROCKET = 13,
+};
+
 class DoshCamera : public Camera {
 public:
 	DoshCamera();

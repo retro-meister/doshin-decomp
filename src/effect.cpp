@@ -55,7 +55,7 @@ EffectObj::EffectObj() : Object('fxob'), mAnim(this)
 	collisionMask = 0;
 	flags2 = 0;
 	flags &= ~OBJ_KILL_BELOW;
-	flags &= ~OBJ_VISIBLE;
+	flags &= ~OBJ_ACTIVE;
 	anim = &mAnim;
 }
 
@@ -63,7 +63,7 @@ void EffectObj::go(int type, Vector3& p, float size, int owner)
 {
 	float speed;
 
-	flags |= OBJ_VISIBLE;
+	flags |= OBJ_ACTIVE;
 	mOwnerId = owner;
 	pos = p;
 	mType = type;
@@ -71,7 +71,7 @@ void EffectObj::go(int type, Vector3& p, float size, int owner)
 	radius = 1000.0f;
 	gravity = 0.0f;
 	flags &= ~(OBJ_BILLBOARD | OBJ_BILLBOARD_Y);
-	flags &= ~(OBJ_RIPPLES | OBJ_DUST);
+	flags &= ~(OBJ_RIPPLES | OBJ_LANDING_FX);
 	flags |= OBJ_SORTED;
 	mFade = 0;
 	mGrow = 0.0f;
