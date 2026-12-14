@@ -20,6 +20,10 @@ public:
 	void updateObject(Object*);
 	int getObjectSearch(Vector3&, float, Object**);
 	bool inWater(float, float);
+	int getVertex(float, float);
+	void moveVertex(float, float, float);
+	void colourVertex(int, int, int, int);
+	Object* createObject(int, float, float);
 
 	char pad0[0xc1c];
 	Texture* skirtTex;

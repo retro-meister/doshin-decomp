@@ -120,7 +120,7 @@ FlockObj* FlockMgr::add(int kind, Vector3& position)
 	return 0;
 }
 
-inline FlockObj::FlockObj() : Object('fobj')
+FlockObj::FlockObj() : Object('fobj')
 {
 	viewDist = 1.0f;
 	active = false;

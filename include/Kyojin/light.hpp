@@ -27,6 +27,7 @@ public:
 class LightMgr : public Node {
 public:
 	Light* getClosest(Vector3&);
+	void addLight(Light*);
 };
 
 extern LightMgr* lightMgr;
