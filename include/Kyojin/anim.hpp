@@ -9,7 +9,7 @@ public:
 	int mNumFrames;
 
 	Animator();
-	virtual void* getSeq(int) { return 0; }
+	virtual void* getSeq(int anim) { return (void*)anim; }
 	virtual int getNumFrames(int) { return 0; }
 	virtual void update();
 	virtual void stop();
