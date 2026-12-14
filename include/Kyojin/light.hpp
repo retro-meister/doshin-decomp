@@ -21,7 +21,7 @@ public:
 	float _64;
 	float _68;
 	float _6C;
-	int pad70;
+	float _70;
 };
 
 class LightMgr : public Node {

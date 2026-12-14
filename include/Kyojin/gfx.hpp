@@ -113,7 +113,9 @@ public:
 
 	float width;
 	float height;
-	char padC[24];
+	Texture* waterTexSrc;
+	Texture* waterTex;
+	char pad14[16];
 	Texture* cardIcon;
 	char pad28[8];
 	Material* material;

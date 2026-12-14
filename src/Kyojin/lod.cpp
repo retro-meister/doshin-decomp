@@ -7,7 +7,6 @@
 #include "Kyojin/light.hpp"
 #include "Kyojin/sys.hpp"
 
-extern Camera* doshCam;
 
 LODMgr::LODMgr()
 {

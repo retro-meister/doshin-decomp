@@ -11,7 +11,6 @@
 #include <musyx/musyx.h>
 #include <string.h>
 
-extern Camera* doshCam;
 
 struct DSPHeader {
 	unsigned int sampleCount;

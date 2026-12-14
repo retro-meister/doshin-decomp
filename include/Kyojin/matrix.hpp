@@ -14,6 +14,19 @@ public:
 		v.z = m[2][3];
 	}
 
+	void identity() { PSMTXIdentity(m); }
+	void translate(const Vector3& v)
+	{
+		Matrix tmp;
+		PSMTXTrans(tmp.m, v.x, v.y, v.z);
+		PSMTXConcat(m, tmp.m, m);
+	}
+	void translate(float x, float y, float z)
+	{
+		Matrix tmp;
+		PSMTXTrans(tmp.m, x, y, z);
+		PSMTXConcat(m, tmp.m, m);
+	}
 	void lookAt(Vector3& eye, Vector3& target)
 	{
 		Vector3 up;
