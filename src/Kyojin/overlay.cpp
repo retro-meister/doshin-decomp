@@ -218,6 +218,11 @@ void NiceMap::switched()
 
 void NiceMap::update() {}
 
+static inline int halfWidth(Texture::Tile& tile)
+{
+	return tile.getWidth() / 2;
+}
+
 void NiceMap::drawMsg(Gfx& gfx, int msg, int x, int y)
 {
 	Texture::Tile* tiles;
@@ -226,7 +231,7 @@ void NiceMap::drawMsg(Gfx& gfx, int msg, int x, int y)
 	} else {
 		tiles = msgTilesEN;
 	}
-	x -= tiles[message].getWidth() / 2;
+	x -= halfWidth(tiles[message]);
 	gfx.useMaterial(&msgMat);
 	msgTex->drawTile(gfx, &tiles[msg], x, y, 1, 1);
 }
@@ -265,6 +270,10 @@ static inline float length2D(Vector2& v)
 	return std::sqrtf(v.x * v.x + v.y * v.y);
 }
 
+struct IconPosition : Vector3 {
+	IconPosition(float x, float y) { set(x, y, 0); }
+};
+
 static inline void drawMapIcon(NiceMap& hud, Gfx& gfx, int tile, Vector3& pos, float a)
 {
 	Vector2 p = hud.mapPos(pos);
@@ -276,12 +285,10 @@ static inline void drawMapIcon(NiceMap& hud, Gfx& gfx, int tile, Vector3& pos, f
 	if (a == 0.0f) {
 		hud.iconsTex->drawTile(gfx, &NiceMap::icoTiles[tile], p.x + off, p.y + off, s, s);
 	} else {
+		float x = p.x;
 		Matrix m;
-		Vector2 screen = p;
-		Vector3 t;
 		m.identity();
-		t.set(screen.x, screen.y, 0);
-		m.translate(t);
+		m.translate(IconPosition(x, p.y));
 		m.rotate('z', PI - a);
 		gfx.loadMatrix(&m, true);
 		hud.iconsTex->drawTile(gfx, &NiceMap::icoTiles[tile], off, off, s, s);
@@ -289,12 +296,16 @@ static inline void drawMapIcon(NiceMap& hud, Gfx& gfx, int tile, Vector3& pos, f
 	}
 }
 
+static inline bool isHidden(Object* obj)
+{
+	return obj->hidden;
+}
+
 void NiceMap::draw(Gfx& gfx)
 {
-	char pad[1];
 	if (mark && !paused) {
 		markTime++;
-		if ((markTime > 900 || mark->hidden) && state != 3 && state != 4) {
+		if ((markTime > 900 || isHidden(mark)) && state != 3 && state != 4) {
 			clearMark();
 		}
 	}
