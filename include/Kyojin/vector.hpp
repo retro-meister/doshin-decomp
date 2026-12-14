@@ -13,6 +13,20 @@ public:
 		z = fz;
 	}
 	void set(float, float, float);
+	float length() { return PSVECMag(this); }
+	float dot(Vector3& v) { return PSVECDotProduct(this, &v); }
+	Vector3 operator+(Vector3& v)
+	{
+		Vector3 r = *this;
+		PSVECAdd(&r, &v, &r);
+		return r;
+	}
+	Vector3 operator*(float s)
+	{
+		Vector3 r = *this;
+		PSVECScale(&r, &r, s);
+		return r;
+	}
 	void scale(float s) { PSVECScale(this, this, s); }
 	void operator+=(Vector3& v) { PSVECAdd(this, &v, this); }
 	void operator-=(Vector3& v) { PSVECSubtract(this, &v, this); }

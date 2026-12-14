@@ -7,6 +7,18 @@ class Matrix {
 public:
 	Mtx m;
 
+	void getXAxis(Vector3& v)
+	{
+		v.x = m[0][0];
+		v.y = m[0][1];
+		v.z = m[0][2];
+	}
+	void getZAxis(Vector3& v)
+	{
+		v.x = m[2][0];
+		v.y = m[2][1];
+		v.z = m[2][2];
+	}
 	void getPos(Vector3& v)
 	{
 		v.x = m[0][3];

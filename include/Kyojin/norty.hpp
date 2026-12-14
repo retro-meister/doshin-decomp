@@ -24,15 +24,14 @@ public:
 
 	void dropTree()
 	{
-		if (tree) {
-			tree->flags2 &= ~0x8000;
-			tree->drop();
-			tree->held = false;
-			tree = 0;
+		if (heldObj) {
+			heldObj->flags2 &= ~0x8000;
+			heldObj->drop();
+			heldObj->held = false;
+			heldObj = 0;
 		}
 	}
 
-	Object* tree;
 	Town* home;
 	Town* target;
 	StateAnimator<Norty> stateAnim;

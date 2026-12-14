@@ -79,8 +79,8 @@ void Norty::update()
 		}
 		vel.y += 15.0f;
 	}
-	if (tree) {
-		tree->checkMagic();
+	if (heldObj) {
+		heldObj->checkMagic();
 		doShapeTick();
 		shape->buildMatrices(&mtx);
 		char buf[32];
@@ -91,7 +91,7 @@ void Norty::update()
 		holdPos = a;
 		holdPos += b;
 		holdPos.scale(0.5f);
-		tree->pos = holdPos;
+		heldObj->pos = holdPos;
 	}
 	Human::scareCloseTo(pos, 500.0f, this);
 	quiet = false;
@@ -142,11 +142,11 @@ void Norty::s_pickup()
 		pos.y = groundY;
 		stateAnim.play(4, 1.0f);
 		stateAnim.setNext(&Norty::s_returnTree);
-		if (stateAnim.mFrame > 50.0f && !tree) {
+		if (stateAnim.mFrame > 50.0f && !heldObj) {
 			Object* t = objMgr->findClosest(pos, 300.0f, 'tr**', 0);
 			if (t && !t->held && t->onGround && t->pickup()) {
-				tree = t;
-				tree->held = true;
+				heldObj = t;
+				heldObj->held = true;
 				t->flags2 |= 0x8000;
 				seed = rand();
 			}
@@ -166,7 +166,7 @@ void Norty::s_drop()
 
 void Norty::s_returnTree()
 {
-	if (!tree) {
+	if (!heldObj) {
 		stateAnim.setState(&Norty::s_findTree);
 	} else {
 		stateAnim.play(2, 1.0f);
