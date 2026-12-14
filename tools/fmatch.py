@@ -34,9 +34,9 @@ def data_symbols(obj: Path):
     return out
 
 
-def const_values(obj: Path):
+def const_values(obj: Path, secs=(".sdata2",)):
     vals = {}
-    for sec in (".sdata2",):
+    for sec in secs:
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "s.bin"
             subprocess.run([str(OBJDUMP).replace("objdump", "objcopy"), "-O", "binary", f"--only-section={sec}", str(obj), str(out)],
@@ -109,6 +109,14 @@ def score_all(target_obj: Path, a):
             for _, n, _ in targets:
                 if n in names:
                     ours[n] = disasm(out, n)
+            data_secs = (".rodata", ".data", ".sdata", ".sdata2")
+            want, have = const_values(target_obj, data_secs), const_values(out, data_secs)
+            for sec in data_secs:
+                k = sec.lstrip(".")
+                w, h = want.get(k, b"").rstrip(b"\0"), have.get(k, b"").rstrip(b"\0")
+                if w != h:
+                    i = next((j for j in range(min(len(w), len(h))) if w[j] != h[j]), min(len(w), len(h)))
+                    print(f"DATA MISMATCH {sec}+0x{i:x}: want {w[i:i+16]!r} have {h[i:i+16]!r} (size 0x{len(w):x} vs 0x{len(h):x})")
     done = 0
     for addr, n, size in targets:
         if n in ours:
