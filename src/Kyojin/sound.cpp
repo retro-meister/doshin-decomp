@@ -87,15 +87,11 @@ static inline void playGroupImmediately(SndGroup& group, float gain, int pan)
 inline void SndGroup::update()
 {
 	if (volume < targetVolume) {
-		int next = volume + fadeIn;
-		volume = next;
-		if (next > targetVolume)
+		if ((volume += fadeIn) > targetVolume)
 			volume = targetVolume;
 	}
 	if (volume > targetVolume) {
-		int next = volume + fadeOut;
-		volume = next;
-		if (next < targetVolume)
+		if ((volume += fadeOut) < targetVolume)
 			volume = targetVolume;
 	}
 	play(volume, pan);
@@ -289,15 +285,20 @@ void SndStream::readCallback(int user)
 	}
 }
 
+static inline SndStream::State streamState(const SndStream::State& state)
+{
+	return state;
+}
+
 unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsigned long len2, unsigned long user)
 {
 	SndStream* s = reinterpret_cast<SndStream*>(user);
 	unsigned long result = s->halfSamples;
 	if (!s->file)
 		return 0;
-	switch (s->state) {
+	switch (reinterpret_cast<SndStream*>(user)->state) {
 	case BufferPending:
-		return result;
+		break;
 	case Draining:
 		if (len1 + len2 >= result)
 			s->deactivate();
@@ -305,7 +306,7 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 	case Playing:
 	case FadingOut:
 	case Paused: {
-		if (s->state == Paused) {
+		if (streamState(s->state) == Paused) {
 			s->volume = 0;
 			s->mix(s->volume);
 		} else if (s->state == FadingOut) {
@@ -388,13 +389,15 @@ bool SndStream::getVolState()
 	if (volumeBlockCount != 0) {
 		if (volumeFile && !volumeFile->checkRead())
 			return false;
-		int elapsed = (sys->frame - startFrame) * (header->rate / 60);
+		int elapsed = sys->frame - startFrame;
+		elapsed *= header->rate / 60;
 		int total = 0;
 		for (int i = 0; i < volumeBlockCount; i++) {
 			total += volumeBlocks[i].samples;
-			if (elapsed < total)
-				return volumeBlocks[i].active != 0;
+			if (total > elapsed)
+				return (bool)volumeBlocks[i].active;
 		}
+		return false;
 	}
 	return false;
 }
@@ -623,7 +626,8 @@ void MusyxMgr::restart()
 static inline bool calcVolPan(Object* object, int* volume, int* pan, Vector3& delta, Vector3& right)
 {
 	if (object) {
-		float distance = PSVECDistance(&object->pos, &doshCam->pos);
+		Vector3& pos = object->pos;
+		float distance = PSVECDistance(&pos, &doshCam->pos);
 		if (distance < 4500.0f) {
 			float* row = doshCam->view.m[0];
 			right.x = row[0];
@@ -675,15 +679,31 @@ bool MusyxMgr::getVolPan(Object* object, int* volume, int* pan)
 	Vector3 right;
 	Vector3 delta;
 	char paddingLow[12];
-	return calcVolPan(object, volume, pan, delta, right);
+	if (object) {
+		float distance = PSVECDistance(&object->pos, &doshCam->pos);
+		if (distance < 4500.0f) {
+			float* row = doshCam->view.m[0];
+			right.x = row[0];
+			right.y = row[1];
+			right.z = row[2];
+			delta = object->pos;
+			delta -= doshCam->pos;
+			delta.normalize();
+			float dot = PSVECDotProduct(&delta, &right);
+			*volume = 127.0f * (float)(1.0 - distance / 4500.0f);
+			*pan = (int)(63.0f * dot) + 63;
+			return true;
+		}
+	}
+	return false;
 }
 
 void MusyxMgr::loopFX(int id, Object* object)
 {
 	if (sndFXCheck(effects[id]) == SND_ID_ERROR) {
 		if (object) {
-			int volume;
 			int pan;
+			int volume;
 			if (getVolPan(object, &volume, &pan))
 				effects[id] = sndFXStartEx(id, volume, pan, 0);
 		} else {
@@ -695,7 +715,7 @@ void MusyxMgr::loopFX(int id, Object* object)
 		if (voice != SND_ID_ERROR) {
 			int volume;
 			int pan;
-			char paddingHigh[4];
+			char paddingHigh[8];
 			Vector3 delta;
 			Vector3 right;
 			char paddingLow[12];
