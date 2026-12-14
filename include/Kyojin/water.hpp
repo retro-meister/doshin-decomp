@@ -62,5 +62,6 @@ public:
 
 extern Water* water;
 extern WaterReflection* waterRef;
+extern WaterSplash* waterSplash;
 
 #endif

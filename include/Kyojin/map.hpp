@@ -17,6 +17,8 @@ public:
 	void drawReflection(Gfx&);
 	float getHeight(float, float, Plane*);
 	void removeObject(Object*);
+	void updateObject(Object*);
+	int getObjectSearch(Vector3&, float, Object**);
 	bool inWater(float, float);
 
 	char pad0[0xc1c];

@@ -4,17 +4,39 @@
 #include "Kyojin/node.hpp"
 #include "Kyojin/vector.hpp"
 #include "Kyojin/matrix.hpp"
+#include "Kyojin/colour.hpp"
 
 class Material;
 class Stream;
 class Shape;
 class Animator;
 
+class Plane {
+public:
+	Vector3 normal;
+	float d;
+};
+
 class CollObj {
 public:
+	CollObj()
+	{
+		type = 1;
+		mass = 1.0f;
+	}
+
+	Vector3 calcForce(CollObj*);
+	bool isTouching(CollObj*);
+	void setCylinder(float, float);
 	void setSphere(float);
 
-	char pad0[0x90];
+	Vector3 pos;
+	float size;
+	float radius;
+	float height;
+	float mass;
+	bool touching;
+	int type;
 };
 
 class Object : public Node {
@@ -30,71 +52,124 @@ public:
 	virtual void moveTo(float, float);
 	virtual void printInfo();
 	virtual void drawShape(Gfx&, Material*);
-	virtual void updateCollObj();
+	virtual void updateCollObj() { coll[0].pos = pos; }
 	virtual void kill();
-	virtual bool pickup();
-	virtual void drop();
+	virtual bool pickup() { return true; }
+	virtual void drop() {}
 	virtual void hitGround();
-	virtual void load(Stream*);
-	virtual void save(Stream*);
+	virtual void load(Stream*) {}
+	virtual void save(Stream*) {}
 
 	void setRadius(float r)
 	{
 		_BC = r;
-		coll.setSphere(r);
+		coll[0].setSphere(r);
 	}
 
+	bool collMask(Object* o) { return (_D4 & o->flags2) && (o->_D4 & flags2); }
+	float getMass() { return viewDist * coll[collIdx].mass; }
+	bool canCollide(Object* o) { return collMask(o) && !((o->flags2 | flags2) & 0x8000); }
+
+	static unsigned int getMask(int);
 	bool isType(char*);
-	void setShape(unsigned int, bool);
+	bool isType(int);
+	bool isPer(int);
+	bool isEvery(int);
+	float distFrom(Object*);
+	void getTypeString(char*);
+	bool setShape(unsigned int, bool);
+	bool onScreen(Gfx&);
+	void checkRipple();
 	void simpleUpdate();
 	void doShapeTick();
+
+	static unsigned int currGUID;
 
 	Matrix mtx;
 	Vector3 front;
 	Vector3 side;
-	int id;
+	unsigned int id;
 	float yOffset;
 	Vector3 pos;
 	Vector3 vel;
-	char pad84[0xC];
+	Vector3 viewPos;
 	float _90;
 	float rotY;
-	char pad98[0x14];
+	float _98;
+	float screenX;
+	float screenY;
+	float screenW;
+	float screenH;
 	float dist;
 	float scale;
 	float gravity;
 	float radius;
 	float _BC;
 	float viewDist;
-	char padC4[0x8];
-	unsigned int type;
-	char padD0[0x4];
+	char padC4[0x4];
+	int _C8;
+	int type;
+	int collTimer;
 	int _D4;
 	int flags2;
 	Shape* shape;
-	char padE0[0x4];
+	unsigned int shapeId;
 	Animator* anim;
-	char padE8[0x8];
+	Object* mapNext;
+	Object* sortNext;
 	bool onGround;
 	bool held;
 	unsigned char _F2;
+	bool _F3;
 	float groundY;
 	int flags;
-	char padFC[0x10];
+	bool _FC;
+	char padFD[0xF];
 	int lodIdx;
-	char pad110[0x4];
+	int _110;
 	float friction;
 	float friction2;
 	float friction3;
-	char pad120[0x1C];
-	CollObj coll;
+	Plane ground;
+	Colour colour;
+	int numColl;
+	int collIdx;
+	CollObj coll[4];
 };
 
-class ObjectMgr {
+class ObjectMgr : public Node {
 public:
-	Object* findClosest(Vector3&, float, char*, Object**, int);
+	virtual ~ObjectMgr() {}
+	virtual void update();
+	virtual void draw(Gfx&) {}
+
+	int collDetect(Object*, Object**, int);
+	int numObjects(int);
+	int numObjects(char*);
+	Object* findRandom(Vector3&, float, char*);
+	Object* find(unsigned int, Object*);
+	Object* find(char*, Object*);
+	int limitSaveObjects(char*, int);
+	int find(unsigned int, Object**, int);
+	int numClosest(Vector3&, float, unsigned int);
+	int numClosest(Vector3&, float, char*);
+	int findClosest(Vector3&, float, char*, Object**, int);
 	Object* findClosest(Vector3&, float, unsigned int, Object*);
 	Object* findClosest(Vector3&, float, char*, Object*);
+
+	int searches;
+	int collChecks;
+};
+
+class ObjectSorter : public Node {
+public:
+	virtual ~ObjectSorter() {}
+	virtual void draw(Gfx&);
+
+	char pad1C[0x68];
+	Object** objects;
+	int pad88;
+	int numObjects;
 };
 
 extern ObjectMgr* objMgr;

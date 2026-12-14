@@ -39,6 +39,18 @@ public:
 		PSMTXTrans(tmp.m, x, y, z);
 		PSMTXConcat(m, tmp.m, m);
 	}
+	void scale(float s)
+	{
+		Matrix tmp;
+		PSMTXScale(tmp.m, s, s, s);
+		PSMTXConcat(m, tmp.m, m);
+	}
+	void rotate(char axis, float a)
+	{
+		Matrix tmp;
+		PSMTXRotRad(tmp.m, axis, a);
+		PSMTXConcat(m, tmp.m, m);
+	}
 	void lookAt(Vector3& eye, Vector3& target)
 	{
 		Vector3 up;

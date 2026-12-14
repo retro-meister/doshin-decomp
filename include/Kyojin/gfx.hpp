@@ -125,6 +125,8 @@ public:
 	int font;
 	int pad104[2];
 	int* curFont;
+	float viewW;
+	float viewH;
 };
 
 #endif

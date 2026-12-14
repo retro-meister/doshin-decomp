@@ -62,4 +62,6 @@ public:
 	EffectObj effects[64];
 };
 
+extern EffectMgr* effMgr;
+
 #endif

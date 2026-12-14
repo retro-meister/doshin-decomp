@@ -40,4 +40,6 @@ public:
 	int numShadows;
 };
 
+extern ShadowMgr* shadMgr;
+
 #endif

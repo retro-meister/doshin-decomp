@@ -17,6 +17,7 @@ public:
 			y1 = b;
 		}
 		int getWidth() { return x1 - x0; }
+		int getHeight() { return y1 - y0; }
 
 		int id;
 		int x0;

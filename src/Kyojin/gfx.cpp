@@ -1,4 +1,3 @@
-#pragma auto_inline on
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -102,9 +101,9 @@ void Texture::drawNum(Gfx& g, int base, int num, int x, int y, float sx, float s
 	while ((c = *p++) != 0) {
 		Tile* t = findTile(c - '0' + base);
 		if (t) {
-			drawTile(g, t, x, y + (18 - (t->y1 - t->y0)), sx, sy);
+			drawTile(g, t, x, y + (18 - t->getHeight()), sx, sy);
 		}
-		x += sx * (t->x1 - t->x0);
+		x += sx * t->getWidth();
 	}
 }
 

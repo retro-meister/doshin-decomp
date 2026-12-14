@@ -58,4 +58,6 @@ public:
 	LOD lods[300];
 };
 
+extern LODMgr* lodMgr;
+
 #endif
