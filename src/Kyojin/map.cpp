@@ -1279,7 +1279,7 @@ inline void MapBlock::update(bool force)
 		next = o->mapNext;
 		if (!o->hidden) {
 			o->update();
-		} else if (!o->_10) {
+		} else if (!o->refs) {
 			delete o;
 		}
 	}

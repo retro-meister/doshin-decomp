@@ -13,16 +13,36 @@
 Material Tornado::mat;
 Material Rain::mat;
 
-static inline unsigned int nextRandom(unsigned int& z, unsigned int& w)
+class Random {
+public:
+	Random() { z = w = rand(); }
+	Random(unsigned int seed) { z = w = seed; }
+
+	int offset()
+	{
+		return (int)(next() & 255) - 128;
+	}
+
+	unsigned int next()
+	{
+		return ((z = 36969 * (z & 65535) + (z >> 16)) << 16) +
+		       (w = 18000 * (w & 65535) + (w >> 16));
+	}
+
+	unsigned int z;
+	unsigned int w;
+};
+
+static inline float randomAngle()
 {
-	return ((z = 36969 * (z & 65535) + (z >> 16)) << 16) +
-	       (w = 18000 * (w & 65535) + (w >> 16));
+	float sample = rand() & 4095;
+	return sample * 0.0015339807878856412;
 }
 
 Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(this)
 {
 	town = origin;
-	town->_10++;
+	town->refs++;
 	pos = position;
 	wait = 180;
 	vel.x = 1.0f;
@@ -39,9 +59,7 @@ Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(th
 	mat.flags = 0x12;
 	mat.type = 2;
 	lifetime = 0;
-	char pad[8];
-	float angle = rand() & 4095;
-	heading = angle * 0.0015339807878856412;
+	heading = randomAngle();
 	scale = 10.0f;
 	damage = 0;
 	flags2 = 8;
@@ -130,10 +148,9 @@ void Tornado::s_doit()
 	}
 	if (town) {
 		Vector3 steering(0.0f, 0.0f, 0.0f);
-		if (distFrom(town) > 100.0f) {
-			char padSteering[4];
+		float minDistance = 100.0f;
+		if (distFrom(town) > minDistance) {
 			Vector3 toTown = Vector3(town->pos);
-			char padTown[4];
 			toTown -= pos;
 			toTown.normalize();
 			steering.x = toTown.x;
@@ -145,7 +162,8 @@ void Tornado::s_doit()
 			heading += 0.005 * ((float)(rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
 		}
 		vel.y = 0.0f;
-		if (vel.length() < 2.0f) {
+		float speed = vel.length();
+		if (speed < 2.0f) {
 			vel += steering;
 		}
 		vel.x *= 0.99f;
@@ -163,12 +181,16 @@ void Tornado::s_die()
 	stateAnim.setNext(&Tornado::s_dead);
 }
 
+static inline int release(Node* node)
+{
+	return --node->refs;
+}
+
 void Tornado::s_dead()
 {
-	char pad[8];
 	if (town) {
 		town->allGive(pos, 1);
-		town->_10--;
+		release(town);
 		town = 0;
 	}
 	sndMgr->stopFX(0x92);
@@ -241,7 +263,7 @@ void RainCloud::update()
 Rain::Rain(Town* origin, Vector3& position) : Object('disR')
 {
 	town = origin;
-	town->_10++;
+	town->refs++;
 	pos = position;
 	friction2 = 0.0f;
 	friction = 0.05f;
@@ -252,6 +274,17 @@ Rain::Rain(Town* origin, Vector3& position) : Object('disR')
 		clouds[i] = new RainCloud;
 	}
 	update();
+}
+
+static inline void scatterCloud(Random& random, Vector3& p, const Vector3& center)
+{
+	int dx = random.offset();
+	p.x += dx;
+	int dz = random.offset();
+	p.z += dz;
+	float height = 200.0f;
+	p.y = center.y;
+	p.y += height;
 }
 
 void Rain::update()
@@ -268,34 +301,24 @@ void Rain::update()
 	pos.y = groundY;
 	if (pos.y <= water->level) {
 		if (!(rand() & 1)) {
-			char padUpper[12];
-			unsigned int w = rand();
-			unsigned int z = w;
+			Random random;
 			Vector3 splash = pos;
-			char padSplash[16];
-			splash.x += (int)(nextRandom(z, w) & 255) - 128;
-			splash.z += (int)(nextRandom(z, w) & 255) - 128;
+			int dx = random.offset();
+			splash.x += dx;
+			int dz = random.offset();
+			splash.z += dz;
 			if (map->getHeight(splash.x, splash.z, 0) <= water->level) {
 				effMgr->add(5, splash, 0.2f, 0);
 			}
 			waterSplash->add(splash, Vector3(0.0f, -100.0f, 0.0f), 50.0f);
-			struct SplashVelocityPadding {
-				SplashVelocityPadding() {}
-				char pad[28];
-			};
-			(void)SplashVelocityPadding();
 		}
 		pos.y = water->level;
 	}
-	unsigned int w = 0x12345678;
-	unsigned int z = 0x12345678;
+	Random random(0x12345678);
 	rand();
 	for (int i = 0; i < 10; i++) {
 		Vector3 cloudPos = pos;
-		cloudPos.x += (int)(nextRandom(z, w) & 255) - 128;
-		cloudPos.z += (int)(nextRandom(z, w) & 255) - 128;
-		cloudPos.y = pos.y;
-		cloudPos.y += 200.0f;
+		scatterCloud(random, cloudPos, pos);
 		clouds[i]->moveTo(cloudPos);
 	}
 	if (groundY > 0.0f) {
@@ -337,7 +360,6 @@ void Rain::update()
 
 Volcano::Volcano(Vector3& position) : Object('disV')
 {
-	char pad[16];
 	viewDist = 10000.0f;
 	pos = position;
 	terrainColour = 0;
@@ -346,10 +368,9 @@ Volcano::Volcano(Vector3& position) : Object('disV')
 	eruptionTimer = buildup;
 	lifetime = 7200;
 	effectScale = 0.1f;
-	smoke[0] = 0;
-	smoke[1] = 0;
-	smoke[2] = 0;
-	smoke[3] = 0;
+	for (int i = 0; i < 4; i++) {
+		smoke[i] = 0;
+	}
 	smokeMgr->add(pos, 30, 3);
 	sun->visible = true;
 	update();
@@ -412,8 +433,8 @@ void Volcano::update()
 		}
 		float x = rand() % (int)scatter - (int)scatter / 2;
 		float z = rand() % (int)scatter - (int)scatter / 2;
-		char padEffect[8];
-		Vector3 effect(x + pos.x, pos.y, z + pos.z);
+		Vector2 offset(x, z);
+		Vector3 effect(offset.x + pos.x, pos.y, offset.y + pos.z);
 		effect.y = map->getHeight(effect.x, effect.z, 0);
 		effMgr->add(15, effect, effectScale, 0);
 		effMgr->add(8, effect, 2.0f * effectScale, 0);
@@ -426,12 +447,12 @@ void Volcano::update()
 		lightMgr->addLight(&light);
 		if (buildup) {
 			buildup--;
-			float sample = rand() & 4095;
-			float angle = sample * 0.0015339807878856412;
+			float angle = randomAngle();
 			float s = sinf(angle);
-			float x = 500.0f * -s;
-			float z = 500.0f * cosf(angle);
-			map->moveVertex(x + pos.x, z + pos.z, 3.0f);
+			Vector2 offset;
+			offset.x = 500.0f * -s;
+			offset.y = 500.0f * cosf(angle);
+			map->moveVertex(offset.x + pos.x, offset.y + pos.z, 3.0f);
 			if (!buildup) {
 				for (int i = 0; i < 4; i++) {
 					smoke[i] = smokeMgr->add(pos, 30 + lifetime / 60, 0);
@@ -439,25 +460,18 @@ void Volcano::update()
 				effectScale = 4.0f;
 			}
 		} else {
-			char padNearby[8];
 			Object* nearby[32];
 			int count = objMgr->findClosest(pos, 600.0f, "****", nearby, 32);
 			for (int i = 0; i < count; i++) {
 				Object* other = nearby[i];
 				if (other->flags2 && !(other->viewDist >= 10000.0f) && !other->held && other != this && !other->isType("rok1")) {
 					Vector3 force = other->pos;
-					char padForce[16];
 					force -= pos;
 					float dist = force.length();
 					if (dist > 0.0f && dist < 600.0f) {
 						force.scale(5.0f * (1.0f / dist));
 						force.y = (600.0f - dist) / 20.0f;
 						other->applyForce(force, this);
-						struct EruptionForcePadding {
-							EruptionForcePadding() {}
-							char pad[32];
-						};
-						(void)EruptionForcePadding();
 					}
 				}
 			}
@@ -465,20 +479,19 @@ void Volcano::update()
 		if (eruptionTimer) {
 			eruptionTimer--;
 		} else {
-			unsigned int w = rand();
-			unsigned int z = w;
+			Random random;
 			sndMgr->playFX(0xA5, false, this);
 			Object* rock = map->createObject('rok1', pos.x, pos.z);
-			float sample = rand() & 4095;
-			float angle = sample * 0.0015339807878856412;
-			float x = sinf(angle);
-			float vz = cosf(angle);
-			rock->vel.x = 10.0f * -x;
-			rock->vel.z = 10.0f * vz;
-			rock->vel.y = 20.0f + 10.0f * ((nextRandom(z, w) & 65535) / 65536.0f);
+			float angle = randomAngle();
+			float sine = sinf(angle);
+			float cosine = cosf(angle);
+			Vector2 velocity(10.0f * -sine, 10.0f * cosine);
+			rock->vel.x = velocity.x;
+			rock->vel.z = velocity.y;
+			rock->vel.y = 20.0f + 10.0f * ((random.next() & 65535) / 65536.0f);
 			rock->pos.y += 2.0f * rock->yOffset;
 			rock->Node::initGfx();
-			eruptionTimer = (nextRandom(z, w) & 15) + 10;
+			eruptionTimer = (random.next() & 15) + 10;
 		}
 	} else {
 		sndMgr->stopFX(0x8F);
@@ -510,6 +523,13 @@ void Rock::initGfx(Gfx&)
 	radius = yOffset;
 }
 
+static inline void turnRock(Quaternion& rotation, Vector3& axis, float angle)
+{
+	Quaternion turn;
+	C_QUATRotAxisRad(&turn, &axis, angle);
+	PSQUATMultiply(&turn, &rotation, &rotation);
+}
+
 void Rock::update()
 {
 	if (_F3) {
@@ -517,10 +537,7 @@ void Rock::update()
 		if (pos.y < water->level) {
 			friction *= 2.0f;
 		}
-		float motionX = vel.x;
-		float motionZ = vel.z;
-		Vector3 motion(motionX, 0.0f, motionZ);
-		char padMotion[4];
+		Vector3 motion(vel.x, 0.0f, vel.z);
 		float length = motion.length();
 		if (length > 0.001) {
 			Vector3 axis;
@@ -528,10 +545,7 @@ void Rock::update()
 			direction.normalize();
 			Vector3 up(0.0f, 1.0f, 0.0f);
 			PSVECCrossProduct(&direction, &up, &axis);
-			char padTurn[4];
-			Quaternion turn;
-			C_QUATRotAxisRad(&turn, &axis, -length * (0.04 / scale));
-			PSQUATMultiply(&turn, &rotation, &rotation);
+			turnRock(rotation, axis, -length * (0.04 / scale));
 			if (onGround && (flags & 0x10) && pos.y > water->level && length > 5.0f && !(rand() & 15)) {
 				effMgr->add(10, pos, scale / 2.0f, 0);
 			}
@@ -579,30 +593,21 @@ void Rock::s_dead()
 	flags &= ~8;
 }
 
-void Rock::genMatrix()
+static inline void rotateRock(Matrix& mtx, Quaternion& rotation)
 {
-	char padUpper[24];
-	Matrix trans;
 	Matrix orient;
-	Matrix tilt;
-	Matrix offset;
-	Matrix size;
-	char padLower[16];
-	mtx.identity();
-	float height = pos.y + yOffset;
-	PSMTXTrans(trans.m, pos.x, height, pos.z);
-	PSMTXConcat(mtx.m, trans.m, mtx.m);
 	PSMTXQuat(orient.m, &rotation);
 	PSMTXConcat(mtx.m, orient.m, mtx.m);
-	PSMTXRotRad(tilt.m, 'x', -1.5705f);
-	PSMTXConcat(mtx.m, tilt.m, mtx.m);
-	float shiftZ = -yOffset;
-	float shiftY = 0.0f;
-	float shiftX = shiftY;
-	PSMTXTrans(offset.m, shiftX, shiftY, shiftZ);
-	PSMTXConcat(mtx.m, offset.m, mtx.m);
-	PSMTXScale(size.m, scale, scale, scale);
-	PSMTXConcat(mtx.m, size.m, mtx.m);
+}
+
+void Rock::genMatrix()
+{
+	mtx.identity();
+	mtx.translate(Vector3(pos.x, pos.y + yOffset, pos.z));
+	rotateRock(mtx, rotation);
+	mtx.rotate('x', -1.5705f);
+	mtx.translate(Vector3(0.0f, 0.0f, -yOffset));
+	mtx.scale(scale);
 }
 
 Fire::Fire(Vector3& position, Town* town) : Object('disF')

@@ -11,7 +11,7 @@ extern "C" int vsprintf(char* s, const char* format, va_list arg);
 class TxtStream
 {
 public:
-	TxtStream() { _04 = 0; }
+	TxtStream() { logLevel = 0; }
 
 	virtual int readInt();
 	virtual float readFloat();
@@ -35,7 +35,7 @@ public:
 	}
 
 public:
-	int _04;
+	int logLevel;
 	Stream* src;
 };
 

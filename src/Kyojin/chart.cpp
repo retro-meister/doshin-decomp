@@ -180,7 +180,6 @@ void ChartGameMode::drawChart(Gfx& gfx)
 		c.g = temp.g;
 		c.b = temp.b;
 		c.a = temp.a;
-		char pad[80];
 		if (dayEnabled[i]) {
 			drawGraph(gfx, Stats::getDay(i), c);
 		}

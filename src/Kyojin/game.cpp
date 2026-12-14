@@ -183,6 +183,11 @@ void GameOptions::configure()
 	sys->setDefaults(0, stereo);
 }
 
+static inline void setTimerColour(int index, Colour colour)
+{
+	timerView->colours[index] = colour;
+}
+
 void GameMode::initSysObjects()
 {
 	sys->getLog(0)->printf("GameMode: initSys()\n");
@@ -195,12 +200,11 @@ void GameMode::initSysObjects()
 	debug.reset();
 	shpMgr.init();
 	stats = gameStats;
-	char pad[16];
 	timerView = new TimerView;
-	timerView->colours[0] = Colour::WHITE;
-	timerView->colours[1] = Colour::LTBLUE;
-	timerView->colours[2] = Colour::GREEN;
-	timerView->colours[3] = Colour::YELLOW;
+	setTimerColour(0, Colour::WHITE);
+	setTimerColour(1, Colour::LTBLUE);
+	setTimerColour(2, Colour::GREEN);
+	setTimerColour(3, Colour::YELLOW);
 	sys->getLog(0)->printf("Restarting sound\n");
 	sndMgr->restart();
 	currGameMode = this;
@@ -682,9 +686,8 @@ bool MainGameMode::init(int mode)
 	initSysObjects();
 	Gfx& gfx = sys->getGfx();
 	Path dir;
-	char pad[4];
 	dir = gameOptions.getLangDir("/doshin/textures");
-	sys->changeDir(dir.str);
+	int result = sys->changeDir(dir.str);
 	menuTex = gfx.loadTexture("mnu.tpl");
 	menuTex->setTiles(pauseTiles);
 	initModeObjects();
@@ -717,7 +720,6 @@ static inline void recordStats(Stats* previous)
 
 void MainGameMode::procEvent(int event)
 {
-	char pad[4];
 	switch (event) {
 	case 4:
 		canPause = false;
@@ -739,7 +741,8 @@ void MainGameMode::procEvent(int event)
 		if (!exiting) {
 			exiting = true;
 			save = false;
-			fader->colour = 600;
+			int gameOverDelay = 600;
+			fader->colour = gameOverDelay;
 			gameOver = true;
 		}
 		break;
@@ -766,12 +769,12 @@ void MainGameMode::procEvent(int event)
 
 void MainGameMode::startPause()
 {
-	char pad[4];
 	niceMap->pause = true;
 	niceMap->mode = 1;
 	paused = true;
 	pauseMenu->num = 0;
-	if (niceMap->mark) {
+	Object* mark = niceMap->mark;
+	if (mark) {
 		pauseMenu->add("Zoom In", 0, 1);
 	}
 	pauseMenu->add("Continue", 1, 2);

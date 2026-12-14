@@ -130,7 +130,6 @@ public:
 	void init(int);
 
 	CARDFileInfo file;
-	int _14;
 	CardFileInfo info;
 	char workArea[CARD_WORKAREA_SIZE] ATTRIBUTE_ALIGN(32);
 	s32 sectorSize;

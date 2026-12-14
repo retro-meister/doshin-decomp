@@ -56,38 +56,37 @@ void WaterOverlay::draw(Gfx& gfx)
 		gfx.useMaterial(&m);
 		Vector3 row(0, 0, 0), p;
 		Vector2 tex(0, 0), t;
-		char pad[12];
 		static float yang = 0.0f;
 		static float xang = 0.0f;
 		yang += 0.03;
 		xang -= 0.02;
 		int count = 16;
-		float width = 640.0f / count;
-		float height = 480.0f / count;
+		Vector2 cell(640.0f / count, 480.0f / count);
 		float step = 1.0f / count;
+		float amplitude = 0.2f;
 		float y = yang;
-		tex.y += step * (0.2f * sinf(yang));
+		tex.y += step * (amplitude * sinf(yang));
 		gfx.beginPrim(5, 3, count * count * 4);
 		for (int j = 0; j < count; j++) {
-			tex.x = step * (0.2f * sinf(xang));
+			tex.x = step * (amplitude * sinf(xang));
 			p = row;
 			t = tex;
-			float dy = step * (1.0 - 0.2f * sinf(y));
-			row.y += height;
+			float dy = step * (1.0 - amplitude * sinf(y));
+			row.y += cell.y;
 			tex.y += dy;
 			y += 2.0f;
 			float x = xang;
 			for (int i = 0; i < count; i++) {
-				float dx = step * (1.0 - 0.2f * sinf(x));
+				float dx = step * (1.0 - amplitude * sinf(x));
 				gfx.primPos(p.x, p.y, 0);
 				gfx.primTex(t.x, t.y);
-				gfx.primPos(p.x + width, p.y, 0);
+				gfx.primPos(p.x + cell.x, p.y, 0);
 				gfx.primTex(t.x + dx, t.y);
-				gfx.primPos(p.x + width, p.y + height, 0);
+				gfx.primPos(p.x + cell.x, p.y + cell.y, 0);
 				gfx.primTex(t.x + dx, t.y + dy);
-				gfx.primPos(p.x, p.y + height, 0);
+				gfx.primPos(p.x, p.y + cell.y, 0);
 				gfx.primTex(t.x, t.y + dy);
-				p.x += width;
+				p.x += cell.x;
 				t.x += dx;
 				x += 2.0f;
 			}
@@ -164,7 +163,7 @@ void NiceMap::addIcon(int id, Vector3& pos, float angle)
 inline void NiceMap::clearMark()
 {
 	if (mark) {
-		mark->_10--;
+		mark->refs--;
 		mark = 0;
 		pause = false;
 	}
@@ -180,7 +179,7 @@ void NiceMap::setMark(Object* obj, int msg)
 		markTime = 0;
 		mark = obj;
 		message = msg;
-		obj->_10++;
+		obj->refs++;
 		pause = true;
 		Sodoru::trigger(32);
 		sndMgr->playFX(135, false, 0);
@@ -595,30 +594,31 @@ void DoshinOverlay::drawIcons(Gfx& gfx)
 
 Vector2 DoshinOverlay::getIconPos(int i, float radius, bool giving)
 {
-	char pad[24];
 	float a = (2.0 * PI / 22.0) * (i + 1);
-	float x = radius * (352.0 * sinf(a)) + 320.0;
-	float y = radius * (264.0 * -cosf(a)) + 240.0;
-	if (x > 610.0f) {
-		x = 610;
+	Vector2 p;
+	p.x = radius * (352.0 * sinf(a)) + 320.0;
+	p.y = radius * (264.0 * -cosf(a)) + 240.0;
+	float margin = 35.0f;
+	if (p.x > 610.0f) {
+		p.x = 610;
 	}
-	if (x < 35.0f) {
-		x = 35;
+	if (p.x < margin) {
+		p.x = margin;
 	}
-	if (y > 455.0f) {
-		y = 455;
+	if (p.y > 455.0f) {
+		p.y = 455;
 	}
-	if (y < 35.0f) {
-		y = 35;
+	if (p.y < margin) {
+		p.y = margin;
 	}
 	if (timer > 500 && !giving) {
 		float t = (timer - 500) / 100.0f;
 		float start = 0.0f;
 		t = t * (0.5f - start) + start;
-		x += (x - 320.0f) * t;
-		y += (y - 240.0f) * t;
+		p.x += (p.x - 320.0f) * t;
+		p.y += (p.y - 240.0f) * t;
 	}
-	return Vector2(x, y);
+	return p;
 }
 
 bool DoshinOverlay::canGive(int type)
@@ -665,10 +665,12 @@ inline void DoshIcon::give(Vector2& start, int type, float s, Vector2& end)
 
 bool DoshinOverlay::giveIcon(Vector2& pos, int type, float size)
 {
-	char pad[12];
 	state = 1;
+	int first = 0;
+	int count = sizeof(icons) / sizeof(icons[0]);
+	int last = count - 1;
 	if (type == 1) {
-		for (int i = 0; i < 21; i++) {
+		for (int i = first; i < count; i++) {
 			if (icons[i].target != type) {
 				Vector2 p;
 				p = getIconPos(i, 1, true);
@@ -677,7 +679,7 @@ bool DoshinOverlay::giveIcon(Vector2& pos, int type, float size)
 			}
 		}
 	} else {
-		for (int i = 20; i >= 0; i--) {
+		for (int i = last; i >= first; i--) {
 			if (icons[i].target != type) {
 				Vector2 p;
 				p = getIconPos(i, 1, true);

@@ -1532,7 +1532,7 @@ void Doshin::pickup(Object* object)
 	}
 	heldObj = object;
 	if (heldObj) {
-		heldObj->_10++;
+		heldObj->refs++;
 		heldObj->held = true;
 		heldObj->flags2 |= 0x8000;
 		sndMgr->playFX(heightIndex >= 10 ? 80 : heightIndex >= 5 ? 79 : 51, false, this);
@@ -1606,7 +1606,7 @@ void Doshin::releaseHold(bool throwObject)
 		}
 		heldObj->held = false;
 		heldObj->flags2 &= ~0x8000;
-		heldObj->_10--;
+		heldObj->refs--;
 		heldObj->drop();
 		heldObj = 0;
 		intangibleFrames = 30;

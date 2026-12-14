@@ -95,11 +95,14 @@ public:
 	void drawLabel(Gfx& gfx, float angle, int tileId)
 	{
 		Point p;
-		calcPos(150.0f, angle, p);
+		float radius = 150.0f;
+		calcPos(radius, angle, p);
 		float x = p.x;
 		float y = p.y;
 		Texture::Tile* t = tileTex->findTile(tileId);
-		tileTex->drawTile(gfx, t, (int)(x - t->getWidth() / 2), (int)y, 1.0f, 1.0f);
+		int width = t->getWidth();
+		x -= width / 2;
+		tileTex->drawTile(gfx, t, (int)x, (int)y, 1.0f, 1.0f);
 	}
 	void drawCard(Gfx& gfx, int idx)
 	{

@@ -3,7 +3,7 @@
 
 class Stream {
 public:
-	Stream() { _C = 0; }
+	Stream() { unused = 0; }
 	virtual char readByte()
 	{
 		char value;
@@ -66,9 +66,9 @@ public:
 	void addChecksum(void* buf, int len);
 
 public:
-	int _4;
-	int _8;
-	int _C;
+	int bytesWritten;
+	int bytesRead;
+	int unused;
 	long checksum;
 };
 

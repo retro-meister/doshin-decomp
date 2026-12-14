@@ -11,14 +11,14 @@ public:
 	{
 		memcpy(dest, buffer + position, count);
 		position += count;
-		_8 += count;
+		bytesRead += count;
 		return count;
 	}
 	virtual int write(void* source, int count)
 	{
 		memcpy(buffer + position, source, count);
 		position += count;
-		_4 += count;
+		bytesWritten += count;
 		return count;
 	}
 	virtual int getBuffer() { return reinterpret_cast<int>(buffer + position); }

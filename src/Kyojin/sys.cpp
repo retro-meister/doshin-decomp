@@ -206,7 +206,6 @@ bool FileHandler::loadSection(int sec)
 {
 	char pad[64];
 	try {
-		char pad2[8];
 		Stream* s = sys->openCardFile(filename, 'r');
 		if (s) {
 			for (int i = 0; i < sec; i++) {
@@ -219,8 +218,8 @@ bool FileHandler::loadSection(int sec)
 			int end = s->getPos();
 			int remaining = sectionSizes[sec] - 4 - (end - start);
 			s->skip(remaining);
-			s->getChecksum();
-			s->readInt();
+			long calc = s->getChecksum();
+			int stored = s->readInt();
 			s->close();
 			return true;
 		}

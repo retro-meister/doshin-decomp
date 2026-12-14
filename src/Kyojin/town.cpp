@@ -818,7 +818,7 @@ WorkPlace* Town::findConstruction()
 	int count = objMgr->findClosest(pos, 5000.0f, buildTypes, objects, 64);
 	for (int i = 0; i < count; i++) {
 		WorkPlace* w = (WorkPlace*)objects[i];
-		if (w->townId == id && !w->isBuilt() && w->progress >= 0 && w->_10 < w->maxWorkers) {
+		if (w->townId == id && !w->isBuilt() && w->progress >= 0 && w->refs < w->maxWorkers) {
 			if (!w->isType(stage4Types) || buildMonument()) {
 				return w;
 			}
@@ -1333,7 +1333,7 @@ void Town::update()
 			}
 			checkFire();
 		}
-		if (!humans && !stages[0] && !stages[1] && !stages[2] && !stages[3] && !_10) {
+		if (!humans && !stages[0] && !stages[1] && !stages[2] && !stages[3] && !refs) {
 			for (int i = 0; i < 4; i++) {
 				Object* flag = flagObjects[i];
 				int vertex = map->getVertex(flag->pos.x, flag->pos.z);
@@ -1392,7 +1392,7 @@ Rocket::Rocket() : Monument('memR')
 	viewDist = 10000.0f;
 	rotY = 0.0f;
 	radius = 2000.0f;
-	_10++;
+	refs++;
 }
 
 void Rocket::update()

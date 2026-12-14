@@ -67,9 +67,9 @@ WallDef wallsLove[] = {
     {'wal4', -1.0f, 2.0f, 1.5707964f},  {'wal4', 0.0f, 2.0f, 1.5707964f},  {'wal4', 1.0f, 2.0f, 1.5707964f},
 };
 
-static void retain(Node* n) { n->_10++; }
+static void retain(Node* n) { n->refs++; }
 
-static void release(Node* n) { n->_10--; }
+static void release(Node* n) { n->refs--; }
 
 template <class T> static inline void setRef(T*& ref, T* value)
 {

@@ -8,7 +8,7 @@ public:
 	Node()
 	{
 		next = parent = child = 0;
-		_10 = 0;
+		refs = 0;
 		hidden = false;
 		magic = 0x12345678;
 	}
@@ -27,7 +27,7 @@ public:
 	Node* next;
 	Node* parent;
 	Node* child;
-	int _10;
+	int refs;
 	long magic;
 	bool hidden;
 };

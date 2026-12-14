@@ -368,27 +368,30 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	}
 
 	Material model;
-	char pad[24];
+	float shiftX = 26.0f;
+	float shiftY = 17.0f;
 	gfx.useMaterial(&model);
-	preview->w = 133;
-	preview->h = 86;
+	preview->w = width;
+	preview->h = height;
 	for (int i = 0; i < 32; i++) {
 		int type = monumentType(i);
 		int index = i >> 1;
 		if (type) {
 			Vector2 pos = gridPos(index, width, height);
 			float distance;
+			float nearDist = 1000.0f;
+			float farDist = 2000.0f;
 			if (monumentCount(index) > 1) {
 				if (i & 1) {
-					pos.x += 26.0f;
-					pos.y += 17.0f;
+					pos.x += shiftX;
+					pos.y += shiftY;
 				} else {
-					pos.x -= 26.0f;
-					pos.y -= 17.0f;
+					pos.x -= shiftX;
+					pos.y -= shiftY;
 				}
-				distance = 2000.0f;
+				distance = farDist;
 			} else {
-				distance = 1000.0f;
+				distance = nearDist;
 			}
 
 			preview->scene = 0;
@@ -396,7 +399,9 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 			preview->y = pos.y + 2.0f;
 			preview->draw();
 
-			Vector3 eye(0.0f, 200.0f, distance);
+			float eyeX = 0.0f;
+			float eyeY = 200.0f;
+			Vector3 eye(eyeX, eyeY, distance);
 			lookAtMonument(*this, eye);
 			gfx.setCamera(camera);
 			light.colour = Colour::WHITE;

@@ -531,14 +531,14 @@ void* operator new[](size_t size)
 
 void GfxLogStream::startPrint()
 {
-	if (_04 == 1) {
+	if (logLevel == 1) {
 		writeln("\n*** ERROR\n");
 	}
 }
 
 void GfxLogStream::endPrint()
 {
-	if (_04 == 1) {
+	if (logLevel == 1) {
 		drawLog();
 		while (true) {
 		}
@@ -547,7 +547,7 @@ void GfxLogStream::endPrint()
 
 void GfxLogStream::writeln(char* str)
 {
-	if (_04 == 1) {
+	if (logLevel == 1) {
 		OSReport(str);
 	}
 	char c;
@@ -575,14 +575,14 @@ void GfxLogStream::writeln(char* str)
 
 void LogStream::startPrint()
 {
-	if (_04 == 1) {
+	if (logLevel == 1) {
 		writeln("\n*** ERROR\n");
 	}
 }
 
 void LogStream::endPrint()
 {
-	if (_04 == 1) {
+	if (logLevel == 1) {
 		drawLog();
 		while (true) {
 		}
@@ -701,7 +701,7 @@ TimeString CubeSys::getTimeStr(int format, long long seconds)
 TxtStream* CubeSys::getLog(int level)
 {
 	TxtStream* stream = &gfxLog;
-	stream->_04 = level;
+	stream->logLevel = level;
 	return stream;
 }
 
@@ -799,7 +799,6 @@ static inline void initHeaps()
 
 void CubeSys::init()
 {
-	char pad[4];
 	sys = &cubeSys;
 	PADSetSpec(5);
 	OSSetErrorHandler(2, ErrorHandler);
@@ -816,7 +815,7 @@ void CubeSys::init()
 	cubeSys.dvdError = false;
 	srand(OSGetTime());
 	initHeaps();
-	((Sys*)&cubeSys)->useHeap(0);
+	int previousHeap = ((Sys*)&cubeSys)->useHeap(0);
 	cubeGfx.init();
 	cubeSys.errMsg.initGfx(cubeGfx);
 	cubeGfx.drawTitles();
@@ -1108,13 +1107,13 @@ CardFileInfo Card::getFileInfo(int fileNo)
 	mount();
 	CARDStat stat;
 	CardFileInfo fileInfo;
-	char pad[8];
 	status = 3;
 	int r = CARDGetStatus(chan, fileNo, &stat);
 	if (r >= 0) {
 		strcpy(fileInfo.name, stat.fileName);
 		fileInfo.length = stat.length;
-		fileInfo.time = stat.time;
+		long long time = stat.time;
+		fileInfo.time = time;
 		status = 0;
 	} else {
 		strcpy(fileInfo.name, "");

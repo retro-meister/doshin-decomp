@@ -56,12 +56,12 @@ inline void Bird::playFlight()
 
 static inline void addBird(Tree* tree)
 {
-	tree->_10++;
+	tree->refs++;
 }
 
 static inline void removeBird(Tree* tree)
 {
-	tree->_10--;
+	tree->refs--;
 }
 
 inline void Bird::setTree(Tree* nextTree)

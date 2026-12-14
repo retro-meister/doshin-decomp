@@ -11,8 +11,8 @@ Norty::Norty(int t, Town* h, Town* tg, Vector3& p) : Biped(t), stateAnim(this)
 {
 	home = h;
 	target = tg;
-	home->_10++;
-	target->_10++;
+	home->refs++;
+	target->refs++;
 	char buf[8];
 	dead = false;
 	scale = (rand() & 63) + 100;
@@ -243,8 +243,8 @@ void Norty::s_die()
 	vel.y += 0.1 - gravity;
 	if (pos.y > 8000.0f) {
 		if (home && target) {
-			home->_10--;
-			target->_10--;
+			home->refs--;
+			target->refs--;
 			home = target = 0;
 		}
 		kill();
