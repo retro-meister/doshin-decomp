@@ -1,0 +1,12 @@
+name: DolphinDefault
+object_base: orig/GKDJ01
+object: sys/main.dol
+
+hash: ED9D722FF6CC2983E05CD44BADEF8036303443CC
+
+symbols: config/GKDJ01/symbols.txt
+splits: config/GKDJ01/splits.txt
+symbols_known: false
+fill_gaps: true
+write_asm: true
+mw_comment_version: 10

@@ -4,8 +4,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build" / "GKDP01"
+from version import BUILD, ROOT
 OBJDUMP = ROOT / "build" / "binutils" / "powerpc-eabi-objdump"
 OBJCOPY = ROOT / "build" / "binutils" / "powerpc-eabi-objcopy"
 

@@ -10,8 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build" / "GKDP01"
+from version import BUILD, ROOT
 REPORT = BUILD / "report.json"
 
 

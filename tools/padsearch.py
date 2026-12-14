@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from version import ROOT
 PAD = re.compile(r"^(\s*)char (pad\w*|padding)\[(\d+)\];$")
 SIZES = [0, 4, 8, 12, 16, 24, 32, 48, 64]
 

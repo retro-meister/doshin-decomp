@@ -50,7 +50,7 @@ extern int main(int argc, char* argv[]);
 extern void exit(int);
 
 __declspec(section ".init") static void __init_registers(void);
-#if defined(VERSION_GMSJ01) || defined(VERSION_GMSP01) || defined(VERSION_GKDP01)
+#if defined(VERSION_GMSJ01) || defined(VERSION_GMSP01) || defined(VERSION_PAL) || defined(VERSION_JP)
 __declspec(section ".init") static void __init_data(void);
 #else
 __declspec(section ".init") void __init_data_80005380(void);
@@ -73,7 +73,7 @@ __declspec(section ".init") __declspec(weak) asm void __start(void)
 	stwu r1, -8(r1)
 	stw r0, 4(r1)
 	stw r0, 0(r1)
-	#if defined(VERSION_GMSJ01) || defined(VERSION_GMSP01) || defined(VERSION_GKDP01)
+	#if defined(VERSION_GMSJ01) || defined(VERSION_GMSP01) || defined(VERSION_PAL) || defined(VERSION_JP)
 	bl __init_data
 	#else
 	bl __init_data_80005380
@@ -192,7 +192,7 @@ asm static void __init_registers(void)
 #endif // clang-format on
 }
 
-#if defined(VERSION_GMSJ01) || defined(VERSION_GMSP01) || defined(VERSION_GKDP01)
+#if defined(VERSION_GMSJ01) || defined(VERSION_GMSP01) || defined(VERSION_PAL) || defined(VERSION_JP)
 static void __init_data(void)
 #else
 void __init_data_80005380(void)

@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import fmatch
+from version import VERSION
 
 OBJDUMP = ROOT / "build" / "binutils" / "powerpc-eabi-objdump"
 
@@ -61,10 +62,9 @@ def our_size(cls, header, td):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("classes", nargs="*", help="only check these classes")
-    p.add_argument("--version", default="GKDP01")
     p.add_argument("--all", action="store_true", help="also list classes with no header yet")
     a = p.parse_args()
-    sizes = target_sizes(a.version)
+    sizes = target_sizes(VERSION)
     bad = 0
     with tempfile.TemporaryDirectory() as td:
         for cls in sorted(a.classes or sizes):

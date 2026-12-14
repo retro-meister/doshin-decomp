@@ -9,19 +9,19 @@ import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build" / "GKDP01"
+from version import BUILD, DEFINES, ROOT, retarget
+
 OBJDUMP = ROOT / "build" / "binutils" / "powerpc-eabi-objdump"
 REF_UNIT = "Kyojin/node"
 
 
 def unit_command(unit):
-    r = subprocess.run(["ninja", "-t", "commands", str((BUILD / "src" / f"{unit}.o").relative_to(ROOT))],
-                       cwd=ROOT, capture_output=True, text=True)
-    lines = r.stdout.strip().splitlines()
-    if r.returncode or not lines or "mwcceppc" not in lines[-1]:
-        return None
-    return lines[-1]
+    for v in DEFINES:
+        r = subprocess.run(["ninja", "-t", "commands", f"build/{v}/src/{unit}.o"], cwd=ROOT, capture_output=True, text=True)
+        lines = r.stdout.strip().splitlines()
+        if not r.returncode and lines and "mwcceppc" in lines[-1]:
+            return lines[-1]
+    return None
 
 
 def compile_cmd(src: Path, out: Path, unit=REF_UNIT):
@@ -29,7 +29,7 @@ def compile_cmd(src: Path, out: Path, unit=REF_UNIT):
     cmd = cmd.split(" && ")[0]
     args = shlex.split(cmd)
     i = args.index("-c")
-    args = [a for a in args[:i] if a != "-MMD"]
+    args = retarget([a for a in args[:i] if a != "-MMD"])
     return args + ["-c", str(src), "-o", str(out)]
 
 

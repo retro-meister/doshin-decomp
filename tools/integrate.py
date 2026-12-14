@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORT = ROOT / "build" / "GKDP01" / "report.json"
+VERSIONS = {"GKDP01": "PAL", "GKDJ01": "JP"}
 CODE_RE = re.compile(r"^(src|include)/.*\.(c|cpp|h|hpp)$")
 LIB_RE = re.compile(r"^libs/.*\.(c|cpp|cp|h|hpp|s)$")
 RULES = [
@@ -65,9 +65,9 @@ def rule_check(base, branch, revs):
     return problems
 
 
-def unit_scores():
+def unit_scores(version):
     try:
-        rep = json.loads(REPORT.read_text())
+        rep = json.loads((ROOT / "build" / version / "report.json").read_text())
     except (OSError, ValueError):
         return {}
     out = {}
@@ -120,7 +120,7 @@ def main():
     if BAD_MSG.search(args.message):
         sys.exit("commit message must not carry attribution")
 
-    before = unit_scores()
+    before = {v: unit_scores(v) for v in VERSIONS}
     if args.pick:
         r = run("git", "cherry-pick", "--no-commit", args.branch, check=False)
     else:
@@ -134,31 +134,33 @@ def main():
         abort_merge()
         sys.exit("merge conflicts, agent must merge main first: " + ", ".join(conflicts) + (r.stdout or "") + (r.stderr or ""))
 
-    run(sys.executable, "configure.py")
-    (ROOT / "build" / "GKDP01" / "ok").unlink(missing_ok=True)
-    b = run("ninja", check=False)
-    if b.returncode or "DolphinDefault.dol: OK" not in (b.stdout + b.stderr):
-        tail = "\n".join((b.stdout + b.stderr).splitlines()[-15:])
-        abort_merge()
-        sys.exit(f"DOL check failed, merge undone\n{tail}")
-    c = run(sys.executable, "tools/classsizes.py", check=False)
-    if c.returncode:
-        print(c.stdout)
-        abort_merge()
-        sys.exit("class size check failed, merge undone")
+    for version in ("GKDJ01", "GKDP01"):
+        run(sys.executable, "configure.py", "--version", version)
+        (ROOT / "build" / version / "ok").unlink(missing_ok=True)
+        b = run("ninja", check=False)
+        if b.returncode or f"build/{version}/DolphinDefault.dol: OK" not in (b.stdout + b.stderr):
+            tail = "\n".join((b.stdout + b.stderr).splitlines()[-15:])
+            abort_merge()
+            sys.exit(f"{version} DOL check failed, merge undone\n{tail}")
+        c = run(sys.executable, "tools/classsizes.py", "--version", version, check=False)
+        if c.returncode:
+            print(c.stdout)
+            abort_merge()
+            sys.exit(f"{version} class size check failed, merge undone")
 
     run(sys.executable, "tools/progress.py")
     git("commit", "-qm", args.message)
     if not args.no_push:
         git("push", "-q")
 
-    after = unit_scores()
-    print(git("log", "--oneline", "-1").strip(), "| DOL OK")
-    for name in sorted(after):
-        a, b0 = after[name], before.get(name, (0, 0, False))
-        if a[:3] != b0[:3]:
-            link = " LINKED" if a[2] and not b0[2] else ""
-            print(f"  {name}: {b0[0]}/{b0[1]} -> {a[0]}/{a[1]}{link}")
+    print(git("log", "--oneline", "-1").strip(), "| DOL OK (PAL, JP)")
+    for version, tag in VERSIONS.items():
+        after = unit_scores(version)
+        for name in sorted(after):
+            a, b0 = after[name], before[version].get(name, (0, 0, False))
+            if a[:3] != b0[:3]:
+                link = " LINKED" if a[2] and not b0[2] else ""
+                print(f"  {tag} {name}: {b0[0]}/{b0[1]} -> {a[0]}/{a[1]}{link}")
     return 0
 
 

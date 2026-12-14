@@ -30,9 +30,14 @@
     .equ OS_EXCEPTION_VECTOR_LO, 0x6ff8
 .endif
 
-.ifdef VERSION_GKDP01
+.ifdef VERSION_PAL
     .equ OS_EXCEPTION_VECTOR_HI, 0x8006
     .equ OS_EXCEPTION_VECTOR_LO, 0xa5c8
+.endif
+
+.ifdef VERSION_JP
+    .equ OS_EXCEPTION_VECTOR_HI, 0x8006
+    .equ OS_EXCEPTION_VECTOR_LO, 0x7dd0
 .endif
 
 # .init:0x0 | 0x80003298 | size: 0x0

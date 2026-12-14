@@ -13,9 +13,7 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-VERSION = "GKDP01"
-BUILD = ROOT / "build" / VERSION
+from version import BUILD, ROOT
 PERMUTER_COMMIT = "860b6d95b5350c2677c89b0c195c7bf3bb6bad0b"
 PERMUTER_URL = f"https://github.com/simonlindholm/decomp-permuter/archive/{PERMUTER_COMMIT}.tar.gz"
 PERMUTER_DIR = ROOT / "build" / "tools" / "decomp-permuter" / PERMUTER_COMMIT[:12]
