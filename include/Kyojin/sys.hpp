@@ -46,7 +46,7 @@ public:
 	virtual Stream* createCardFile(char*, int) { return 0; }
 	virtual void* loadDVDFileASync(char*, char*) { return 0; }
 	virtual void* loadDVDFileSync(char*, char*) { return 0; }
-	virtual int formatCard(int) { return 0; }
+	virtual bool formatCard(int) { return false; }
 	virtual void deleteCardFile(char*) {}
 	virtual void renameCardFile(char*, char*) {}
 	virtual void setCardFileOffsets(int, int) {}

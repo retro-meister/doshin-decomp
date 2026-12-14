@@ -123,7 +123,7 @@ public:
 	void close();
 	void rename(char*, char*);
 	void remove(char*);
-	int format();
+	bool format();
 	void read(int, void*, int);
 	void write(int, void*, int);
 	void setOffsets(int, int);
@@ -178,7 +178,7 @@ public:
 	virtual Stream* createCardFile(char*, int);
 	virtual void* loadDVDFileASync(char*, char*);
 	virtual void* loadDVDFileSync(char*, char*);
-	virtual int formatCard(int);
+	virtual bool formatCard(int);
 	virtual void deleteCardFile(char*);
 	virtual void renameCardFile(char*, char*);
 	virtual void setCardFileOffsets(int, int);

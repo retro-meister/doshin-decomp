@@ -666,11 +666,7 @@ TimeString CubeSys::getTimeStr(int format, long long seconds)
 {
 	TimeString s;
 	OSCalendarTime t;
-	if (seconds != 0) {
-		OSTicksToCalendarTime(OSSecondsToTicks(seconds), &t);
-	} else {
-		OSTicksToCalendarTime(OSGetTime(), &t);
-	}
+	OSTicksToCalendarTime(seconds != 0 ? OSSecondsToTicks(seconds) : OSGetTime(), &t);
 	switch (format) {
 	case 0:
 		sprintf(s.str, "%02d%02d%02d%02d%02d%02d", t.year, t.mon + 1, t.mday, t.hour, t.min, t.sec);
@@ -732,7 +728,7 @@ void CubeSys::initGame()
 	sys->getLog(0)->printf("GFX OK\n");
 	int i;
 	for (i = 0; i < 32; i++) {
-		resetMemTrack(i);
+		memTrack[i].reset();
 	}
 	srand(OSGetTick());
 	frame = 0;
@@ -774,7 +770,8 @@ void CubeSys::stopMemTrack(int id)
 
 void CubeSys::resetMemTrack(int id)
 {
-	memTrack[id].reset();
+	id *= sizeof(MemTrack);
+	((MemTrack*)((char*)memTrack + id))->reset();
 }
 
 int CubeSys::readMemTrack(int id)
@@ -782,10 +779,29 @@ int CubeSys::readMemTrack(int id)
 	return memTrack[id].total;
 }
 
+static inline void initCards()
+{
+	CARDInit();
+	for (int i = 0; i < 2; i++) {
+		cubeSys.cards[i].init(i);
+	}
+}
+
+static inline void initHeaps()
+{
+	void* lo = (void*)OSRoundUp32B(OSGetArenaLo());
+	void* hi = (void*)OSRoundUp32B(OSGetArenaHi());
+	OSSetArenaLo(OSInitAlloc(lo, hi, 3));
+	cubeSys.sysHeap.init("Sys", 0x500000);
+	cubeSys.jpegHeap.init("Jpeg", 0xC800);
+	lo = (void*)OSRoundUp32B(OSGetArenaLo());
+	cubeSys.mainHeap.init("Main", OSRoundUp32B(OSGetArenaHi()) - (u32)lo);
+}
+
 void CubeSys::init()
 {
-	CubeSys* s = &cubeSys;
-	sys = s;
+	char pad[4];
+	sys = &cubeSys;
 	PADSetSpec(5);
 	OSSetErrorHandler(2, ErrorHandler);
 	OSSetErrorHandler(5, ErrorHandler);
@@ -797,25 +813,17 @@ void CubeSys::init()
 	AIInit(0);
 	ARInit(0, 0);
 	ARQInit();
-	s->resetPressed = false;
-	s->dvdError = false;
+	cubeSys.resetPressed = false;
+	cubeSys.dvdError = false;
 	srand(OSGetTime());
-	void* lo = (void*)OSRoundUp32B(OSGetArenaLo());
-	void* hi = (void*)OSRoundUp32B(OSGetArenaHi());
-	OSSetArenaLo(OSInitAlloc(lo, hi, 3));
-	s->sysHeap.init("Sys", 0x500000);
-	s->jpegHeap.init("Jpeg", 0xC800);
-	s->mainHeap.init("Main", OSRoundUp32B(OSGetArenaHi()) - OSRoundUp32B(OSGetArenaLo()));
-	s->useHeap(0);
+	initHeaps();
+	((Sys*)&cubeSys)->useHeap(0);
 	cubeGfx.init();
-	s->errMsg.initGfx(cubeGfx);
+	cubeSys.errMsg.initGfx(cubeGfx);
 	cubeGfx.drawTitles();
 	cubeGfx.loadTextures();
-	s->controllers[0].init(0);
-	CARDInit();
-	for (int i = 0; i < 2; i++) {
-		s->cards[i].init(i);
-	}
+	cubeSys.controllers[0].init(0);
+	initCards();
 	sndMgr = new MusyxMgr;
 	sndMgr->init();
 }
@@ -825,7 +833,7 @@ void logTriggered(int ms)
 	sys->getLog(1)->printf("LOG triggered. last update: %dms\n", ms);
 }
 
-int CubeSys::formatCard(int id)
+bool CubeSys::formatCard(int id)
 {
 	return cards[id].format();
 }
@@ -1058,7 +1066,7 @@ void Card::rename(char* from, char* to)
 	status = 0;
 }
 
-int Card::format()
+bool Card::format()
 {
 	sys->getLog(0)->printf("Card Format: ");
 	int r = CARDFormat(chan);
@@ -1101,6 +1109,7 @@ CardFileInfo Card::getFileInfo(int fileNo)
 	mount();
 	CARDStat stat;
 	CardFileInfo fileInfo;
+	char pad[8];
 	status = 3;
 	int r = CARDGetStatus(chan, fileNo, &stat);
 	if (r >= 0) {
@@ -1135,8 +1144,9 @@ bool Card::mount()
 	}
 	s32 memSize;
 	result = CARDProbeEx(chan, &memSize, &sectorSize);
-	if (result < 0) {
-		sys->getLog(0)->printf("Damaged (%d)\n", result);
+	if (result < CARD_RESULT_READY) {
+		TxtStream* log = sys->getLog(0);
+		log->printf("Damaged (%d)\n", result);
 		CARDUnmount(chan);
 		switch (result) {
 		case CARD_RESULT_NOCARD:
@@ -1278,8 +1288,8 @@ static void drawLog()
 
 static void dispContext(OSContext* context)
 {
-	int column = 0;
 	u32* sp = (u32*)context->gpr[1];
+	int column = 0;
 	for (int i = 0; i < 16; i++) {
 		if (sp == 0 || sp == (u32*)0xFFFFFFFF) {
 			break;
