@@ -66,14 +66,16 @@ void Sky::draw(Gfx& g)
 	Matrix m;
 	m.identity();
 	g.loadMatrix(&m, true);
+	float band;
 	float horizon = 1.5 * -old->view.m[2][1] * h;
 	g.useMaterial(&mat);
 	if (horizon > 0.0f) {
 		g.drawRectangleGrad(0.0f, 0.0f, w, horizon, fogColour, fogColour);
 	}
-	float band = h / 2.0f;
+	band = h / 2.0f;
 	g.drawRectangleGrad(0.0f, horizon, w, band, fogColour, skyColour);
 	g.drawRectangleGrad(0.0f, band + horizon, w, 2.0f * h, skyColour, skyColour);
+	char pad[44];
 	sun->drawFlare(g, sp);
 	g.setCamera(old);
 }
@@ -339,7 +341,7 @@ void Cloud::draw(Gfx& g)
 			float h = 2000.0f;
 			g.useTexture(tex, 0);
 			g.loadMatrix(&mtx, true);
-			g.drawRectangle(-w * 0.5f, h, w, -h);
+			g.drawRectangle(-w / 2.0f, h, w, -h);
 		}
 	}
 }
@@ -402,6 +404,7 @@ void LightMgr::draw(Gfx& g)
 				if (p.z > range) {
 					continue;
 				}
+				char pad[4];
 				Vector3 s(range, -range, p.z);
 				g.projectView(s);
 				s.x -= g.viewW / 2.0f;
@@ -422,8 +425,8 @@ void LightMgr::draw(Gfx& g)
 		int idx = -1;
 		for (int i = 0; i < num; i++) {
 			if (d[i] >= 0.0f && d[i] < best) {
-				best = d[i];
 				idx = i;
+				best = d[i];
 			}
 		}
 		if (idx >= 0) {
@@ -465,7 +468,8 @@ void Stars::draw(Gfx& g)
 			float y = u * 8000.0f;
 			float r = 10000.0f * (1.0f - u);
 			float a = base + (float)((2.0 * PI / 65536.0) * (float)(rnd() & 0xffff));
-			g.primPos(r * -sinf(a), y, r * cosf(a));
+			float x = r * -sinf(a);
+			g.primPos(x, y, r * cosf(a));
 		}
 		g.endPrim();
 	}
@@ -478,18 +482,20 @@ void Stars::drawSStar(Gfx& g)
 {
 	if (timer == 0) {
 		timer = 600;
+		float vz;
 		float a = (2.0 * PI / 4096.0) * (float)(rand() & 0xfff);
 		float s = sinf(a);
 		float c = cosf(a);
 		pos.x = 7000.0f * -s;
 		pos.y = 7000.0f;
 		pos.z = 7000.0f * c;
-		float vz = pos.x / 100.0f;
+		vz = pos.x / 100.0f;
 		float vy = -10 - (rand() & 7);
 		vel.x = pos.z / 100.0f;
 		vel.y = vy;
 		vel.z = vz;
 	}
+	char padLaunch[12];
 	if (timer > 0) {
 		Material m;
 		m.blend = 0;
@@ -502,15 +508,19 @@ void Stars::drawSStar(Gfx& g)
 		timer--;
 		g.setCullMode(0);
 		g.beginPrim(9, 1, 3);
-		float dx = -vel.x;
-		float dy = -vel.y;
-		float dz = -vel.z;
+		float vx = vel.x;
+		float vy = vel.y;
+		float vz = vel.z;
+		float dx = -vx;
+		float dy = -vy;
+		float dz = -vz;
 		float tx = 50.0f * dx;
 		float ty = 50.0f * dy;
 		float tz = 50.0f * dz;
 		float sx = 2.0f * dz;
-		float sy = 2.0f * vel.x;
-		float sz = 2.0f * vel.y;
+		float sy = 2.0f * vx;
+		float sz = 2.0f * vy;
+		char padVertices[64];
 		g.primPos(pos.x + tx, pos.y + ty, pos.z + tz);
 		g.primClr(c2);
 		g.primPos(pos.x + sx, pos.y + sy, pos.z + sz);
