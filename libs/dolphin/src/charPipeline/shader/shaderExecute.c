@@ -642,23 +642,15 @@ static void RemapStage(const ShaderTEVStage *source, ShaderTEVStage *destination
 			destination->args[i] = registers[arg];
 		} else if (arg >= 25 && arg <= 42) {
 			if (arg >= 35) {
-				s32 index = arg - 35;
-
-				destination->args[i] = complex[index] + 35;
+				destination->args[i] = complex[(int)(arg - 35)] + 35;
 			} else {
-				s32 index = arg - 25;
-
-				destination->args[i] = complex[index] + 25;
+				destination->args[i] = complex[(int)(arg - 25)] + 25;
 			}
 		} else if (arg >= 50 && arg <= 63) {
 			if (arg >= 60) {
-				s32 index = arg - 60;
-
-				destination->args[i] = constants[index] + 60;
+				destination->args[i] = constants[(int)(arg - 60)] + 60;
 			} else {
-				s32 index = arg - 50;
-
-				destination->args[i] = constants[index] + 50;
+				destination->args[i] = constants[(int)(arg - 50)] + 50;
 			}
 		} else {
 			destination->args[i] = source->args[i];
