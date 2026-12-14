@@ -330,7 +330,7 @@ config.libs = [
         "cflags": cflags_game,
         "progress_category": "game",
         "objects": [
-            Object(NonMatching, "Kyojin/main.cpp"),
+            Object(Matching, "Kyojin/main.cpp"),
             Object(Matching, "Kyojin/hiodev.cpp"),
             Object(Matching, "Kyojin/txtstream.cpp"),
             Object(Matching, "Kyojin/gfx.cpp"),

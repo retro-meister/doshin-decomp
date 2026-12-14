@@ -107,11 +107,10 @@ void getGameStats(bool reload)
 
 void clearGameStats()
 {
-	Stats* current;
-	int day;
-	current = gameStats;
-	for (day = 0; day < 50; day++, current++)
+	for (int day = 0; day < 50; day++) {
+		Stats* current = &gameStats[day];
 		current->reset();
+	}
 }
 
 void GameFileHandler::setBannerLang()
@@ -358,11 +357,15 @@ int main()
 	}
 }
 
-void logFileRead(int length, int requested, int bytes, int total, int skipped)
+void logFileSkip(int skipped)
+{
+	sys->getLog(0)->printf("skip %d bytes\n", skipped);
+}
+
+void logFileRead(int length, int requested, int bytes, int total)
 {
 	sys->getLog(0)->printf("got file len %d,%d\n", length, requested);
 	sys->getLog(0)->printf("read %d bytes, total = %d\n", bytes, total);
-	sys->getLog(0)->printf("skip %d bytes\n", skipped);
 }
 
 void logFileWrite(char* name, int size)
