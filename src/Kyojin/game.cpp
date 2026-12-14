@@ -870,7 +870,7 @@ int MainGameMode::go()
 	if (pad4 == 6) {
 		startPause();
 	}
-	Stats* previous = &gameStats[1];
+
 	while (!done) {
 		sys->resetTimer(1);
 		sys->startTimer(1);
@@ -901,7 +901,8 @@ int MainGameMode::go()
 		sys->stopTimer(1);
 		rendering = true;
 		if (exiting) {
-			sndMgr->pause();
+			MusyxMgr* audio = sndMgr;
+			audio->pause();
 			fader->time = 254;
 			if (fader->isDone()) {
 				done = true;
@@ -1074,7 +1075,7 @@ int MainGameMode::go()
 		}
 		if (sun->night) {
 			if (!statsUpdated) {
-				recordStats(previous);
+				recordStats(&gameStats[1]);
 			}
 			niceMap->showMap = false;
 			statsUpdated = true;

@@ -389,12 +389,12 @@ void StatsOverlay::draw(Gfx& gfx)
 		text.addTexture(texture);
 		gfx.useMaterial(&text);
 #ifdef VERSION_PAL
-		char padding[356];
+		char padding[344];
 #else
-		char padding[304];
+		char padding[296];
 #endif
 
-		int singleDay = stats->counters[36];
+		int singleDay = stats->get(36);
 		int actionTitle = singleDay == 1 ? 39 : 37;
 		int worldTitle = singleDay == 1 ? 40 : 38;
 		switch (page) {

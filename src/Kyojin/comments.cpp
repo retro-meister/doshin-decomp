@@ -170,13 +170,22 @@ static Texture::Tile actionLoveTiles[31] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
+#ifdef VERSION_PAL
 static inline int clampInt(int v, int min, int max)
 {
 	if (v < min) v = min;
 	if (v > max) v = max;
 	return v;
 }
-
+#else
+static inline int loveIndex(int v)
+{
+	v /= 3;
+	if (v < 0) v = 0;
+	if (v > 29) v = 29;
+	return v;
+}
+#endif
 
 bool CommentsGameMode::init(int mode)
 {
@@ -191,44 +200,42 @@ bool CommentsGameMode::init(int mode)
 	Stats& stats = gameStats[1];
 	stats.calcLoveValues();
 
+#ifdef VERSION_PAL
 	int v = stats.heightLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[0] = &heightLoveTiles[v];
-#ifdef VERSION_PAL
 	values[0] = v;
-#endif
 
 	v = stats.humanLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[1] = &humanLoveTiles[v];
-#ifdef VERSION_PAL
 	values[1] = v;
-#endif
 
 	v = stats.natureLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[2] = &natureLoveTiles[v];
-#ifdef VERSION_PAL
 	values[2] = v;
-#endif
 
 	v = stats.walkLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[3] = &walkLoveTiles[v];
-#ifdef VERSION_PAL
 	values[3] = v;
-#endif
 
 	v = stats.actionLove;
 	v /= 3;
 	v = clampInt(v, 0, 29);
 	tiles[4] = &actionLoveTiles[v];
-#ifdef VERSION_PAL
 	values[4] = v;
+#else
+	tiles[0] = &heightLoveTiles[loveIndex(stats.heightLove)];
+	tiles[1] = &humanLoveTiles[loveIndex(stats.humanLove)];
+	tiles[2] = &natureLoveTiles[loveIndex(stats.natureLove)];
+	tiles[3] = &walkLoveTiles[loveIndex(stats.walkLove)];
+	tiles[4] = &actionLoveTiles[loveIndex(stats.actionLove)];
 #endif
 
 	sndMgr->playStereoGroup(18, 0.5f);

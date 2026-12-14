@@ -1,4 +1,7 @@
 #include "Kyojin/THPSimple.hpp"
+#ifdef VERSION_JP
+#include "Kyojin/cubesys.hpp"
+#endif
 #include <dolphin/ai.h>
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
@@ -31,7 +34,9 @@ struct THPAudioInfo {
 	u32 channels;
 	u32 frequency;
 	u32 samples;
+#ifdef VERSION_PAL
 	u32 tracks;
+#endif
 };
 
 struct THPReadBuffer {
@@ -72,10 +77,12 @@ struct THPSimpleControl {
 	s32 writeIndex;
 	s32 readSize;
 	u32 frameNumber;
+#ifdef VERSION_PAL
 	f32 volume;
 	f32 targetVolume;
 	f32 volumeStep;
 	s32 volumeFrames;
+#endif
 	THPReadBuffer readBuffers[10];
 	THPTexture texture;
 	THPAudioBuffer audioBuffers[3];
@@ -84,19 +91,24 @@ struct THPSimpleControl {
 };
 
 static BOOL Initialized;
+#ifdef VERSION_PAL
 static s32 SoundBufferIndex;
 static AIDCallback OldAIDCallback;
 static s16* LastAudioBuffer;
 static s16* CurAudioBuffer;
 static s32 AudioSystem;
+#endif
 
 static THPSimpleControl SimpleControl;
 static u8 WorkBuffer[64] ATTRIBUTE_ALIGN(32);
+#ifdef VERSION_PAL
 static s16 SoundBuffer[2][320];
+#endif
 
 static void __THPSimpleDVDCallback(s32 result, DVDFileInfo* fileInfo);
 static void ReadFrameAsync();
 static inline BOOL VideoDecode(void* data);
+#ifdef VERSION_PAL
 static void THPAudioMixCallback();
 
 BOOL THPSimpleInit(s32 audioSystem)
@@ -129,9 +141,22 @@ BOOL THPSimpleInit(s32 audioSystem)
 	Initialized = 1;
 	return 1;
 }
+#else
+BOOL THPSimpleInit()
+{
+	memset(&SimpleControl, 0, sizeof(SimpleControl));
+	LCEnable();
+	if (THPInit()) {
+		Initialized = 1;
+		return 1;
+	}
+	return 0;
+}
+#endif
 
 void THPSimpleQuit(void)
 {
+#ifdef VERSION_PAL
 	s32 interrupts;
 
 	LCDisable();
@@ -140,8 +165,17 @@ void THPSimpleQuit(void)
 		AIRegisterDMACallback(OldAIDCallback);
 	}
 	OSRestoreInterrupts(interrupts);
+#else
+	LCDisable();
+#endif
 	Initialized = 0;
 }
+
+#ifdef VERSION_JP
+static void readCallback(s32 result, DVDFileInfo* fileInfo)
+{
+}
+#endif
 
 BOOL THPSimpleOpen(char* path)
 {
@@ -159,42 +193,86 @@ BOOL THPSimpleOpen(char* path)
 	if (DVDOpen(path, &SimpleControl.file) == 0) {
 		return 0;
 	}
+#ifdef VERSION_PAL
 	if (DVDReadPrio(&SimpleControl.file, &WorkBuffer, 0x40, 0, 2) < 0) {
 		DVDClose(&SimpleControl.file);
 		return 0;
 	}
+#else
+	if (DVDReadAsyncPrio(&SimpleControl.file, &WorkBuffer, 0x40, 0, readCallback, 2) < 0) {
+		DVDClose(&SimpleControl.file);
+		return 0;
+	}
+	while (DVDGetCommandBlockStatus(&SimpleControl.file.cb) != DVD_STATE_END) {
+		cubeSys.checkDisk(true);
+	}
+#endif
 	memcpy(&SimpleControl.header, &WorkBuffer, sizeof(SimpleControl.header));
 	if (strcmp(SimpleControl.header.magic, "THP") != 0) {
 		DVDClose(&SimpleControl.file);
 		return 0;
 	}
+#ifdef VERSION_PAL
 	if (SimpleControl.header.version != 0x11000) {
+#else
+	if (SimpleControl.header.version != 0x10000) {
+#endif
 		DVDClose(&SimpleControl.file);
 		return 0;
 	}
 	offset = SimpleControl.header.componentInfoOffset;
+#ifdef VERSION_PAL
 	if (DVDReadPrio(&SimpleControl.file, &WorkBuffer, 0x20, offset, 2) < 0) {
 		DVDClose(&SimpleControl.file);
 		return 0;
 	}
+#else
+	if (DVDReadAsyncPrio(&SimpleControl.file, &WorkBuffer, 0x20, offset, readCallback, 2) < 0) {
+		DVDClose(&SimpleControl.file);
+		return 0;
+	}
+	while (DVDGetCommandBlockStatus(&SimpleControl.file.cb) != DVD_STATE_END) {
+		cubeSys.checkDisk(true);
+	}
+#endif
 	memcpy(&SimpleControl.components, &WorkBuffer, sizeof(SimpleControl.components));
 	offset += sizeof(SimpleControl.components);
 	SimpleControl.hasAudio = 0;
 	for (i = 0; i < SimpleControl.components.count; i++) {
 		switch (SimpleControl.components.types[i]) {
 			case 0:
+#ifdef VERSION_PAL
 				if (DVDReadPrio(&SimpleControl.file, &WorkBuffer, 0x20, offset, 2) < 0) {
 					DVDClose(&SimpleControl.file);
 					return 0;
 				}
+#else
+				if (DVDReadAsyncPrio(&SimpleControl.file, &WorkBuffer, 0x20, offset, readCallback, 2) < 0) {
+					DVDClose(&SimpleControl.file);
+					return 0;
+				}
+				while (DVDGetCommandBlockStatus(&SimpleControl.file.cb) != DVD_STATE_END) {
+					cubeSys.checkDisk(true);
+				}
+#endif
 				memcpy(&SimpleControl.video, &WorkBuffer, sizeof(SimpleControl.video));
 				offset += sizeof(SimpleControl.video);
 				break;
 			case 1:
+#ifdef VERSION_PAL
 				if (DVDReadPrio(&SimpleControl.file, &WorkBuffer, 0x20, offset, 2) < 0) {
 					DVDClose(&SimpleControl.file);
 					return 0;
 				}
+#else
+				if (DVDReadAsyncPrio(&SimpleControl.file, &WorkBuffer, 0x20, offset, readCallback, 2) < 0) {
+					DVDClose(&SimpleControl.file);
+					return 0;
+				}
+				while (DVDGetCommandBlockStatus(&SimpleControl.file.cb) != DVD_STATE_END) {
+					cubeSys.checkDisk(true);
+				}
+#endif
 				memcpy(&SimpleControl.audio, &WorkBuffer, sizeof(SimpleControl.audio));
 				SimpleControl.hasAudio = 1;
 				offset += sizeof(SimpleControl.audio);
@@ -216,9 +294,11 @@ BOOL THPSimpleOpen(char* path)
 	SimpleControl.playing = 0;
 	SimpleControl.loop = 0;
 	SimpleControl.open = 1;
+#ifdef VERSION_PAL
 	SimpleControl.volume = 127.0f;
 	SimpleControl.targetVolume = SimpleControl.volume;
 	SimpleControl.volumeFrames = 0;
+#endif
 	return 1;
 }
 
@@ -300,25 +380,9 @@ BOOL THPSimpleSetBuffer(void* buffer)
 	return 1;
 }
 
-static void ReadFrameAsync()
-{
-	if (SimpleControl.dvdError == 0 && SimpleControl.loading == 1) {
-		if (SimpleControl.frameNumber > SimpleControl.header.numFrames - 1) {
-			if (SimpleControl.loop == 1) {
-				SimpleControl.frameNumber = 0;
-				SimpleControl.readOffset = SimpleControl.header.movieDataOffset;
-				SimpleControl.readSize = SimpleControl.header.firstFrameSize;
-			} else {
-				return;
-			}
-		}
-		SimpleControl.dvdReading = 1;
-		if (DVDReadAsyncPrio(&SimpleControl.file, SimpleControl.readBuffers[SimpleControl.writeIndex].data, SimpleControl.readSize, SimpleControl.readOffset, __THPSimpleDVDCallback, 2) != 1) {
-			SimpleControl.dvdReading = 0;
-			SimpleControl.dvdError = 1;
-		}
-	}
-}
+#ifdef VERSION_PAL
+#include "THPReadFrame.inc"
+#endif
 
 static void __THPSimpleDVDCallback(s32 result, DVDFileInfo* fileInfo)
 {
@@ -427,14 +491,24 @@ BOOL THPSimpleLoadStop(void)
 		SimpleControl.decodeIndex = 0;
 		SimpleControl.audioWriteIndex = 0;
 		SimpleControl.audioReadIndex = 0;
+#ifdef VERSION_PAL
 		SimpleControl.volume = SimpleControl.targetVolume;
 		SimpleControl.volumeFrames = 0;
+#endif
 		return 1;
 	}
 	return 0;
 }
 
+#ifdef VERSION_JP
+#include "THPReadFrame.inc"
+#endif
+
+#ifdef VERSION_PAL
 s32 THPSimpleDecode(s32 track)
+#else
+s32 THPSimpleDecode()
+#endif
 {
 	s32 i;
 	u8* data;
@@ -442,15 +516,16 @@ s32 THPSimpleDecode(s32 track)
 	s32 audioInterrupts;
 	s32 samples;
 	s32 readInterrupts;
-	s32 nextIndex;
 
 	if (SimpleControl.readBuffers[SimpleControl.decodeIndex].full != 0) {
 		sizes = SimpleControl.readBuffers[SimpleControl.decodeIndex].data + 2;
 		data = (u8*) (&SimpleControl.readBuffers[SimpleControl.decodeIndex].data[SimpleControl.components.count] + 2);
 		if (SimpleControl.hasAudio != 0) {
+#ifdef VERSION_PAL
 			if (track < 0 || track >= SimpleControl.audio.tracks) {
 				return 4;
 			}
+#endif
 			if (SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].samples == 0) {
 				for (i = 0; i < SimpleControl.components.count; data += *sizes, sizes++, i++) {
 					switch (SimpleControl.components.types[i]) {
@@ -460,7 +535,11 @@ s32 THPSimpleDecode(s32 track)
 							}
 							break;
 						case 1:
+#ifdef VERSION_PAL
 							samples = THPAudioDecode(SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].data, data + *sizes * track, 0);
+#else
+							samples = THPAudioDecode(SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].data, data, 0);
+#endif
 							audioInterrupts = OSDisableInterrupts();
 							SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].samples = samples;
 							SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].current = SimpleControl.audioBuffers[SimpleControl.audioWriteIndex].data;
@@ -487,8 +566,7 @@ s32 THPSimpleDecode(s32 track)
 			}
 		}
 		SimpleControl.readBuffers[SimpleControl.decodeIndex].full = 0;
-		nextIndex = SimpleControl.decodeIndex + 1 >= 10 ? 0 : SimpleControl.decodeIndex + 1;
-		SimpleControl.decodeIndex = nextIndex;
+		SimpleControl.decodeIndex = SimpleControl.decodeIndex + 1 >= 10 ? 0 : SimpleControl.decodeIndex + 1;
 		readInterrupts = OSDisableInterrupts();
 		if (SimpleControl.readBuffers[SimpleControl.writeIndex].full == 0 && SimpleControl.dvdReading == 0) {
 			ReadFrameAsync();
@@ -502,10 +580,7 @@ s32 THPSimpleDecode(s32 track)
 
 static inline BOOL VideoDecode(void* data)
 {
-	s32 result;
-
-	result = THPVideoDecode(data, SimpleControl.texture.y, SimpleControl.texture.u, SimpleControl.texture.v, SimpleControl.work);
-	if (result == 0) {
+	if (THPVideoDecode(data, SimpleControl.texture.y, SimpleControl.texture.u, SimpleControl.texture.v, SimpleControl.work) == 0) {
 		SimpleControl.texture.frame = SimpleControl.readBuffers[SimpleControl.decodeIndex].frame;
 		return 1;
 	}
@@ -542,6 +617,7 @@ static u16 VolumeTable[] = {
 	0x7247, 0x7430, 0x761E, 0x7810, 0x7A06, 0x7C00, 0x7DFE, 0x8000
 };
 
+#ifdef VERSION_PAL
 static void MixAudio(s16* output, s16* input, u32 frames)
 {
 	s32 sample;
@@ -678,6 +754,58 @@ static void MixAudio(s16* output, s16* input, u32 frames)
 done:
 	return;
 }
+#else
+u32 THPSimpleAudioOutput(s16* output, u32 frames, s32 volume)
+{
+	if (volume < 0) {
+		volume = 0;
+	}
+	if (volume > 127) {
+		volume = 127;
+	}
+	u32 total;
+	u16 gain = VolumeTable[volume];
+	if (SimpleControl.open != 0 && SimpleControl.playing == 1 && SimpleControl.hasAudio != 0) {
+		total = 0;
+		do {
+			u32 count;
+			u32 available = SimpleControl.audioBuffers[SimpleControl.audioReadIndex].samples;
+			if (!available) {
+				break;
+			}
+			if (available >= frames) {
+				count = frames;
+			} else {
+				count = available;
+			}
+			s16* movieSample = SimpleControl.audioBuffers[SimpleControl.audioReadIndex].current;
+			for (u32 i = 0; i < count * 2; i++) {
+				s32 sample = *output + ((gain * *movieSample) >> 15);
+				if (sample < -0x7FFF) {
+					sample = -0x7FFF;
+				}
+				if (sample > 0x8000) {
+					sample = 0x8000;
+				}
+				*output++ = (s16)sample;
+				movieSample++;
+			}
+			total += count;
+			frames -= count;
+			SimpleControl.audioBuffers[SimpleControl.audioReadIndex].samples -= count;
+			SimpleControl.audioBuffers[SimpleControl.audioReadIndex].current = movieSample;
+			if (SimpleControl.audioBuffers[SimpleControl.audioReadIndex].samples == 0) {
+				SimpleControl.audioReadIndex++;
+				if (SimpleControl.audioReadIndex >= 3) {
+					SimpleControl.audioReadIndex = 0;
+				}
+			}
+		} while (frames);
+		return total;
+	}
+	return 0;
+}
+#endif
 
 BOOL THPSimpleGetVideoInfo(THPVideoInfo* info)
 {
@@ -696,6 +824,7 @@ u32 THPSimpleGetTotalFrame(void)
 	return 0;
 }
 
+#ifdef VERSION_PAL
 static void THPAudioMixCallback(void)
 {
 	BOOL interrupts;
@@ -729,3 +858,4 @@ static void THPAudioMixCallback(void)
 		OSRestoreInterrupts(interrupts);
 	}
 }
+#endif
