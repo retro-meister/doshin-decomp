@@ -109,12 +109,12 @@ void Photo::writeJPEG(Stream& stream, int capacity)
 	sys->getLog(0)->printf("jpeg size: %d bytes, quality = %d\n", size, quality);
 }
 
-void logWritingPhoto(int width, int height)
+static void logWritingPhoto(int width, int height)
 {
 	sys->getLog(0)->printf("Writing Photo %dx%d\n", width, height);
 }
 
-void logReadingPhoto(int width, int height)
+static void logReadingPhoto(int width, int height)
 {
 	sys->getLog(0)->printf("Reading Photo %dx%d\n", width, height);
 }
@@ -319,7 +319,7 @@ bool PhotoGameMode::tryLoad(Photo* image, int index)
 	return false;
 }
 
-void playAlbumSound()
+static void playAlbumSound()
 {
 	sndMgr->playStereoGroup(18, 0.5f);
 }

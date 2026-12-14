@@ -94,7 +94,7 @@ static int heightNeed(int d)
 	return 0;
 }
 
-void Human::die()
+inline void Human::die()
 {
 	if (action != 3) {
 		sndMgr->playFX(0x5C, false, this);
@@ -223,9 +223,9 @@ void Human::give(int kind)
 	}
 }
 
-void walkHuman(Human* h) { h->stateAnim.setState(&Human::s_walk); }
+static void walkHuman(Human* h) { h->stateAnim.setState(&Human::s_walk); }
 
-void Human::scare(Object* o, float force)
+inline void Human::scare(Object* o, float force)
 {
 	if (action != 3) {
 		if (o) {
@@ -264,7 +264,7 @@ void Human::s_cry()
 	}
 }
 
-void resumeHumanWork(Human* h) { h->stateAnim.setState(&Human::s_work); }
+static void resumeHumanWork(Human* h) { h->stateAnim.setState(&Human::s_work); }
 
 void Human::s_ask()
 {
@@ -303,7 +303,7 @@ void Human::s_ask()
 	}
 }
 
-bool Human::drowning()
+inline bool Human::drowning()
 {
 	if (waterCount) {
 		action = 2;
@@ -354,7 +354,7 @@ void Human::s_levelTown()
 	stateAnim.setState(&Human::s_idle);
 }
 
-void checkHumanHouse(Human* h)
+static void checkHumanHouse(Human* h)
 {
 	if (!objMgr->findClosest(h->pos, 500.0f, "hou*", h))
 		h->stateAnim.setState(&Human::s_work);
@@ -812,7 +812,7 @@ void Human::s_gotoMate()
 	}
 }
 
-Object* findHumanObstruction(Human* h) { return objMgr->findClosest(h->pos, 1000.0f, "wal*|mem*|Mem*", h); }
+static Object* findHumanObstruction(Human* h) { return objMgr->findClosest(h->pos, 1000.0f, "wal*|mem*|Mem*", h); }
 
 void Human::spawn()
 {
@@ -1039,7 +1039,7 @@ void Human::s_play()
 	checkTown(this);
 }
 
-void stopHumanPlay(Human* h)
+static void stopHumanPlay(Human* h)
 {
 	h->stateAnim.setState(&Human::s_work);
 	h->stateAnim.setNext(&Human::s_idle);
@@ -1073,7 +1073,7 @@ static void joinMate(Human* h)
 	}
 }
 
-bool nearWorkplace(Human* h) { return h->workplace && h->distFrom(h->workplace) < 800.0f; }
+static bool nearWorkplace(Human* h) { return h->workplace && h->distFrom(h->workplace) < 800.0f; }
 
 static void createLaunchSite(Human* h)
 {

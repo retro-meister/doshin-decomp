@@ -828,7 +828,7 @@ void CubeSys::init()
 	sndMgr->init();
 }
 
-void logTriggered(int ms)
+static void logTriggered(int ms)
 {
 	sys->getLog(1)->printf("LOG triggered. last update: %dms\n", ms);
 }
@@ -1094,7 +1094,7 @@ void Card::write(int offset, void* buf, int len)
 	status = 0;
 }
 
-void Card::read(int offset, void* buf, int len)
+inline void Card::read(int offset, void* buf, int len)
 {
 	status = 3;
 	int r = CARDRead(&file, buf, len, offset);

@@ -10,7 +10,7 @@
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
 
-void feedCow(Cow* cow)
+static void feedCow(Cow* cow)
 {
 	cow->beEaten();
 }
@@ -968,7 +968,7 @@ void Cow::s_walk()
 	}
 }
 
-void fleeCow(Cow* cow)
+static void fleeCow(Cow* cow)
 {
 	cow->stateAnim.setState(&Cow::s_flee);
 }

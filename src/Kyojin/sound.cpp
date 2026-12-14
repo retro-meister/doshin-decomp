@@ -378,7 +378,7 @@ void SndStream::init()
 		sys->getLog(1)->printf("Cant alloc snd Stream");
 }
 
-void checkSndStreamFile(FileStream* file)
+static void checkSndStreamFile(FileStream* file)
 {
 	if (!file)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
@@ -457,7 +457,7 @@ void SndGroup::load(int group, int effect, char* name)
 	char padding[56];
 }
 
-void enterAudioDirectory()
+static void enterAudioDirectory()
 {
 	sys->changeDir("/doshin/audio");
 }

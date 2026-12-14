@@ -1081,7 +1081,7 @@ void Doshin::s_die()
 	stateAnim.play(49, 1.0f);
 }
 
-void setDoshinTerrainState(Doshin& giant, bool finishAnimation)
+static void setDoshinTerrainState(Doshin& giant, bool finishAnimation)
 {
 	if (finishAnimation) {
 		giant.stateAnim.setNext(&Doshin::s_magic);

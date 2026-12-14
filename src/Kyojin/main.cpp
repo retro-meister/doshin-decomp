@@ -357,18 +357,18 @@ int main()
 	}
 }
 
-void logFileSkip(int skipped)
+static void logFileSkip(int skipped)
 {
 	sys->getLog(0)->printf("skip %d bytes\n", skipped);
 }
 
-void logFileRead(int length, int requested, int bytes, int total)
+static void logFileRead(int length, int requested, int bytes, int total)
 {
 	sys->getLog(0)->printf("got file len %d,%d\n", length, requested);
 	sys->getLog(0)->printf("read %d bytes, total = %d\n", bytes, total);
 }
 
-void logFileWrite(char* name, int size)
+static void logFileWrite(char* name, int size)
 {
 	sys->getLog(0)->printf("write %s,%d\n", name, size);
 }

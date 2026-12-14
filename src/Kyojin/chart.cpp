@@ -307,7 +307,7 @@ void ChartGameMode::setRot(Gfx& gfx, float rot)
 	gfx.loadMatrix(&mtx, true);
 }
 
-void getChartCardParams(float* camera, double* rotation, float* card)
+static void getChartCardParams(float* camera, double* rotation, float* card)
 {
 	camera[0] = 60.0f;
 	camera[1] = 20000.0f;
