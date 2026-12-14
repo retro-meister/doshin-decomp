@@ -5515,6 +5515,21 @@ void CubeGfx::drawString(char* str, float x, float y)
 		}
 		float u = (c & 15) * du;
 		float v = (c >> 4) * dv;
+#ifdef TARGET_PC
+		CubeTexture* tex = static_cast<CubeTexture*>(fontTex);
+		float iu = 0.5f / tex->width;
+		float iv = 0.5f / tex->height;
+		GXBegin(GX_QUADS, GX_VTXFMT1, 4);
+		GXPosition2f32(x, y);
+		GXTexCoord2f32(u + iu, v + iv);
+		GXPosition2f32(x + cw, y);
+		GXTexCoord2f32(u + du - iu, v + iv);
+		GXPosition2f32(x + cw, y + ch);
+		GXTexCoord2f32(u + du - iu, v + dv - iv);
+		GXPosition2f32(x, y + ch);
+		GXTexCoord2f32(u + iu, v + dv - iv);
+		GXEnd();
+#else
 		GXBegin(GX_QUADS, GX_VTXFMT1, 4);
 		GXPosition2f32(x, y);
 		GXTexCoord2f32(u, v);
@@ -5524,8 +5539,6 @@ void CubeGfx::drawString(char* str, float x, float y)
 		GXTexCoord2f32(u + du, v + dv);
 		GXPosition2f32(x, y + ch);
 		GXTexCoord2f32(u, v + dv);
-#ifdef TARGET_PC
-		GXEnd();
 #endif
 		x += cw;
 	}
