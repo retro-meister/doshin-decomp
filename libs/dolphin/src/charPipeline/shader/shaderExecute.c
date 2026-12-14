@@ -17,20 +17,20 @@ static void CopyTexShaders(Shader *shader);
 static inline void InitExecute(void);
 static inline void PrepareTevPool(u8 first, u8 count);
 static inline void InsertTevStages(u8 first, Shader *shader, const s32 *textureMap, const s32 *rasterMap,
-                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[2][4], u8 texCoordBase);
+                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[8], u8 texCoordBase);
 static void CopyTEVStages(Shader *shader);
 static void FindRegisterUsage(s32 *colors, s32 *alphas, const ShaderTEVStage *stages, u8 count);
 static void AssignConstantColorRegs(s32 *remap, const ShaderTEVStage *stages, u8 count);
 static void FindParents(u8 *first, u8 *last, Shader *shader);
 static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas);
 static inline BOOL HasOperation(const ShaderTEVStage *stage);
-static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 *alphas);
-static BOOL RemapRegisters(s32 remap[2][4], s32 *colors, s32 *alphas, s32 *colorUses, s32 *alphaUses);
+static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *alphas);
+static BOOL RemapRegisters(s32 remap[8], s32 *colors, s32 *alphas, s32 *colorUses, s32 *alphaUses);
 static void CopyCompiledStage(const ShaderTEVStage *source, ShaderTEVStage *destination);
 static void RemapStage(const ShaderTEVStage *source, ShaderTEVStage *destination,
                        const s32 *textures, const s32 *rasters, const s32 *constants,
                        const s32 *complex, const s32 *registers, u8 texCoordBase);
-static void RemapComplexReferences(Shader *shader, s32 output[2][4]);
+static void RemapComplexReferences(Shader *shader, s32 output[8]);
 
 void CheckShaderBindings(Shader *shader)
 {
@@ -71,6 +71,7 @@ static void CopyTexShaders(Shader *shader)
 	TexCoordState *state = shader->texCoord;
 	u8 base = CurrentTexExp;
 	u8 i, j;
+	u32 pad[2];
 
 	for (i = 0; i < state->count; ++i) {
 		TexCoordExp *destination;
@@ -178,15 +179,15 @@ static inline void PrepareTevPool(u8 first, u8 count)
 }
 
 static inline void InsertTevStages(u8 first, Shader *shader, const s32 *textureMap, const s32 *rasterMap,
-                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[2][4], u8 texCoordBase)
+                                   const s32 *constantMap, const s32 *complexMap, s32 regMap[8], u8 texCoordBase)
 {
 	u8 stage;
 
 	for (stage = 0; stage < shader->stageCount; ++stage) {
 		RemapStage(&shader->colorStages[stage], &CompiledTEVColorPool[first + stage],
-		           textureMap, rasterMap, constantMap, complexMap, &regMap[0][0], texCoordBase);
+		           textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
 		RemapStage(&shader->alphaStages[stage], &CompiledTEVAlphaPool[first + stage],
-		           textureMap, rasterMap, constantMap, complexMap, &regMap[0][0], texCoordBase);
+		           textureMap, rasterMap, constantMap, complexMap, regMap, texCoordBase);
 	}
 }
 
@@ -197,7 +198,7 @@ static void CopyTEVStages(Shader *shader)
 	s32 rasterMap[2];
 	s32 constantMap[4];
 	s32 complexMap[8];
-	s32 regMap[2][4];
+	s32 regMap[8];
 	s32 colorUsed[4] = { 0, 0, 0, 0 };
 	s32 alphaUsed[4] = { 0, 0, 0, 0 };
 	s32 colorOpen[4] = { 0, 0, 0, 0 };
@@ -371,12 +372,12 @@ static void AssignConstantColorRegs(s32 *remap, const ShaderTEVStage *stages, u8
 					if (CurrentColorState[reg] == 2) {
 						OSPanic("shaderExecute.c", 541, "cannot allocate color register for constant color - AssignConstantColorRegs");
 					} else if (CurrentColorState[reg] == 1) {
-						if (CurrentShaderResources.colorRegisters[reg] == remap[stages[i].args[j] - 50]) {
+						if (CurrentShaderResources.colorRegisters[reg] == remap[(s32)(stages[i].args[j] - 50)]) {
 							break;
 						}
 					} else {
 						CurrentColorState[reg] = 1;
-						CurrentShaderResources.colorRegisters[reg] = remap[stages[i].args[j] - 50];
+						CurrentShaderResources.colorRegisters[reg] = remap[(s32)(stages[i].args[j] - 50)];
 						break;
 					}
 				}
@@ -388,12 +389,12 @@ static void AssignConstantColorRegs(s32 *remap, const ShaderTEVStage *stages, u8
 					if (CurrentAlphaState[reg] == 2) {
 						OSPanic("shaderExecute.c", 564, "cannot allocate alpha register for constant color - AssignConstantColorRegs");
 					} else if (CurrentAlphaState[reg] == 1) {
-						if (CurrentShaderResources.alphaRegisters[reg] == remap[stages[i].args[j] - 60]) {
+						if (CurrentShaderResources.alphaRegisters[reg] == remap[(s32)(stages[i].args[j] - 60)]) {
 							break;
 						}
 					} else {
 						CurrentAlphaState[reg] = 1;
-						CurrentShaderResources.alphaRegisters[reg] = remap[stages[i].args[j] - 60];
+						CurrentShaderResources.alphaRegisters[reg] = remap[(s32)(stages[i].args[j] - 60)];
 						break;
 					}
 				}
@@ -424,10 +425,7 @@ static void FindParents(u8 *first, u8 *last, Shader *shader)
 		}
 		for (i = 0; i < CompiledTEVCounter; ++i) {
 			for (j = 0; j < 4; ++j) {
-				s32 color = CompiledTEVColorPool[i].args[j];
-				s32 alpha = CompiledTEVAlphaPool[i].args[j];
-
-				if (child == color - 25 || child == color - 35 || child == alpha - 25 || child == alpha - 35) {
+				if (child == CompiledTEVColorPool[i].args[j] - 25 || child == CompiledTEVColorPool[i].args[j] - 35 || child == CompiledTEVAlphaPool[i].args[j] - 25 || child == CompiledTEVAlphaPool[i].args[j] - 35) {
 					if (*first == 99) {
 						*first = i;
 					}
@@ -441,19 +439,25 @@ static void FindParents(u8 *first, u8 *last, Shader *shader)
 	}
 }
 
+typedef union {
+	u8 all[8];
+	struct {
+		u8 alpha[4];
+		u8 color[4];
+	} banks;
+} RegisterAccess;
+
 static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 {
-	u8 open[2][4] = { { 99, 99, 99, 99 }, { 99, 99, 99, 99 } };
-	u8 *alpha = open[0];
-	u8 *color = open[1];
 	u8 i, j;
+	RegisterAccess open = { { 99, 99, 99, 99, 99, 99, 99, 99 } };
 
 	for (i = 0; i < 4; ++i) {
 		if (CurrentColorState[i] == 1) {
-			color[i] = 0;
+			open.banks.color[i] = 0;
 		}
 		if (CurrentAlphaState[i] == 1) {
-			alpha[i] = 0;
+			open.banks.alpha[i] = 0;
 		}
 	}
 	if (first != 99) {
@@ -462,43 +466,43 @@ static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVColorPool[i].args[j];
 
-					if (reg >= 0 && reg <= 3 && color[reg] == 99) {
-						color[reg] = 0;
-					} else if (reg >= 4 && reg <= 7 && color[reg - 4] == 99) {
-						color[reg - 4] = 0;
+					if (reg >= 0 && reg <= 3 && open.banks.color[reg] == 99) {
+						open.banks.color[reg] = 0;
+					} else if (reg >= 4 && reg <= 7 && open.banks.color[reg - 4] == 99) {
+						open.banks.color[reg - 4] = 0;
 					}
 				}
-				if (color[CompiledTEVColorPool[i].output] == 99) {
-					color[CompiledTEVColorPool[i].output] = 1;
+				if (open.banks.color[CompiledTEVColorPool[i].output] == 99) {
+					open.banks.color[CompiledTEVColorPool[i].output] = 1;
 				}
 			}
 			if (HasOperation(&CompiledTEVAlphaPool[i])) {
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
-					if (reg >= 4 && reg <= 7 && alpha[reg - 4] == 99) {
-						alpha[reg - 4] = 0;
+					if (reg >= 4 && reg <= 7 && open.banks.alpha[reg - 4] == 99) {
+						open.banks.alpha[reg - 4] = 0;
 					}
 				}
-				if (((u8 *)open)[CompiledTEVAlphaPool[i].output] == 99) {
-					((u8 *)open)[CompiledTEVAlphaPool[i].output] = 1;
+				if (open.all[CompiledTEVAlphaPool[i].output] == 99) {
+					open.all[CompiledTEVAlphaPool[i].output] = 1;
 				}
 			}
 		}
-		if (color[0] == 99) {
-			color[0] = 0;
+		if (open.banks.color[0] == 99) {
+			open.banks.color[0] = 0;
 		}
-		if (alpha[0] == 99) {
-			alpha[0] = 0;
+		if (open.banks.alpha[0] == 99) {
+			open.banks.alpha[0] = 0;
 		}
 	}
 	for (i = 0; i < 4; ++i) {
-		if (color[i] != 0) {
+		if (open.banks.color[i] != 0) {
 			colors[i] = 0;
 		} else {
 			colors[i] = 2;
 		}
-		if (alpha[i] != 0) {
+		if (open.banks.alpha[i] != 0) {
 			alphas[i] = 0;
 		} else {
 			alphas[i] = 2;
@@ -514,19 +518,17 @@ static inline BOOL HasOperation(const ShaderTEVStage *stage)
 	return TRUE;
 }
 
-static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 *alphas)
+static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *alphas)
 {
-	u8 open[2][4] = { { 99, 99, 99, 99 }, { 99, 99, 99, 99 } };
-	u8 *alpha = open[0];
-	u8 *color = open[1];
 	u8 i, j;
+	RegisterAccess open = { { 99, 99, 99, 99, 99, 99, 99, 99 } };
 
 	for (i = 0; i < 4; ++i) {
 		if (colors[i] != 0) {
-			color[i] = 0;
+			open.banks.color[i] = 0;
 		}
 		if (alphas[i] != 0) {
-			alpha[i] = 0;
+			open.banks.alpha[i] = 0;
 		}
 	}
 	if (first != 99) {
@@ -536,28 +538,28 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 
 					s32 reg = CompiledTEVColorPool[i].args[j];
 
 					if (reg >= 0 && reg <= 3) {
-						color[reg] = 0;
+						open.banks.color[reg] = 0;
 					} else if (reg >= 4 && reg <= 7) {
-						color[reg - 4] = 0;
+						open.banks.color[reg - 4] = 0;
 					}
 				}
-				color[CompiledTEVColorPool[i].output] = 0;
+				open.banks.color[CompiledTEVColorPool[i].output] = 0;
 			}
 			if (HasOperation(&CompiledTEVAlphaPool[i])) {
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
 					if (reg >= 4 && reg <= 7) {
-						alpha[reg - 4] = 0;
+						open.banks.alpha[reg - 4] = 0;
 					}
 				}
-				((u8 *)open)[CompiledTEVAlphaPool[i].output] = 0;
+				open.all[CompiledTEVAlphaPool[i].output] = 0;
 			}
 		}
 	}
 	for (i = 0; i < 4; ++i) {
-		if (color[i] == 99) {
-			remap[0][0] = i;
+		if (open.banks.color[i] == 99) {
+			remap[0] = i;
 			colors[i] = 2;
 			break;
 		}
@@ -566,8 +568,8 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 
 		OSPanic("shaderExecute.c", 804, "Cannot find color output register");
 	}
 	for (i = 0; i < 4; ++i) {
-		if (alpha[i] == 99) {
-			remap[1][0] = i + 4;
+		if (open.banks.alpha[i] == 99) {
+			remap[4] = i + 4;
 			alphas[i] = 2;
 			break;
 		}
@@ -577,7 +579,7 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[2][4], s32 *colors, s32 
 	}
 }
 
-static BOOL RemapRegisters(s32 remap[2][4], s32 *colors, s32 *alphas, s32 *colorUses, s32 *alphaUses)
+static BOOL RemapRegisters(s32 remap[8], s32 *colors, s32 *alphas, s32 *colorUses, s32 *alphaUses)
 {
 	u8 i, j;
 
@@ -585,7 +587,7 @@ static BOOL RemapRegisters(s32 remap[2][4], s32 *colors, s32 *alphas, s32 *color
 		if (colorUses[i] == 2) {
 			for (j = 0; j < 4; ++j) {
 				if (colors[j] == 0) {
-					remap[0][i] = j;
+					remap[i] = j;
 					colors[j] = 2;
 					break;
 				}
@@ -597,7 +599,7 @@ static BOOL RemapRegisters(s32 remap[2][4], s32 *colors, s32 *alphas, s32 *color
 		if (alphaUses[i] == 2) {
 			for (j = 0; j < 4; ++j) {
 				if (alphas[j] == 0) {
-					remap[1][i] = j + 4;
+					remap[i + 4] = j + 4;
 					alphas[j] = 2;
 					break;
 				}
@@ -640,15 +642,23 @@ static void RemapStage(const ShaderTEVStage *source, ShaderTEVStage *destination
 			destination->args[i] = registers[arg];
 		} else if (arg >= 25 && arg <= 42) {
 			if (arg >= 35) {
-				destination->args[i] = complex[arg - 35] + 35;
+				s32 index = arg - 35;
+
+				destination->args[i] = complex[index] + 35;
 			} else {
-				destination->args[i] = complex[arg - 25] + 25;
+				s32 index = arg - 25;
+
+				destination->args[i] = complex[index] + 25;
 			}
 		} else if (arg >= 50 && arg <= 63) {
 			if (arg >= 60) {
-				destination->args[i] = constants[arg - 60] + 60;
+				s32 index = arg - 60;
+
+				destination->args[i] = constants[index] + 60;
 			} else {
-				destination->args[i] = constants[arg - 50] + 50;
+				s32 index = arg - 50;
+
+				destination->args[i] = constants[index] + 50;
 			}
 		} else {
 			destination->args[i] = source->args[i];
@@ -678,12 +688,10 @@ static void RemapStage(const ShaderTEVStage *source, ShaderTEVStage *destination
 	}
 }
 
-static void RemapComplexReferences(Shader *shader, s32 output[2][4])
+static void RemapComplexReferences(Shader *shader, s32 output[8])
 {
 	u8 input, i, j;
 	s32 index;
-	ShaderTEVStage *alpha = CompiledTEVAlphaPool;
-	ShaderTEVStage *color = CompiledTEVColorPool;
 
 	for (input = 0; input < 8; ++input) {
 		if (CurrentShaderResources.complex[input] == shader) {
@@ -696,13 +704,13 @@ static void RemapComplexReferences(Shader *shader, s32 output[2][4])
 	}
 	for (i = 0; i < CompiledTEVCounter; ++i) {
 		for (j = 0; j < 4; ++j) {
-			if (color[i].args[j] == index + 25) {
-				color[i].args[j] = output[0][0];
-			} else if (color[i].args[j] == index + 35) {
-				color[i].args[j] = output[1][0];
+			if ((s32)((u32)index + 25) == CompiledTEVColorPool[i].args[j]) {
+				CompiledTEVColorPool[i].args[j] = output[0];
+			} else if ((s32)((u32)index + 35) == CompiledTEVColorPool[i].args[j]) {
+				CompiledTEVColorPool[i].args[j] = output[4];
 			}
-			if (alpha[i].args[j] == index + 35) {
-				alpha[i].args[j] = output[1][0];
+			if ((s32)((u32)index + 35) == CompiledTEVAlphaPool[i].args[j]) {
+				CompiledTEVAlphaPool[i].args[j] = output[4];
 			}
 		}
 	}
