@@ -522,7 +522,7 @@ bool Tree::pickup()
 static inline void newTree(float x, float z)
 {
 	if (map->createObject(newTreeList[rand() & 3], x, z)) {
-		stats->add(31, 1);
+		stats->add(STAT_NEWTREES, 1);
 	}
 }
 
@@ -988,7 +988,7 @@ void Town::checkFire()
 		p.x += offset.x;
 		p.z += offset.y;
 		Fire* fire = new Fire(p, this);
-		stats->add(32, 1);
+		stats->add(STAT_NUMDISASTERS, 1);
 		niceMap->setMark(fire, 1);
 	}
 }
@@ -1023,7 +1023,7 @@ void Town::checkNorty()
 				sys->getLog(0)->printf("Disaster: Big Norty\n");
 				new Norty('nou2', t, this, pos);
 			}
-			stats->add(32, 1);
+			stats->add(STAT_NUMDISASTERS, 1);
 			niceMap->setMark(this, 1);
 			break;
 		}
@@ -1167,14 +1167,14 @@ static inline WorkPlace* randomField(Vector3& p)
 static inline void startTornado(Town* town)
 {
 	Tornado* tornado = new Tornado(town, town->terrain.minPos);
-	stats->add(32, 1);
+	stats->add(STAT_NUMDISASTERS, 1);
 	niceMap->setMark(tornado, 1);
 }
 
 static inline void startRain(Town* town)
 {
 	Rain* rain = new Rain(town, town->terrain.minPos);
-	stats->add(32, 1);
+	stats->add(STAT_NUMDISASTERS, 1);
 	niceMap->setMark(rain, 1);
 }
 
@@ -1325,7 +1325,7 @@ void Town::update()
 		}
 		updateFlags();
 		float minutes = sun->timeInSeconds() / 60.0f;
-		if (minutes < 27.0f && minutes > 2.0f && stats->get(36) >= 4 && !stats->get(32)) {
+		if (minutes < 27.0f && minutes > 2.0f && stats->get(STAT_DAY) >= 4 && !stats->get(STAT_NUMDISASTERS)) {
 			checkNorty();
 			if (pos.y < 500.0f && stages[0] >= stage1Goal && distFrom(dosh) < 5000.0f && terrain.maxHeight >= 1000.0f
 			    && terrain.water >= 100 && !objMgr->find(disTypes, 0)) {
@@ -1533,10 +1533,10 @@ void Monument::buildChange()
 			int bitIndex = monumentType - 1;
 			int bit = 1 << bitIndex;
 			if (hate) {
-				stats->bitOR(35, bit);
+				stats->bitOR(STAT_HATEMON, bit);
 				gameOptions.hateMask |= bit;
 			} else {
-				stats->bitOR(34, bit);
+				stats->bitOR(STAT_LOVEMON, bit);
 				gameOptions.loveMask |= bit;
 			}
 		}
@@ -1561,7 +1561,7 @@ void Monument::buildChange()
 			} else {
 				types = monumentsLove;
 			}
-			int builtMask = allStatsOR(34) | allStatsOR(35);
+			int builtMask = allStatsOR(STAT_LOVEMON) | allStatsOR(STAT_HATEMON);
 			if (index && builtMask == 0x7fff) {
 				index = 16;
 			}
@@ -1649,7 +1649,7 @@ bool WorkPlace::destroy(bool blameDosh, bool debris, bool fire)
 			}
 		}
 		if (blameDosh) {
-			stats->add(10, 1);
+			stats->add(STAT_BREAKBUILDING, 1);
 		}
 		if (buildNum >= 2 && (debris | fire)) {
 			int effect = 0;
@@ -1980,7 +1980,7 @@ float GiftBox::applyForce(Vector3 force, Object* obj)
 	if (force.length() < 1.0f) {
 		return strength;
 	}
-	stats->add(9, 1);
+	stats->add(STAT_OPENBOX, 1);
 	sndMgr->playFX(119, false, 0);
 	if (type == 'box1') {
 		type = boxList[rand() & 3];

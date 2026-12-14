@@ -426,10 +426,10 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 {
 	char padding[8];
 	Controller* controller = sys->getController(0);
-	if (controller->buttons & 0x820) {
+	if (controller->buttons & (BTN_B | BTN_START)) {
 		state = 2;
 		if (pad4 == 15) {
-			if (controller->buttons & 0x800)
+			if (controller->buttons & BTN_START)
 				state = 5;
 			else
 				state = 6;
@@ -437,7 +437,7 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 	}
 	if (count != 0) {
 		Photo* selected = &thumbnails[selection];
-		if (count && (controller->buttons & 0x10)) {
+		if (count && (controller->buttons & BTN_A)) {
 			sndMgr->playFX(0, false, 0);
 			if (tryLoad(&photo, selected->fileIndex))
 				screen = 1;
@@ -445,13 +445,13 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 
 		int pressed = controller->buttons;
 		int next = selection;
-		if (pressed & 0x1004)
+		if (pressed & (BTN_LEFT | BTN_STICK_LEFT))
 			next--;
-		if (pressed & 0x2008)
+		if (pressed & (BTN_RIGHT | BTN_STICK_RIGHT))
 			next++;
-		if (pressed & 0x4001)
+		if (pressed & (BTN_UP | BTN_STICK_UP))
 			next -= 4;
-		if (pressed & 0x8002)
+		if (pressed & (BTN_DOWN | BTN_STICK_DOWN))
 			next += 4;
 		if (next < 0) {
 			if (pageStart > 0) {
@@ -486,7 +486,7 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 			selection = next;
 			sndMgr->playFX(0, false, 0);
 		}
-		if ((controller->buttons & 0x400) && selected->fileIndex >= 0) {
+		if ((controller->buttons & BTN_Z) && selected->fileIndex >= 0) {
 			if (sys->askMsg(MSG_ASK_DELETE, 0) != 0) {
 				sys->deleteCardFile(selected->file.name);
 				sys->showMsg(MSG_PHOTO_DELETED, 120);
@@ -552,15 +552,15 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 	}
 
 	Controller* controller = sys->getController(0);
-	if (controller->buttons & 0x30) {
+	if (controller->buttons & (BTN_A | BTN_B)) {
 		screen = 0;
 		sndMgr->playFX(0, false, 0);
 	}
 
 	int next = selection;
-	if ((controller->buttons & 0x1004) && next > 0)
+	if ((controller->buttons & (BTN_LEFT | BTN_STICK_LEFT)) && next > 0)
 		next--;
-	if ((controller->buttons & 0x2008) && next < count - 1)
+	if ((controller->buttons & (BTN_RIGHT | BTN_STICK_RIGHT)) && next < count - 1)
 		next++;
 	if (selection != next) {
 		sndMgr->playFX(0, false, 0);
@@ -568,7 +568,7 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 		tryLoad(&current, thumbnails[selection].fileIndex);
 	}
 
-	if ((controller->buttons & 0x400) && loadedIndex >= 0) {
+	if ((controller->buttons & BTN_Z) && loadedIndex >= 0) {
 		if (sys->askMsg(MSG_ASK_DELETE, 0) != 0) {
 			sys->deleteCardFile(current.file.name);
 			sys->showMsg(MSG_PHOTO_DELETED, 120);

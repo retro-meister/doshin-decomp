@@ -103,8 +103,8 @@ bool MonumentGameMode::init(int mode)
 		flags[2] = new ShapeNode('fla3');
 		flags[3] = new ShapeNode('fla4');
 		if (mode == 13) {
-			loveMask = allStatsOR(34);
-			hateMask = allStatsOR(35);
+			loveMask = allStatsOR(STAT_LOVEMON);
+			hateMask = allStatsOR(STAT_HATEMON);
 		} else {
 			getGameStats(false);
 			loveMask = gameOptions.loveMask;
@@ -175,11 +175,11 @@ void MonumentGameMode::drawInfo(Gfx& gfx, int index)
 	tile.y1 = scroll + 375;
 	int pressed = sys->getController(0)->buttons;
 	int held = sys->getController(0)->held;
-	if ((held & 0x8002) && scroll < infoTexture->getHeight() - 375)
+	if ((held & (BTN_DOWN | BTN_STICK_DOWN)) && scroll < infoTexture->getHeight() - 375)
 		scroll++;
-	if ((held & 0x4001) && scroll > 0)
+	if ((held & (BTN_UP | BTN_STICK_UP)) && scroll > 0)
 		scroll--;
-	if (pressed & 0x20)
+	if (pressed & BTN_B)
 		showInfo = false;
 	infoTexture->drawTile(gfx, &tile, 80, 50, 1.0f, 1.0f);
 }
@@ -220,14 +220,14 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 		pitch = -0.7853982f;
 
 	ShapeNode** shapes = (selection & 1) ? hate : love;
-	if (controller->buttons & 0x20) {
+	if (controller->buttons & BTN_B) {
 		sndMgr->playFX(0, false, 0);
 		if (showInfo)
 			showInfo = false;
 		else
 			screen = 0;
 	}
-	if ((controller->buttons & 0x10) && !showInfo) {
+	if ((controller->buttons & BTN_A) && !showInfo) {
 		sndMgr->playFX(0, false, 0);
 		showInfo = true;
 	}
@@ -347,13 +347,13 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 #else
 	int buttons = controller->buttons | controller->repeatButtons;
 #endif
-	if (buttons & 0x1004)
+	if (buttons & (BTN_LEFT | BTN_STICK_LEFT))
 		next -= step;
-	if (buttons & 0x2008)
+	if (buttons & (BTN_RIGHT | BTN_STICK_RIGHT))
 		next += step;
-	if ((buttons & 0x4001) && next - 8 >= 0)
+	if ((buttons & (BTN_UP | BTN_STICK_UP)) && next - 8 >= 0)
 		next -= 8;
-	if ((buttons & 0x8002) && next + 8 < 32)
+	if ((buttons & (BTN_DOWN | BTN_STICK_DOWN)) && next + 8 < 32)
 		next += 8;
 	if (monumentCount(next >> 1) == 1) {
 		if (!(next & 1) && monumentType(next) != 1)
@@ -370,13 +370,13 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 		sndMgr->playFX(0, false, 0);
 	}
 
-	if (controller->buttons & 0x20) {
+	if (controller->buttons & BTN_B) {
 		state = 2;
 		if (pad4 == 13)
 			state = 6;
 		return;
 	}
-	if (monumentCount(selection >> 1) && (controller->buttons & 0x10)) {
+	if (monumentCount(selection >> 1) && (controller->buttons & BTN_A)) {
 		sndMgr->playFX(0, false, 0);
 		screen = 1;
 		pitch = 0.0f;

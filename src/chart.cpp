@@ -93,7 +93,7 @@ bool ChartGameMode::init(int param)
 		getGameStats(false);
 		scrollDay = 1;
 		curDay = 1;
-		maxDay = gameStats[1].get(36);
+		maxDay = gameStats[1].get(STAT_DAY);
 		int i;
 		for (i = 1; i <= 49; i++) {
 			gameStats[i].calcLoveValues();
@@ -363,7 +363,7 @@ void ChartGameMode::draw(Gfx& gfx)
 	int repeat = pad->buttons | pad->repeatButtons;
 	switch (mode) {
 	case 0:
-		if (pressed & 0x20) {
+		if (pressed & BTN_B) {
 			mode = 5;
 		}
 		if (repeat & 0x8002) {
@@ -372,7 +372,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		if (repeat & 0x4001) {
 			curDay--;
 		}
-		if (pressed & 0x10) {
+		if (pressed & BTN_A) {
 			dayEnabled[curDay] ^= 1;
 		}
 		if (curDay > maxDay) {
@@ -400,7 +400,7 @@ void ChartGameMode::draw(Gfx& gfx)
 		} else {
 			mode = 1;
 		}
-		if (pressed & 0x10) {
+		if (pressed & BTN_A) {
 			mode = 0;
 		}
 		drawDayList(gfx);
@@ -431,13 +431,13 @@ void ChartGameMode::draw(Gfx& gfx)
 		drawManual(gfx, cardManualTex);
 		drawCard(gfx, 1);
 		drawCard(gfx, 2);
-		if (pressed & 0x20) {
+		if (pressed & BTN_B) {
 			state = 2;
 			if (pad4 == MODE_DAY_CHART) {
 				state = 6;
 			}
 		}
-		if (pressed & 0x10) {
+		if (pressed & BTN_A) {
 			mode = 0;
 		}
 		if ((repeat & 0x2008) && curDay < maxDay) {

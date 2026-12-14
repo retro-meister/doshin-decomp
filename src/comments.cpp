@@ -248,11 +248,11 @@ void CommentsGameMode::draw(Gfx& gfx)
 	}
 
 	if (line >= 4) {
-		if (sys->getController(0)->buttons & 0x810) {
+		if (sys->getController(0)->buttons & (BTN_A | BTN_START)) {
 			state = 2;
 		}
 	}
-	if (sys->getController(0)->buttons & 0x800) {
+	if (sys->getController(0)->buttons & BTN_START) {
 		state = 2;
 	}
 }

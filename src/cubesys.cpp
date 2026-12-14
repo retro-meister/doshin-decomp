@@ -449,52 +449,52 @@ void CubeController::update(PADStatus* pad)
 		int b = 0;
 		u16 button = pad->button;
 		if (button & PAD_BUTTON_A) {
-			b |= 0x10;
+			b |= BTN_A;
 		}
 		if (button & PAD_BUTTON_B) {
-			b |= 0x20;
+			b |= BTN_B;
 		}
 		if (button & PAD_BUTTON_X) {
-			b |= 0x40;
+			b |= BTN_X;
 		}
 		if (button & PAD_BUTTON_Y) {
-			b |= 0x80;
+			b |= BTN_Y;
 		}
 		if (button & PAD_BUTTON_UP) {
-			b |= 0x1;
+			b |= BTN_UP;
 		}
 		if (button & PAD_BUTTON_LEFT) {
-			b |= 0x4;
+			b |= BTN_LEFT;
 		}
 		if (button & PAD_BUTTON_RIGHT) {
-			b |= 0x8;
+			b |= BTN_RIGHT;
 		}
 		if (button & PAD_BUTTON_DOWN) {
-			b |= 0x2;
+			b |= BTN_DOWN;
 		}
 		if (button & PAD_TRIGGER_R) {
-			b |= 0x200;
+			b |= BTN_R;
 		}
 		if (button & PAD_TRIGGER_L) {
-			b |= 0x100;
+			b |= BTN_L;
 		}
 		if (button & PAD_TRIGGER_Z) {
-			b |= 0x400;
+			b |= BTN_Z;
 		}
 		if (button & PAD_BUTTON_START) {
-			b |= 0x800;
+			b |= BTN_START;
 		}
 		if (stickX > 50) {
-			b |= 0x2000;
+			b |= BTN_STICK_RIGHT;
 		}
 		if (stickX < -50) {
-			b |= 0x1000;
+			b |= BTN_STICK_LEFT;
 		}
 		if (stickY > 50) {
-			b |= 0x4000;
+			b |= BTN_STICK_UP;
 		}
 		if (stickY < -50) {
-			b |= 0x8000;
+			b |= BTN_STICK_DOWN;
 		}
 		prevHeld = held;
 		held = b;
@@ -954,7 +954,7 @@ void CubeSys::initGfx()
 	errMsg.initGfx(cubeGfx);
 	if (VIGetDTVStatus()) {
 		sys->update();
-		if ((sys->getController(0)->held & 32) || OSGetProgressiveMode()) {
+		if ((sys->getController(0)->held & BTN_B) || OSGetProgressiveMode()) {
 			bool reset = OSGetResetCode() == 0x80000000;
 			if (OSGetProgressiveMode() && reset) {
 				cubeGfx.setRenderMode(2);

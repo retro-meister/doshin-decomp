@@ -203,7 +203,7 @@ Menu* TitleGameMode::createMenu()
 	if (gameOptions.newMap) {
 		menu->add("New Map", 1, 2);
 	}
-	if (gameStats[1].get(36)) {
+	if (gameStats[1].get(STAT_DAY)) {
 		menu->add("Show stats", 4, 3);
 	}
 	if (gameOptions.loveMask | gameOptions.hateMask) {
@@ -389,26 +389,26 @@ void StatsGameMode::draw(Gfx& gfx)
 	highlight.type = 12;
 	int buttons = sys->getController(0)->buttons;
 	buttons |= sys->getController(0)->repeatButtons;
-	if (buttons & 0x2000) {
+	if (buttons & BTN_STICK_RIGHT) {
 		if (line < 37) {
 			line++;
 		}
 	}
-	if (buttons & 0x1000) {
+	if (buttons & BTN_STICK_LEFT) {
 		if (line > 0) {
 			line--;
 		}
 	}
-	if (buttons & 0x40) {
+	if (buttons & BTN_X) {
 		stats.add(line, 1);
 	}
-	if (buttons & 0x80) {
+	if (buttons & BTN_Y) {
 		stats.add(line, -1);
 	}
-	if (buttons & 0x200) {
+	if (buttons & BTN_R) {
 		stats.add(line, 256);
 	}
-	if (buttons & 0x100) {
+	if (buttons & BTN_L) {
 		stats.add(line, -256);
 	}
 	char buf[64];
@@ -578,21 +578,21 @@ void OptionsGameMode::draw(Gfx& gfx)
 	drawOption(gfx, *this, pos, 7, scale, shift);
 
 	int buttons = sys->getController(0)->buttons;
-	if (buttons & 0x8002) {
+	if (buttons & (BTN_DOWN | BTN_STICK_DOWN)) {
 		sndMgr->playFX(0, false, 0);
 		selection++;
 	}
-	if (buttons & 0x4001) {
+	if (buttons & (BTN_UP | BTN_STICK_UP)) {
 		sndMgr->playFX(0, false, 0);
 		selection--;
 	}
 	selection &= 3;
 	bool changed = false;
-	if ((buttons & 0x1004) || (buttons & 0x2008)) {
+	if ((buttons & (BTN_LEFT | BTN_STICK_LEFT)) || (buttons & (BTN_RIGHT | BTN_STICK_RIGHT))) {
 		changed = true;
 		sndMgr->playFX(0, false, 0);
 	}
-	if (buttons & 0x20) {
+	if (buttons & BTN_B) {
 		state = 2;
 	}
 	switch (selection) {
@@ -612,7 +612,7 @@ void OptionsGameMode::draw(Gfx& gfx)
 		}
 		break;
 	case 3:
-		if (buttons & 0x810) {
+		if (buttons & (BTN_A | BTN_START)) {
 			sndMgr->playFX(2, false, 0);
 			gameOptions = options;
 			applyOptions(*this);
@@ -679,19 +679,19 @@ void FormatGameMode::draw(Gfx& gfx)
 	}
 
 	int buttons = sys->getController(0)->buttons;
-	if (buttons & 0x4001) {
+	if (buttons & (BTN_UP | BTN_STICK_UP)) {
 		if (selection != 0) {
 			sndMgr->playFX(0, false, 0);
 		}
 		selection = 0;
 	}
-	if (buttons & 0x8002) {
+	if (buttons & (BTN_DOWN | BTN_STICK_DOWN)) {
 		if (selection == 0) {
 			sndMgr->playFX(0, false, 0);
 		}
 		selection = 1;
 	}
-	if (buttons & 0x10) {
+	if (buttons & BTN_A) {
 		if (checkSaveGame(0, false) == 0 && !triedToMakeNewData) {
 			sndMgr->playFX(2, false, 0);
 			if (sys->askMsg(MSG_ASK_DELETE, 0)) {
@@ -723,7 +723,7 @@ void FormatGameMode::draw(Gfx& gfx)
 		}
 		state = 2;
 	}
-	if (buttons & 0x20) {
+	if (buttons & BTN_B) {
 		state = 2;
 	}
 }
@@ -767,7 +767,7 @@ void NewMapGameMode::draw(Gfx& gfx)
 	mat.mode = 2;
 	gfx.useMaterial(&mat);
 	gfx.drawRectangle(x, 0.0f, background->getWidth(), background->getHeight());
-	if (sys->getController(0)->buttons & 0x20) {
+	if (sys->getController(0)->buttons & BTN_B) {
 		state = 2;
 	}
 }
@@ -817,7 +817,7 @@ void LangSelGameMode::draw(Gfx& gfx)
 		}
 	}
 	int buttons = sys->getController(0)->buttons;
-	if (buttons & 0x810) {
+	if (buttons & (BTN_A | BTN_START)) {
 		int lang = 2;
 		switch (selection) {
 		case 0:
@@ -843,11 +843,11 @@ void LangSelGameMode::draw(Gfx& gfx)
 		gameOptions.textLanguage = lang;
 		applyOptions(*this);
 	}
-	if (buttons & 0x4001) {
+	if (buttons & (BTN_UP | BTN_STICK_UP)) {
 		sndMgr->playFX(0, false, 0);
 		selection--;
 	}
-	if (buttons & 0x8002) {
+	if (buttons & (BTN_DOWN | BTN_STICK_DOWN)) {
 		sndMgr->playFX(0, false, 0);
 		selection++;
 	}

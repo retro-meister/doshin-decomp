@@ -647,12 +647,12 @@ bool MainGameMode::initMap(int mode)
 	if (!load) {
 		clearGameStats();
 		map->updateStats(&gameStats[1]);
-		stats->set(36, 1);
+		stats->set(STAT_DAY, 1);
 	}
 	if (load) {
-		sun->setTimeInSeconds(stats->get(33));
+		sun->setTimeInSeconds(stats->get(STAT_CURRTIME));
 	}
-	if (stats->get(36) >= 4) {
+	if (stats->get(STAT_DAY) >= 4) {
 		if (map->grain != 256) {
 			KYOJIN_LOG_ASSERT("game.cpp", 846, 780, "map->grain==256");
 		}
@@ -673,7 +673,7 @@ bool MainGameMode::initMap(int mode)
 		return false;
 	}
 	map->copyObjectParms(dosh, 'dos1');
-	if (!stats->get(33)) {
+	if (!stats->get(STAT_CURRTIME)) {
 		if (start) {
 			dosh->pos = start->getStartPos();
 		}
@@ -695,7 +695,7 @@ bool MainGameMode::initMap(int mode)
 	doshCam->pos.y += 100;
 	lookAtDosh(*doshCam);
 	doshCam->setDefaultMode(CAM_FOLLOW, dosh);
-	if (mapID == 1 && !stats->get(33) && stats->get(36) == 1) {
+	if (mapID == 1 && !stats->get(STAT_CURRTIME) && stats->get(STAT_DAY) == 1) {
 		doshCam->setMode(CAM_INTRO, dosh);
 	}
 	sys->startMemTrack(6);
@@ -827,7 +827,7 @@ void MainGameMode::startPause()
 	bool blocked = objMgr->find(disTypes, 0) || dosh->quakeFrame;
 	if (!blocked) {
 		pauseMenu->add("Monuments", 5, 3);
-		if (gameStats[1].get(36)) {
+		if (gameStats[1].get(STAT_DAY)) {
 			pauseMenu->add("Chart", 10, 9);
 		}
 		pauseMenu->add("Photo album", 6, 5);
@@ -981,10 +981,10 @@ int MainGameMode::go()
 #endif
 				if (!paused && canPause) {
 					sndMgr->restart();
-					if ((pad->buttons & 0x200) && !(pad->held & 0x400) && !cooldown) {
+					if ((pad->buttons & BTN_R) && !(pad->held & BTN_Z) && !cooldown) {
 						takePhoto = true;
 					}
-					if ((pad->buttons & 0x400) && !(pad->held & 0x200)) {
+					if ((pad->buttons & BTN_Z) && !(pad->held & BTN_R)) {
 						if (niceMap->pause) {
 							niceMap->showMap = true;
 						}
@@ -994,7 +994,7 @@ int MainGameMode::go()
 						}
 						sndMgr->playFX(1, false, 0);
 					}
-					if ((pad->buttons & 0x800) && !cooldown) {
+					if ((pad->buttons & BTN_START) && !cooldown) {
 						procEvent(GAME_PAUSE);
 					}
 				} else if (pauseMenu->confirmed && !exiting) {
@@ -1094,8 +1094,8 @@ int MainGameMode::go()
 					pauseMenu->confirmed = false;
 				}
 			}
-		} else if (pad->held & 0x800) {
-			if (pad->held & 0x400) {
+		} else if (pad->held & BTN_START) {
+			if (pad->held & BTN_Z) {
 				fastForward = 200;
 			} else {
 				fastForward = 50;
@@ -1112,7 +1112,7 @@ int MainGameMode::go()
 			if (sun->timeInSeconds() < 1920) {
 				finish = false;
 			}
-			if ((pad->buttons & 0x10) && statsPage->isDone()) {
+			if ((pad->buttons & BTN_A) && statsPage->isDone()) {
 				finish = true;
 			}
 			if (finish) {
@@ -1185,18 +1185,18 @@ int MainGameMode::go()
 		objMgr->procEvent(EVT_SAVE);
 		if (endDay) {
 			objMgr->procEvent(EVT_DAY_END);
-			int love = stats->get(34);
-			int hate = stats->get(35);
-			int day = gameStats[0].get(36);
+			int love = stats->get(STAT_LOVEMON);
+			int hate = stats->get(STAT_HATEMON);
+			int day = gameStats[0].get(STAT_DAY);
 			gameStats[0].reset();
 			if (++day > 49) {
 				day = 49;
 			}
-			gameStats[0].set(36, day);
+			gameStats[0].set(STAT_DAY, day);
 			if ((love | hate) & 0x8000) {
-				if (allStatsOR(34) == 0xffff) {
+				if (allStatsOR(STAT_LOVEMON) == 0xffff) {
 					state = MODE_ENDING_2;
-				} else if (allStatsOR(35) == 0xffff) {
+				} else if (allStatsOR(STAT_HATEMON) == 0xffff) {
 					state = MODE_ENDING_3;
 				} else {
 					state = MODE_ENDING_1;
@@ -1207,7 +1207,7 @@ int MainGameMode::go()
 				state = MODE_COMMENTS;
 			}
 		} else {
-			gameStats[0].set(33, sun->timeInSeconds());
+			gameStats[0].set(STAT_CURRTIME, sun->timeInSeconds());
 		}
 		if (temporary) {
 			gameFile.saveSection(tmpSaveBuf, tmpSaveSize, 1);

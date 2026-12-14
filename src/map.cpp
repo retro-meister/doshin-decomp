@@ -545,8 +545,8 @@ void Map::updateStats(Stats* s)
 			land++;
 		}
 	}
-	s->set(26, land);
-	s->set(28, sea);
+	s->set(STAT_LANDSIZE, land);
+	s->set(STAT_SEASIZE, sea);
 }
 
 inline bool Map::getBlock(Vector3& pos, int& x, int& z)

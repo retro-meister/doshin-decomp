@@ -154,7 +154,7 @@ static char* statNames[] = {
 
 Stats* Stats::getDay(int day)
 {
-	int index = gameStats[1].counters[36] - day + 1;
+	int index = gameStats[1].counters[STAT_DAY] - day + 1;
 	if (index > 49)
 		index = 49;
 	if (index < 0)
@@ -164,11 +164,11 @@ Stats* Stats::getDay(int day)
 
 void Stats::calcLoveValues()
 {
-	heightLove = counters[1] / 4 + (counters[4] + counters[5]) / 20;
-	humanLove = (counters[6] + counters[8]) * 2;
-	natureLove = counters[7] / 5 + counters[31] / 5;
-	walkLove = counters[3] / 40;
-	actionLove = (counters[14] + counters[15] + counters[16] + counters[17] + counters[18] + counters[20] + counters[30]) / 800;
+	heightLove = counters[STAT_HEIGHT] / 4 + (counters[STAT_HEARTS] + counters[STAT_SKULLS]) / 20;
+	humanLove = (counters[STAT_HOLDHUMAN] + counters[STAT_STAMPHUMAN]) * 2;
+	natureLove = counters[STAT_HOLDTREE] / 5 + counters[STAT_NEWTREES] / 5;
+	walkLove = counters[STAT_WALK] / 40;
+	actionLove = (counters[STAT_JUMP] + counters[STAT_SLEEP] + counters[STAT_RAISE] + counters[STAT_LOWER] + counters[STAT_SLOWSTEPS] + counters[STAT_INWATER] + counters[STAT_HIPSLIDE]) / 800;
 	for (int i = 0; i < 5; ++i) {
 		if (*reinterpret_cast<int*>(reinterpret_cast<char*>(this) + offsetof(Stats, heightLove) + i * static_cast<int>(sizeof(int))) > 99)
 			*reinterpret_cast<int*>(reinterpret_cast<char*>(this) + offsetof(Stats, heightLove) + i * static_cast<int>(sizeof(int))) = 99;
@@ -179,25 +179,25 @@ void Stats::calcLoveValues()
 
 void Stats::compare(Stats* previous)
 {
-	if (previous->counters[26] != 0) {
-		int change = counters[26] - previous->counters[26];
+	if (previous->counters[STAT_LANDSIZE] != 0) {
+		int change = counters[STAT_LANDSIZE] - previous->counters[STAT_LANDSIZE];
 		if (change > 0)
-			counters[29] = change;
+			counters[STAT_SEATOLAND] = change;
 	}
-	if (previous->counters[28] != 0) {
-		int change = counters[28] - previous->counters[28];
+	if (previous->counters[STAT_SEASIZE] != 0) {
+		int change = counters[STAT_SEASIZE] - previous->counters[STAT_SEASIZE];
 		if (change > 0)
-			counters[27] = change;
+			counters[STAT_LANDTOSEA] = change;
 	}
-	if (previous->counters[21] != 0) {
-		int change = counters[21] - previous->counters[21];
+	if (previous->counters[STAT_POPULATION] != 0) {
+		int change = counters[STAT_POPULATION] - previous->counters[STAT_POPULATION];
 		if (change > 0)
-			counters[22] = change;
+			counters[STAT_POPULATIONINC] = change;
 	}
-	if (previous->counters[23] != 0) {
-		int change = counters[23] - previous->counters[23];
+	if (previous->counters[STAT_BUILDINGS] != 0) {
+		int change = counters[STAT_BUILDINGS] - previous->counters[STAT_BUILDINGS];
 		if (change > 0)
-			counters[24] = change;
+			counters[STAT_BUILDINGSINC] = change;
 	}
 }
 
@@ -291,7 +291,7 @@ bool StatsOverlay::isDone()
 void StatsOverlay::update()
 {
 	Controller* controller = sys->getController(0);
-	if (frame > 60 && frame < 540 && (controller->buttons & 0x10))
+	if (frame > 60 && frame < 540 && (controller->buttons & BTN_A))
 		frame = 540;
 	frame++;
 	if (frame >= 600) {
@@ -384,7 +384,7 @@ void StatsOverlay::draw(Gfx& gfx)
 #ifdef VERSION_PAL
 		char padding[8];
 #endif
-		int day = stats->get(36);
+		int day = stats->get(STAT_DAY);
 		int actionTitle = day == 1 ? 39 : 37;
 		int worldTitle = day == 1 ? 40 : 38;
 		switch (page) {

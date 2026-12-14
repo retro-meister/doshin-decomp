@@ -155,7 +155,7 @@ float Human::applyForce(Vector3 f, Object* o)
 		if (force > 5.0f && !safe) {
 			die();
 			if (o->isType("dos1|shck")) {
-				stats->add(8, 1);
+				stats->add(STAT_STAMPHUMAN, 1);
 				give(2);
 				Sodoru::trigger(94);
 			}

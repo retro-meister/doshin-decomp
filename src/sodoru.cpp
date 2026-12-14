@@ -329,21 +329,21 @@ void Sodoru::drawMemo(Gfx& g, int n)
 		tile.y1 = memoScroll + 375;
 		int pressed = sys->getController(0)->buttons;
 		int held = sys->getController(0)->held;
-		if (held & 0x8002) {
+		if (held & (BTN_DOWN | BTN_STICK_DOWN)) {
 			if (memoScroll < memoTex->getHeight() - 375) {
 				memoScroll++;
 			}
 		}
-		if (held & 0x4001) {
+		if (held & (BTN_UP | BTN_STICK_UP)) {
 			if (memoScroll > 0) {
 				memoScroll--;
 			}
 		}
-		if (pressed & 0x10) {
+		if (pressed & BTN_A) {
 			currGameMode->procEvent(GAME_RESUME);
 			memoActive = false;
 		}
-		if (pressed & 0x20) {
+		if (pressed & BTN_B) {
 			currGameMode->procEvent(GAME_PAUSE);
 			memoActive = false;
 		}
@@ -422,7 +422,7 @@ void Sodoru::drawAuto(Gfx& g)
 		int* ev = &events[f->event];
 		bool night = f->flags & 4;
 		if (((timer == 0 && !playing) || (night && !curNight)) && vis == night && *ev && *ev - gameTime < 180
-		    && f->canPlay(stats->get(36))) {
+		    && f->canPlay(stats->get(STAT_DAY))) {
 			if (night && next != current && playing) {
 				sndMgr->stopStream(0, true);
 			}
@@ -481,26 +481,26 @@ void Sodoru::drawDebug(Gfx& g)
 	if (current) {
 		Controller* c = sys->getController(0);
 		bool changed = false;
-		if (c->buttons & 0x400) {
+		if (c->buttons & BTN_Z) {
 			current = files;
 			changed = true;
 			current->count = 0;
 		}
-		if (c->buttons & 0x80) {
+		if (c->buttons & BTN_Y) {
 			if (current > files) {
 				current--;
 				changed = true;
 				current->count = 0;
 			}
 		}
-		if (c->buttons & 0x40) {
+		if (c->buttons & BTN_X) {
 			if (current[1].event > 0) {
 				current++;
 				changed = true;
 				current->count = 0;
 			}
 		}
-		if (c->buttons & 0x10) {
+		if (c->buttons & BTN_A) {
 			if (current->count >= current->numMsgs - 1) {
 				current->count = 0;
 			} else {
@@ -508,7 +508,7 @@ void Sodoru::drawDebug(Gfx& g)
 			}
 			changed = true;
 		}
-		if (c->buttons & 0x20) {
+		if (c->buttons & BTN_B) {
 			changed = true;
 		}
 		if (changed) {
@@ -521,7 +521,7 @@ void Sodoru::drawDebug(Gfx& g)
 		drawMsg(g);
 	}
 #else
-	if (sys->getController(0)->buttons & 0x10) {
+	if (sys->getController(0)->buttons & BTN_A) {
 		if (next->count >= next->numMsgs - 1) {
 			next++;
 		} else {

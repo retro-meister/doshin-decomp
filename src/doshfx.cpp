@@ -126,10 +126,10 @@ void DoshCamera::update()
 		if (fabs((double)pad->subStickY) > 20.0) {
 			wantedPitch -= stickDelta(pad->subStickY);
 		}
-		if (held & 1) {
+		if (held & BTN_UP) {
 			wantedDistance -= distance / 50.0f;
 		}
-		if (held & 2) {
+		if (held & BTN_DOWN) {
 			wantedDistance += distance / 50.0f;
 		}
 		if (wantedPitch > 0.2) {

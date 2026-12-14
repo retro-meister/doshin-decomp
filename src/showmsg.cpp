@@ -260,18 +260,18 @@ bool ErrorMessage::drawMsg(Gfx& gfx, int msg, int wait)
 #endif
 
 			int buttons = pad->buttons;
-			if (buttons & 0x1004) {
+			if (buttons & (BTN_LEFT | BTN_STICK_LEFT)) {
 				sel = 1;
 				result = 0;
 			}
-			if (buttons & 0x2008) {
+			if (buttons & (BTN_RIGHT | BTN_STICK_RIGHT)) {
 				sel = 2;
 				result = 0;
 			}
-			if (buttons & 0x10) {
+			if (buttons & BTN_A) {
 				result = wait + 1;
 			}
-			if (buttons & 0x20) {
+			if (buttons & BTN_B) {
 				result = wait + 1;
 				sel = 2;
 			}

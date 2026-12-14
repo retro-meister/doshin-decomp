@@ -573,7 +573,7 @@ void DoshinOverlay::draw(Gfx& gfx)
 		sodoru->drawAuto(gfx);
 	}
 	pauseMenu->draw(gfx);
-	sodoru->drawMemo(gfx, gameStats[0].get(36));
+	sodoru->drawMemo(gfx, gameStats[0].get(STAT_DAY));
 }
 
 static void drawIcon(DoshinOverlay&, Gfx&, int, float);
@@ -770,7 +770,7 @@ void OverlaySwitch::draw(Gfx& gfx)
 {
 	bool change = false;
 	Controller* pad = sys->getController(0);
-	if ((pad->held & 0x400) && (pad->buttons & 0x200)) {
+	if ((pad->held & BTN_Z) && (pad->buttons & BTN_R)) {
 		change = true;
 	}
 	if (change) {
@@ -805,13 +805,13 @@ void TownOverlay::draw(Gfx& gfx)
 		Controller* pad = sys->getController(0);
 		int x = 20;
 		int y = 50;
-		if ((pad->buttons & 0x80) && disaster > 0) {
+		if ((pad->buttons & BTN_Y) && disaster > 0) {
 			disaster--;
 		}
-		if ((pad->buttons & 0x40) && disaster < 6) {
+		if ((pad->buttons & BTN_X) && disaster < 6) {
 			disaster++;
 		}
-		if (pad->buttons & 0x10) {
+		if (pad->buttons & BTN_A) {
 			town->forceDisaster(disaster);
 			disaster = 0;
 		}
@@ -992,16 +992,16 @@ void EditOverlay::draw(Gfx& gfx)
 		y += 16;
 	}
 	Controller* pad = sys->getController(0);
-	if ((pad->buttons & 1) && selection > 0) {
+	if ((pad->buttons & BTN_UP) && selection > 0) {
 		selection--;
 	}
-	if ((pad->buttons & 2) && selection < num - 1) {
+	if ((pad->buttons & BTN_DOWN) && selection < num - 1) {
 		selection++;
 	}
-	if (pad->buttons & 4) {
+	if (pad->buttons & BTN_LEFT) {
 		values[selection].dec();
 	}
-	if (pad->buttons & 8) {
+	if (pad->buttons & BTN_RIGHT) {
 		values[selection].inc();
 	}
 	gfx.drawDebug(0);
@@ -1014,15 +1014,15 @@ void Menu::draw(Gfx& gfx)
 	}
 	if (scale == 1.0) {
 		Controller* pad = sys->getController(0);
-		if (pad->buttons & 0x4001) {
+		if (pad->buttons & (BTN_UP | BTN_STICK_UP)) {
 			selection--;
 			sndMgr->playFX(0, false, 0);
 		}
-		if (pad->buttons & 0x8002) {
+		if (pad->buttons & (BTN_DOWN | BTN_STICK_DOWN)) {
 			selection++;
 			sndMgr->playFX(0, false, 0);
 		}
-		if (pad->buttons & 0x810) {
+		if (pad->buttons & (BTN_A | BTN_START)) {
 			confirmed = true;
 			sndMgr->playFX(2, false, 0);
 		}
