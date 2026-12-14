@@ -6,10 +6,10 @@
 class ARAMStream : public Stream {
 public:
 	ARAMStream(unsigned int address, unsigned int size);
-	virtual bool newData(int);
-	virtual void rewind();
-	virtual int getLength();
 	virtual int getBuffer();
+	virtual int getLength();
+	virtual void rewind();
+	virtual bool newData(int);
 
 	unsigned int base;
 	unsigned int position;
