@@ -16,8 +16,6 @@
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
 
-#define PI 3.141592653589793
-
 static char* shadowTypes = "Mem*|mem*|tem*|tow*|gun*|mil*|hou*";
 
 int heightMtx[8][2] = {

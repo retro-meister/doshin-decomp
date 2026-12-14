@@ -5,8 +5,6 @@
 #include "Kyojin/camera.hpp"
 #include "Kyojin/map.hpp"
 
-#define PI 3.141592653589793
-
 Biped::Biped(unsigned int type) : Object(type)
 {
 	scale = 5.0f;

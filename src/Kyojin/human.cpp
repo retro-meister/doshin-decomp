@@ -20,8 +20,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-#define PI 3.141592653589793
-
 Texture* Human::icons[8];
 float Human::townSearchRadius = 10000.0f;
 float Human::buildAreaInc = 100.0f;

@@ -11,8 +11,6 @@
 #include "Kyojin/matrix.hpp"
 #include "Kyojin/musyxmgr.hpp"
 
-#define PI 3.141592653589793
-
 static inline void fadeColour(Colour& c, Colour& to, float f)
 {
 	c.r = f * (to.r - c.r) + c.r;

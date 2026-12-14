@@ -19,8 +19,6 @@
 #include "Kyojin/town.hpp"
 #include "Kyojin/water.hpp"
 
-#define PI 3.141592653589793
-
 void TestNode::update()
 {
 	doshCam->update();
