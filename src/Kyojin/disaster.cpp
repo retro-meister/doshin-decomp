@@ -133,8 +133,9 @@ void Tornado::s_doit()
 	if (town) {
 		Vector3 steering(0.0f, 0.0f, 0.0f);
 		if (distFrom(town) > 100.0f) {
-			char padFrame[20];
-			Vector3 toTown = town->pos;
+			char padSteering[4];
+			Vector3 toTown = Vector3(town->pos);
+			char padTown[4];
 			toTown -= pos;
 			toTown.normalize();
 			steering.x = toTown.x;
@@ -143,7 +144,7 @@ void Tornado::s_doit()
 		if ((rand() & 63) < 30) {
 			steering.x = sinf(heading);
 			steering.z = cosf(heading);
-			heading += 0.005 * ((rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
+			heading += 0.005 * ((float)(rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
 		}
 		vel.y = 0.0f;
 		if (vel.length() < 2.0f) {
@@ -269,6 +270,7 @@ void Rain::update()
 	pos.y = groundY;
 	if (pos.y <= water->level) {
 		if (!(rand() & 1)) {
+			char padUpper[28];
 			unsigned int w = rand();
 			unsigned int z = w;
 			Vector3 splash = pos;
@@ -277,8 +279,7 @@ void Rain::update()
 			if (map->getHeight(splash.x, splash.z, 0) <= water->level) {
 				effMgr->add(5, splash, 0.2f, 0);
 			}
-			Vector3 down(0.0f, -100.0f, 0.0f);
-			waterSplash->add(splash, down, 50.0f);
+			waterSplash->add(splash, Vector3(0.0f, -100.0f, 0.0f), 50.0f);
 		}
 		pos.y = water->level;
 	}
@@ -327,6 +328,7 @@ void Rain::update()
 			sndMgr->stopFX(0x8E);
 		}
 	}
+	char padVector[28];
 	simpleUpdate();
 }
 
@@ -406,6 +408,7 @@ void Volcano::update()
 		}
 		float x = rand() % (int)scatter - (int)scatter / 2;
 		float z = rand() % (int)scatter - (int)scatter / 2;
+		char padEffect[8];
 		Vector3 effect(x + pos.x, pos.y, z + pos.z);
 		effect.y = map->getHeight(effect.x, effect.z, 0);
 		effMgr->add(15, effect, effectScale, 0);
@@ -419,8 +422,10 @@ void Volcano::update()
 		lightMgr->addLight(&light);
 		if (buildup) {
 			buildup--;
-			float angle = (rand() & 4095) * 0.0015339807878856412;
-			float x = 500.0f * -sinf(angle);
+			float sample = rand() & 4095;
+			float angle = sample * 0.0015339807878856412;
+			float s = sinf(angle);
+			float x = 500.0f * -s;
 			float z = 500.0f * cosf(angle);
 			map->moveVertex(x + pos.x, z + pos.z, 3.0f);
 			if (!buildup) {
@@ -430,18 +435,20 @@ void Volcano::update()
 				effectScale = 4.0f;
 			}
 		} else {
-			char padFrame[64];
+			char padNearby[8];
 			Object* nearby[32];
 			int count = objMgr->findClosest(pos, 600.0f, "****", nearby, 32);
 			for (int i = 0; i < count; i++) {
 				Object* other = nearby[i];
-				if (other->flags2 && other->viewDist < 10000.0f && !other->held && other != this && !other->isType("rok1")) {
+				if (other->flags2 && !(other->viewDist >= 10000.0f) && !other->held && other != this && !other->isType("rok1")) {
 					Vector3 force = other->pos;
+					char padForce[16];
 					force -= pos;
 					float dist = force.length();
 					if (dist > 0.0f && dist < 600.0f) {
 						force.scale(5.0f * (1.0f / dist));
 						force.y = (600.0f - dist) / 20.0f;
+						char padForceArgument[32];
 						other->applyForce(force, this);
 					}
 				}
@@ -450,11 +457,12 @@ void Volcano::update()
 		if (eruptionTimer) {
 			eruptionTimer--;
 		} else {
-			unsigned int z = rand();
-			unsigned int w = z;
+			unsigned int w = rand();
+			unsigned int z = w;
 			sndMgr->playFX(0xA5, false, this);
 			Object* rock = map->createObject('rok1', pos.x, pos.z);
-			float angle = (rand() & 4095) * 0.0015339807878856412;
+			float sample = rand() & 4095;
+			float angle = sample * 0.0015339807878856412;
 			float x = sinf(angle);
 			float vz = cosf(angle);
 			rock->vel.x = 10.0f * -x;
@@ -501,7 +509,9 @@ void Rock::update()
 		if (pos.y < water->level) {
 			friction *= 2.0f;
 		}
-		Vector3 motion(vel.x, 0.0f, vel.z);
+		float motionX = vel.x;
+		float motionZ = vel.z;
+		Vector3 motion(motionX, 0.0f, motionZ);
 		char padMotion[4];
 		float length = motion.length();
 		if (length > 0.001) {
@@ -510,6 +520,7 @@ void Rock::update()
 			direction.normalize();
 			Vector3 up(0.0f, 1.0f, 0.0f);
 			PSVECCrossProduct(&direction, &up, &axis);
+			char padTurn[4];
 			Quaternion turn;
 			C_QUATRotAxisRad(&turn, &axis, -length * (0.04 / scale));
 			PSQUATMultiply(&turn, &rotation, &rotation);

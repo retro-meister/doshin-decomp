@@ -179,7 +179,7 @@ void Sun::update()
 	}
 	float ang = 2.0 * (PI * time);
 	float t = time;
-	char buf[72];
+	char buf[48];
 	sprintf(buf, "Time: %d min, %d secs, %1.2fD", (int)(timeInSeconds() / 60.0f), (int)timeInSeconds() % 60, darkness());
 	Colour skyc, fogc, lightc, sunc, cloudc;
 	skyc = skyRamp.get(t);
@@ -210,7 +210,13 @@ void Sun::update()
 	_230 = s > 1620 && s < 1740;
 	_233 = s >= 960;
 	_232 = s >= 1800;
-	sndMgr->setEnvStream(s >= 1770.0 ? 2 : visible ? 1 : 0);
+	int stream = 0;
+	if (s >= 1770.0) {
+		stream = 2;
+	} else if (visible) {
+		stream = 1;
+	}
+	sndMgr->setEnvStream(stream);
 	if (fade14C > 0.0f) {
 		fadeColour(skyc, skyCol14C, fade14C);
 		fadeColour(fogc, fogCol14C, fade14C);
@@ -480,6 +486,8 @@ void Stars::draw(Gfx& g)
 
 void Stars::drawSStar(Gfx& g)
 {
+	float ty;
+	float tx;
 	if (timer == 0) {
 		timer = 600;
 		float vz;
@@ -513,11 +521,10 @@ void Stars::drawSStar(Gfx& g)
 		float vz = vel.z;
 		float dx = -vx;
 		float dy = -vy;
-		float dz = -vz;
-		float tx = 50.0f * dx;
-		float ty = 50.0f * dy;
-		float tz = 50.0f * dz;
-		float sx = 2.0f * dz;
+		tx = 50.0f * dx;
+		ty = 50.0f * dy;
+		float tz = 50.0f * -vz;
+		float sx = 2.0f * -vz;
 		float sy = 2.0f * vx;
 		float sz = 2.0f * vy;
 		char padVertices[64];
@@ -556,10 +563,12 @@ void StarSpiral::draw(Gfx& g)
 		f = 0.0f;
 	}
 	float fade = 1.0f - f;
+	char padMatrix[12];
 	Matrix m;
 	m.identity();
 	m.translate(pos);
 	g.loadMatrix(&m, true);
+	char padRender[12];
 	Material mat;
 	mat.blend = 6;
 	mat.type = 7;
@@ -579,8 +588,11 @@ void StarSpiral::draw(Gfx& g)
 		c.a = 150.0f * ((1.0f - u) * (fade * std::fabs(sinf(2.0f * spin + a))));
 		g.setColour(c);
 		GXSetPointSize((stars.rnd() & 31) + 8, GX_TO_ZERO);
-		float rad = spiralRadius * 0.5f + u * 0.5f * spiralRadius;
-		float base = ((stars.rnd() & 0xffff) / 65536.0f + 0.2) * spin;
+		float factor = u * 0.5f;
+		float sample = (stars.rnd() & 0xffff) / 65536.0f + 0.2;
+		float radius = spiralRadius;
+		float rad = radius * 0.5f + factor * radius;
+		float base = sample * spin;
 		g.beginPrim(1, 0, 100);
 		for (int j = 0; j < 100; j++) {
 			float v = (stars.rnd() & 0xffff) / 65536.0f;
