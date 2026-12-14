@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
+set(CMAKE_OSX_DEPLOYMENT_TARGET 13.0 CACHE STRING "Minimum macOS version")
 project(doshin LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 11)
@@ -29,6 +30,15 @@ else ()
   add_compile_options("-ffile-prefix-map=${ROOT}/=")
   if (APPLE)
     add_link_options("LINKER:-oso_prefix,${ROOT}/")
+  endif ()
+endif ()
+
+if (APPLE)
+  option(DOSHIN_BUNDLED_DEPS "Build all dependencies from source and link them statically" ON)
+  if (DOSHIN_BUNDLED_DEPS)
+    set(AURORA_SDL3_PROVIDER vendor CACHE STRING "" FORCE)
+    list(APPEND CMAKE_IGNORE_PREFIX_PATH /opt/homebrew /opt/local /usr/local)
+    set(CMAKE_DISABLE_FIND_PACKAGE_PkgConfig TRUE)
   endif ()
 endif ()
 
@@ -79,3 +89,19 @@ endif ()
 target_link_libraries(doshin PRIVATE aurora::core aurora::gx aurora::vi aurora::pad aurora::os
   aurora::main aurora::mtx aurora::dvd aurora::card aurora::thp)
 aurora_copy_runtime_dlls(doshin)
+if (APPLE)
+  if (DOSHIN_VERSION STREQUAL "GKDP01")
+    set(bundle_name "Doshin the Giant")
+  else ()
+    set(bundle_name "Kyojin no Doshin")
+  endif ()
+  set_target_properties(doshin PROPERTIES
+    MACOSX_BUNDLE ON
+    OUTPUT_NAME "${bundle_name}"
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/assets/Info.plist.in"
+    MACOSX_BUNDLE_BUNDLE_NAME "${bundle_name}"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.doshin-decomp.${DOSHIN_VERSION}")
+  add_custom_command(TARGET doshin POST_BUILD
+    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:doshin>"
+    VERBATIM)
+endif ()

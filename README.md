@@ -65,7 +65,7 @@ git submodule update --init --recursive
 brew install cmake ninja
 cmake -S pc -B build/pc -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/pc
-./build/pc/doshin
+open "build/pc/Doshin the Giant.app"
 ```
 
 **Windows PowerShell Build**
@@ -88,7 +88,7 @@ cmake --build build/pc
 
 **Japanese version**
 
-Add `-DDOSHIN_VERSION=GKDJ01` and use a separate build directory, e.g. `build/pc-jp`.
+Add `-DDOSHIN_VERSION=GKDJ01` and use a separate build directory, e.g. `build/pc-jp`. On macOS this builds `Kyojin no Doshin.app`.
 
 ## PC Port Controls
 
