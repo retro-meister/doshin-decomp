@@ -356,6 +356,12 @@ HTML_PAGE = r"""<!doctype html>
   svg#treemap { width:100%; aspect-ratio:1172/640; display:block; }
   .cell { stroke:#0d1117; stroke-width:.5; cursor:pointer; }
   .cell:hover { stroke:#fff; stroke-width:1.5; }
+  svg.spot .cell { opacity:.22; transition:opacity .15s; }
+  svg.spot .cell.unit { opacity:.5; }
+  svg.spot .cell.hit { opacity:1; stroke:#fff; stroke-width:1.5; }
+  .spot-line { stroke:#fff; stroke-width:1; stroke-dasharray:4 4; opacity:.55; pointer-events:none; }
+  .spot-box { fill:none; stroke:#fff; stroke-width:2.5; pointer-events:none; animation:spotpulse 1s ease-in-out infinite; }
+  @keyframes spotpulse { 0%,100% { stroke-opacity:1; } 50% { stroke-opacity:.35; } }
   .ubox { fill:none; stroke:#0d1117; stroke-width:1.6; pointer-events:none; }
   .ulbl { fill:#fff; font-size:12px; font-weight:700; pointer-events:none; paint-order:stroke; stroke:#0d1117; stroke-width:2.5px; }
   .clbl { fill:var(--text); font-size:12px; font-weight:700; pointer-events:none; }
@@ -549,6 +555,7 @@ function render() {
     }
   }
   svg.innerHTML = parts.join("");
+  if (spot) spotlight(spot[0], spot[1]);
 
   const gu = state.units.filter(u => u.cat === "game").map(u => {
     const tot = u.functions.reduce((a, f) => a + f.s, 0), done = u.functions.filter(f => f.p >= 100).reduce((a, f) => a + f.s, 0);
@@ -608,6 +615,37 @@ $("treemap").addEventListener("click", ev => {
   const el = ev.target.closest(".cell");
   if (el) openFn(el.dataset.u, el.dataset.f);
 });
+let spot = null;
+function clearSpot() {
+  const svg = $("treemap");
+  svg.classList.remove("spot");
+  svg.querySelectorAll(".cell.hit, .cell.unit").forEach(c => c.classList.remove("hit", "unit"));
+  svg.querySelectorAll(".spot-mark").forEach(e => e.remove());
+}
+function spotlight(un, fn) {
+  clearSpot();
+  const svg = $("treemap");
+  const cell = [...svg.querySelectorAll(".cell")].find(c => c.dataset.u === un && c.dataset.f === fn);
+  if (!cell) return;
+  svg.querySelectorAll(".cell").forEach(c => { if (c.dataset.u === un) c.classList.add("unit"); });
+  cell.classList.add("hit");
+  svg.classList.add("spot");
+  const x = +cell.getAttribute("x"), y = +cell.getAttribute("y"), w = +cell.getAttribute("width"), h = +cell.getAttribute("height");
+  const cx = x + w / 2, cy = y + h / 2, bw = Math.max(w, 14) + 6, bh = Math.max(h, 14) + 6;
+  const [W, H] = svg.getAttribute("viewBox").split(" ").slice(2).map(Number);
+  const ns = "http://www.w3.org/2000/svg", mk = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.classList.add("spot-mark"); svg.appendChild(e); };
+  mk("line", {x1: 0, y1: cy, x2: W, y2: cy, class: "spot-line"});
+  mk("line", {x1: cx, y1: 0, x2: cx, y2: H, class: "spot-line"});
+  mk("rect", {x: cx - bw / 2, y: cy - bh / 2, width: bw, height: bh, rx: 2, class: "spot-box"});
+}
+$("feed").addEventListener("mouseover", ev => {
+  const el = ev.target.closest(".feed-item[data-u]");
+  if (!el) return;
+  if (spot && spot[0] === el.dataset.u && spot[1] === el.dataset.f) return;
+  spot = [el.dataset.u, el.dataset.f];
+  spotlight(spot[0], spot[1]);
+});
+$("feed").addEventListener("mouseleave", () => { spot = null; clearSpot(); });
 $("feed").addEventListener("click", ev => {
   const el = ev.target.closest(".feed-item[data-u]");
   if (el) openFn(el.dataset.u, el.dataset.f);
