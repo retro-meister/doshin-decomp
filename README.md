@@ -1,8 +1,8 @@
 # Doshin the Giant Decompilation
 
-Byte-matching decompilation of **Doshin the Giant** (GameCube). It covers the European release (`GKDP01`) and the Japanese release, *Kyojin no Doshin* (`GKDJ01`). Also builds a native PC port for Windows, macOS and Linux. Supply your own disc image to build the GameCube version or play the PC port.
+Byte-matching decompilation of **Doshin the Giant** (GameCube). It covers the European release (`GKDP01`) and the Japanese release (`GKDJ01`). Also builds a native PC port for Windows, macOS and Linux. Supply your own disc image to build the GameCube version or play the PC port.
 
-All functions are 100% matched and every translation unit is linked from source in both versions. That includes the Dolphin SDK, MusyX, MSL, MetroTRK, libjpeg and charPipeline.
+All functions are 100% matched. That includes the Dolphin SDK, MusyX, MSL, MetroTRK, libjpeg and charPipeline.
 
 [![Progress map](docs/progress-map.svg)](docs/progress-map.svg)
 
@@ -68,16 +68,7 @@ cmake --build build/pc
 ./build/pc/doshin
 ```
 
-Select your disc image on first launch. The port remembers its path.
-
 **Windows PowerShell Build**
-
-Install [Visual Studio](https://visualstudio.microsoft.com/) with the *Desktop development with C++* workload, plus the build tools below. Then open *Developer PowerShell for VS* in the repository root:
-
-```powershell
-winget install --exact --id Kitware.CMake
-winget install --exact --id Ninja-build.Ninja
-```
 
 ```powershell
 cmake -S pc -B build/pc -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -107,5 +98,3 @@ Add `-DDOSHIN_VERSION=GKDJ01` and use a separate build directory, e.g. `build/pc
 - A: `Space` or `J`, B: `Backspace` or `K`, X: `L`, Y: `I`, Z: `U`
 - L / R: `Q` / `E`
 - Start: `Enter`
-
-Game controllers work through SDL.
