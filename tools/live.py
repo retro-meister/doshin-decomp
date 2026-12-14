@@ -305,12 +305,12 @@ HTML_PAGE = r"""<!doctype html>
   .swatch { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   button, select { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; }
   button:hover, select:hover { border-color:var(--accent); }
-  #map-wrap { position:relative; width:100%; aspect-ratio:16/8; padding:10px; }
-  svg#treemap { width:100%; height:100%; display:block; }
+  #map-wrap { position:relative; width:100%; padding:10px; }
+  svg#treemap { width:100%; aspect-ratio:1172/640; display:block; }
   .cell { stroke:#0d1117; stroke-width:.5; cursor:pointer; }
   .cell:hover { stroke:#fff; stroke-width:1.5; }
   .ubox { fill:none; stroke:#0d1117; stroke-width:1.6; pointer-events:none; }
-  .ulbl { fill:#fff; font-size:10px; pointer-events:none; paint-order:stroke; stroke:#0d1117; stroke-width:2.5px; }
+  .ulbl { fill:#fff; font-size:12px; font-weight:700; pointer-events:none; paint-order:stroke; stroke:#0d1117; stroke-width:2.5px; }
   .clbl { fill:var(--text); font-size:12px; font-weight:700; pointer-events:none; }
   .cats { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--border); border-top:1px solid var(--border); }
   .catbox { background:var(--panel); padding:10px 14px; }
@@ -485,9 +485,13 @@ function render() {
         parts.push(`<rect class="cell" data-u="${esc(u.name)}" data-f="${esc(f.n)}" x="${fr.x.toFixed(1)}" y="${fr.y.toFixed(1)}" width="${Math.max(fr.w, 0).toFixed(1)}" height="${Math.max(fr.h, 0).toFixed(1)}" fill="${colour(f.p)}"/>`);
       }
       parts.push(`<rect class="ubox" x="${ur.x.toFixed(1)}" y="${ur.y.toFixed(1)}" width="${ur.w.toFixed(1)}" height="${ur.h.toFixed(1)}"/>`);
-      if (ur.w > 50 && ur.h > 14) {
+      if (ur.w > 40 && ur.h > 16) {
         const nm = u.name.split("/").pop();
-        parts.push(`<text class="ulbl" x="${(ur.x + 3).toFixed(1)}" y="${(ur.y + 11).toFixed(1)}">${esc(nm.length * 6 > ur.w ? nm.slice(0, Math.floor(ur.w / 6)) : nm)}</text>`);
+        const tot = u.functions.reduce((a, f) => a + f.s, 0), done = u.functions.filter(f => f.p >= 100).reduce((a, f) => a + f.s, 0);
+        let label = `${nm} ${Math.round(pct(done, tot))}%`;
+        const fit = Math.floor((ur.w - 8) / 7.2);
+        if (label.length > fit) label = fit >= 3 ? nm.slice(0, fit) : "";
+        if (label) parts.push(`<text class="ulbl" x="${(ur.x + 4).toFixed(1)}" y="${(ur.y + 13).toFixed(1)}">${esc(label)}</text>`);
       }
     }
   }
