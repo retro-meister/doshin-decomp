@@ -17,6 +17,7 @@ public:
 	void drawReflection(Gfx&);
 	float getHeight(float, float, Plane*);
 	void removeObject(Object*);
+	bool inWater(float, float);
 
 	char pad0[0xc1c];
 	Texture* skirtTex;

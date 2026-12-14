@@ -1,0 +1,601 @@
+"""Live progress dashboard (treemap, SSE updates, match feed) from objdiff's report.json, with Cloudflare Tunnel."""
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+TRYCLOUDFLARE_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+CATEGORIES = [
+    ("game", "Game (Kyojin)"),
+    ("sdk", "Dolphin SDK · MSL · Runtime · TRK"),
+    ("lib", "MusyX · libjpeg · charPipeline"),
+]
+
+
+def category_of(unit):
+    cats = unit.get("metadata", {}).get("progress_categories") or []
+    for cid, _ in CATEGORIES:
+        if cid in cats:
+            return cid
+    return "lib"
+
+
+def git_log(limit=60):
+    try:
+        out = subprocess.run(
+            ["git", "log", f"-{limit}", "--no-merges", "--format=%ct%x09%h%x09%s"],
+            cwd=ROOT, capture_output=True, text=True, timeout=10,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    entries = []
+    for line in out.splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) == 3 and parts[2] != "Update progress map":
+            entries.append({"ts": int(parts[0]), "hash": parts[1], "msg": parts[2]})
+    return entries
+
+
+class StateCache:
+    def __init__(self, report):
+        self.report = report
+        self._cond = threading.Condition()
+        self._fp = None
+        self._payload = None
+        self._version = 0
+        self.units = {}
+
+    def fingerprint(self):
+        parts = []
+        for path in (self.report, ROOT / ".git" / "HEAD", ROOT / ".git" / "refs" / "heads" / "main"):
+            if path.is_file():
+                st = path.stat()
+                parts.append(f"{st.st_mtime_ns}:{st.st_size}")
+        return "|".join(parts)
+
+    def refresh(self, force=False):
+        fp = self.fingerprint()
+        if not force and fp == self._fp:
+            return False
+        try:
+            report = json.loads(self.report.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        units = []
+        unit_meta = {}
+        for unit in report.get("units", []):
+            fns = []
+            for fn in unit.get("functions", []):
+                size = int(fn.get("size", 0))
+                if size <= 0:
+                    continue
+                fns.append({
+                    "n": fn["name"],
+                    "d": fn.get("metadata", {}).get("demangled_name") or fn["name"],
+                    "s": size,
+                    "p": round(fn.get("fuzzy_match_percent", 0.0), 2),
+                })
+            if not fns:
+                continue
+            name = unit["name"].split("/", 1)[-1]
+            meta = unit.get("metadata", {})
+            m = unit.get("measures", {})
+            unit_meta[name] = meta.get("source_path")
+            units.append({
+                "name": name,
+                "cat": category_of(unit),
+                "complete": bool(meta.get("complete")),
+                "src": meta.get("source_path"),
+                "fuzzy": round(m.get("fuzzy_match_percent", 0.0), 2),
+                "functions": fns,
+            })
+        cats = []
+        by_id = {c["id"]: c for c in report.get("categories", [])}
+        for cid, label in CATEGORIES:
+            m = by_id.get(cid, {}).get("measures", {})
+            cats.append({
+                "id": cid,
+                "label": label,
+                "matched_code": int(m.get("matched_code", 0)),
+                "total_code": int(m.get("total_code", 0)),
+                "matched_functions": int(m.get("matched_functions", 0)),
+                "total_functions": int(m.get("total_functions", 0)),
+                "complete_units": int(m.get("complete_units", 0)),
+                "total_units": int(m.get("total_units", 0)),
+                "fuzzy": round(m.get("fuzzy_match_percent", 0.0), 3),
+            })
+        tm = report.get("measures", {})
+        state = {
+            "title": "Doshin the Giant (GKDP01)",
+            "total": {
+                "matched_code": int(tm.get("matched_code", 0)),
+                "total_code": int(tm.get("total_code", 0)),
+                "complete_code": int(tm.get("complete_code", 0)),
+                "matched_functions": int(tm.get("matched_functions", 0)),
+                "total_functions": int(tm.get("total_functions", 0)),
+            },
+            "categories": cats,
+            "units": units,
+            "log": git_log(),
+            "updated_at": time.time(),
+        }
+        payload = json.dumps(state, separators=(",", ":")).encode("utf-8")
+        with self._cond:
+            self.units = unit_meta
+            self._fp = fp
+            self._payload = payload
+            self._version += 1
+            self._cond.notify_all()
+        return True
+
+    def get(self):
+        with self._cond:
+            return self._version, self._payload
+
+    def wait_for_update(self, last_version, timeout=15.0):
+        with self._cond:
+            if self._version == last_version:
+                self._cond.wait(timeout=timeout)
+            return self._version, self._payload
+
+
+def function_detail(cache, unit, func):
+    if unit not in cache.units or not re.fullmatch(r"[\w$@.<>,~:-]+", func):
+        return None
+    asm = None
+    asm_path = (ROOT / "build" / "GKDP01" / "asm" / unit).with_suffix(".s")
+    if asm_path.is_file() and asm_path.resolve().is_relative_to(ROOT / "build"):
+        lines = asm_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        start = next((i for i, ln in enumerate(lines) if re.match(rf"\.fn {re.escape(func)},", ln)), None)
+        if start is not None:
+            end = next((i for i in range(start, len(lines)) if lines[i].startswith(f".endfn {func}")), len(lines) - 1)
+            asm = "\n".join(lines[start:end + 1])
+    src = None
+    src_rel = cache.units.get(unit)
+    if src_rel:
+        path = (ROOT / src_rel).resolve()
+        if path.is_file() and path.is_relative_to(ROOT):
+            src = path.read_text(encoding="utf-8", errors="replace")
+    return {"unit": unit, "name": func, "asm": asm, "src": src, "src_path": src_rel}
+
+
+HTML_PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="darkreader-lock" />
+<meta name="color-scheme" content="dark" />
+<title>doshin-decomp — Live Progress</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e;
+          --matched:#3fb950; --unmatched:#da3633; --accent:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border); background:var(--panel); }
+  .title { font-size:18px; font-weight:700; }
+  .sub { color:var(--muted); font-size:12px; }
+  .stats { display:flex; flex-wrap:wrap; gap:20px; align-items:center; }
+  .stat { text-align:right; }
+  .stat .val { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .stat .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; background:#1c2430; border:1px solid var(--border); }
+  .dot { width:8px; height:8px; border-radius:50%; background:#56d364; }
+  .dot.off { background:#d29922; }
+  .bar-wrap { height:6px; background:#1d232c; }
+  .bar-fill { height:100%; background:linear-gradient(90deg,#2ea043,#56d364); width:0; transition:width .35s ease; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; padding:16px 20px; max-width:1700px; margin:0 auto; }
+  @media (max-width:1000px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .card-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid var(--border); font-weight:600; font-size:13px; }
+  .legend { display:inline-flex; gap:12px; font-size:12px; color:var(--muted); font-weight:400; }
+  .swatch { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  button, select { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; }
+  button:hover, select:hover { border-color:var(--accent); }
+  #map-wrap { position:relative; width:100%; aspect-ratio:16/8; padding:10px; }
+  svg#treemap { width:100%; height:100%; display:block; }
+  .cell { stroke:#0d1117; stroke-width:.5; cursor:pointer; }
+  .cell:hover { stroke:#fff; stroke-width:1.5; }
+  .ubox { fill:none; stroke:#0d1117; stroke-width:1.6; pointer-events:none; }
+  .ulbl { fill:#fff; font-size:10px; pointer-events:none; paint-order:stroke; stroke:#0d1117; stroke-width:2.5px; }
+  .clbl { fill:var(--text); font-size:12px; font-weight:700; pointer-events:none; }
+  .cats { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--border); border-top:1px solid var(--border); }
+  .catbox { background:var(--panel); padding:10px 14px; }
+  .catbox .nm { font-size:12px; color:var(--muted); }
+  .catbox .pc { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .catbox .dt { font-size:11px; color:var(--muted); }
+  .mini { height:4px; background:#1d232c; border-radius:2px; margin-top:6px; overflow:hidden; }
+  .mini div { height:100%; background:var(--matched); }
+  #tip { position:fixed; pointer-events:none; z-index:99; background:rgba(14,17,22,.96); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-size:12px; display:none; max-width:460px; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+  #tip code { font-size:11px; }
+  .side { display:flex; flex-direction:column; gap:16px; }
+  .feed { max-height:420px; overflow-y:auto; }
+  .feed-item { padding:8px 14px; border-bottom:1px solid var(--border); font-size:12px; }
+  .feed-item:last-child { border-bottom:none; }
+  .feed-item .msg { font-weight:600; }
+  .feed-item .meta { color:var(--muted); font-size:11px; display:flex; justify-content:space-between; }
+  .feed-item.match .msg { color:#56d364; }
+  .ulist { max-height:420px; overflow-y:auto; }
+  .urow { display:grid; grid-template-columns:1fr 56px; gap:6px; padding:5px 14px; font-size:12px; border-bottom:1px solid #21262d; cursor:pointer; }
+  .urow:hover { background:#1c222b; }
+  .urow .bar { grid-column:1/3; height:3px; background:#1d232c; border-radius:2px; overflow:hidden; }
+  .urow .bar div { height:100%; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .modal-bg { position:fixed; inset:0; z-index:200; background:rgba(5,8,13,.78); display:none; align-items:center; justify-content:center; padding:20px; }
+  .modal-bg.open { display:flex; }
+  .modal { width:min(1400px,96vw); height:min(820px,88vh); background:var(--panel); border:1px solid var(--border); border-radius:10px; display:flex; flex-direction:column; overflow:hidden; }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--border); }
+  .modal-title { font-family:ui-monospace,SFMono-Regular,monospace; font-weight:700; font-size:13px; word-break:break-all; }
+  .modal-body { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--border); flex:1; min-height:0; }
+  @media (max-width:900px) { .modal-body { grid-template-columns:1fr; } }
+  .pane { background:#0d1117; display:flex; flex-direction:column; min-height:0; }
+  .pane-head { padding:8px 12px; background:#161b22; border-bottom:1px solid var(--border); font-size:12px; font-weight:600; color:var(--muted); }
+  .pane pre { margin:0; padding:12px; overflow:auto; flex:1; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre; }
+  .hl { background:#2d333b; display:inline-block; min-width:100%; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="title">Doshin the Giant (<code>GKDP01</code>): Live Decomp Progress</div>
+    <div class="sub" id="sub">dtk + objdiff · byte-identical DOL target</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="val" id="s-game">—</div><div class="lbl">Game Code Matched</div></div>
+    <div class="stat"><div class="val" id="s-all">—</div><div class="lbl">All Code Matched</div></div>
+    <div class="stat"><div class="val" id="s-funcs">—</div><div class="lbl">Functions</div></div>
+    <div class="pill"><span class="dot" id="live-dot"></span><span id="live-txt">Live</span></div>
+  </div>
+</header>
+<div class="bar-wrap"><div class="bar-fill" id="bar"></div></div>
+<main>
+  <section class="card">
+    <div class="card-head">
+      <span>Function treemap (sized by bytes)</span>
+      <span class="legend">
+        <span><span class="swatch" style="background:#3fb950"></span>matched</span>
+        <span><span class="swatch" style="background:linear-gradient(90deg,#8a2a26,#d29922)"></span>partial (by fuzzy %)</span>
+        <span><span class="swatch" style="background:#da3633"></span>asm</span>
+      </span>
+      <select id="view">
+        <option value="all">Everything</option>
+        <option value="game" selected>Game only</option>
+        <option value="sdk">SDK only</option>
+        <option value="lib">Middleware only</option>
+      </select>
+    </div>
+    <div id="map-wrap"><svg id="treemap" preserveAspectRatio="none"></svg></div>
+    <div class="cats" id="cats"></div>
+  </section>
+  <div class="side">
+    <section class="card">
+      <div class="card-head"><span>Game units</span><span class="num" id="u-count"></span></div>
+      <div class="ulist" id="ulist"></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><span>Recent commits</span></div>
+      <div class="feed" id="feed"></div>
+    </section>
+  </div>
+</main>
+<div id="tip"></div>
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="m-title"></div><button id="m-close">Close</button></div>
+    <div class="modal-body">
+      <div class="pane"><div class="pane-head" id="m-asm-head">Target asm</div><pre id="m-asm"></pre></div>
+      <div class="pane"><div class="pane-head" id="m-src-head">Source</div><pre id="m-src"></pre></div>
+    </div>
+  </div>
+</div>
+<script>
+let state = null, focus = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (a, b) => b ? (100 * a / b) : 0;
+const fmtK = n => n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B";
+
+function colour(p) {
+  if (p >= 100) return "#3fb950";
+  if (p <= 0) return "#da3633";
+  const t = p / 100, a = [138, 42, 38], b = [210, 153, 34];
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+}
+
+function squarify(items, x, y, w, h) {
+  const out = [];
+  const total = items.reduce((s, it) => s + it.v, 0);
+  if (!items.length || w <= 0 || h <= 0 || total <= 0) return out;
+  const scale = w * h / total;
+  let rest = items.map(it => ({a: it.v * scale, it})).sort((p, q) => q.a - p.a);
+  const worst = (row, side) => {
+    const s = row.reduce((t, r) => t + r.a, 0);
+    let mx = -Infinity, mn = Infinity;
+    for (const r of row) { mx = Math.max(mx, r.a); mn = Math.min(mn, r.a); }
+    return Math.max(side * side * mx / (s * s), s * s / (side * side * mn));
+  };
+  while (rest.length) {
+    const side = Math.min(w, h);
+    let row = [rest[0]], i = 1;
+    while (i < rest.length && worst(row.concat([rest[i]]), side) <= worst(row, side)) { row.push(rest[i]); i++; }
+    rest = rest.slice(i);
+    const s = row.reduce((t, r) => t + r.a, 0);
+    if (w >= h) {
+      const cw = s / h; let cy = y;
+      for (const r of row) { const ch = r.a / cw; out.push({x, y: cy, w: cw, h: ch, it: r.it}); cy += ch; }
+      x += cw; w -= cw;
+    } else {
+      const rh = s / w; let cx = x;
+      for (const r of row) { const c = r.a / rh; out.push({x: cx, y, w: c, h: rh, it: r.it}); cx += c; }
+      y += rh; h -= rh;
+    }
+  }
+  return out;
+}
+
+function render() {
+  if (!state) return;
+  const t = state.total, cats = state.categories;
+  const game = cats.find(c => c.id === "game");
+  $("s-game").textContent = pct(game.matched_code, game.total_code).toFixed(2) + "%";
+  $("s-all").textContent = pct(t.matched_code, t.total_code).toFixed(2) + "%";
+  $("s-funcs").textContent = `${t.matched_functions} / ${t.total_functions}`;
+  $("bar").style.width = pct(game.matched_code, game.total_code).toFixed(3) + "%";
+  $("sub").textContent = "Updated " + new Date(state.updated_at * 1000).toLocaleTimeString();
+  $("cats").innerHTML = cats.map(c => {
+    const p = pct(c.matched_code, c.total_code);
+    return `<div class="catbox"><div class="nm">${esc(c.label)}</div><div class="pc">${p.toFixed(2)}%</div>
+      <div class="dt">${fmtK(c.matched_code)} / ${fmtK(c.total_code)} · ${c.matched_functions}/${c.total_functions} fns · ${c.complete_units}/${c.total_units} units linked · fuzzy ${c.fuzzy.toFixed(2)}%</div>
+      <div class="mini"><div style="width:${p}%"></div></div></div>`;
+  }).join("");
+
+  const view = $("view").value;
+  const svg = $("treemap");
+  const W = svg.clientWidth || 1200, H = svg.clientHeight || 600;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let units = state.units.filter(u => view === "all" || u.cat === view);
+  if (focus) units = units.filter(u => u.name === focus);
+  const parts = [];
+  const groups = view === "all" && !focus
+    ? cats.map(c => ({label: c.label, units: units.filter(u => u.cat === c.id)}))
+    : [{label: null, units}];
+  const gitems = groups.map(g => ({v: g.units.reduce((s, u) => s + u.functions.reduce((a, f) => a + f.s, 0), 0), g})).filter(x => x.v > 0);
+  for (const gr of squarify(gitems, 0, 0, W, H)) {
+    let top = gr.y;
+    if (gr.it.g.label) { parts.push(`<text class="clbl" x="${gr.x + 4}" y="${gr.y + 13}">${esc(gr.it.g.label)}</text>`); top += 18; }
+    const uitems = gr.it.g.units.map(u => ({v: u.functions.reduce((a, f) => a + f.s, 0), u}));
+    for (const ur of squarify(uitems, gr.x, top, gr.w, gr.y + gr.h - top)) {
+      const u = ur.it.u;
+      for (const fr of squarify(u.functions.map(f => ({v: f.s, f})), ur.x, ur.y, ur.w, ur.h)) {
+        const f = fr.it.f;
+        parts.push(`<rect class="cell" data-u="${esc(u.name)}" data-f="${esc(f.n)}" x="${fr.x.toFixed(1)}" y="${fr.y.toFixed(1)}" width="${Math.max(fr.w, 0).toFixed(1)}" height="${Math.max(fr.h, 0).toFixed(1)}" fill="${colour(f.p)}"/>`);
+      }
+      parts.push(`<rect class="ubox" x="${ur.x.toFixed(1)}" y="${ur.y.toFixed(1)}" width="${ur.w.toFixed(1)}" height="${ur.h.toFixed(1)}"/>`);
+      if (ur.w > 50 && ur.h > 14) {
+        const nm = u.name.split("/").pop();
+        parts.push(`<text class="ulbl" x="${(ur.x + 3).toFixed(1)}" y="${(ur.y + 11).toFixed(1)}">${esc(nm.length * 6 > ur.w ? nm.slice(0, Math.floor(ur.w / 6)) : nm)}</text>`);
+      }
+    }
+  }
+  svg.innerHTML = parts.join("");
+
+  const gu = state.units.filter(u => u.cat === "game").map(u => {
+    const tot = u.functions.reduce((a, f) => a + f.s, 0), done = u.functions.filter(f => f.p >= 100).reduce((a, f) => a + f.s, 0);
+    return {u, tot, done, p: pct(done, tot)};
+  }).sort((a, b) => b.p - a.p || b.tot - a.tot);
+  $("u-count").textContent = `${gu.filter(x => x.u.complete).length}/${gu.length} linked`;
+  $("ulist").innerHTML = gu.map(x => `<div class="urow" data-unit="${esc(x.u.name)}">
+      <span>${x.u.complete ? "✓ " : ""}${esc(x.u.name.replace(/^Kyojin\//, ""))} <span class="num">${fmtK(x.tot)}</span></span>
+      <span class="num">${x.p.toFixed(1)}%</span>
+      <div class="bar"><div style="width:${x.p}%;background:${x.u.complete ? "#3fb950" : "#d29922"}"></div></div></div>`).join("");
+
+  $("feed").innerHTML = state.log.map(e => {
+    const m = /^(Match|Decompile|Merge)/.test(e.msg);
+    return `<div class="feed-item${m ? " match" : ""}"><div class="msg">${esc(e.msg)}</div>
+      <div class="meta"><code>${esc(e.hash)}</code><span>${new Date(e.ts * 1000).toLocaleString()}</span></div></div>`;
+  }).join("");
+}
+
+function findFn(un, fn) {
+  const u = state.units.find(x => x.name === un);
+  return u ? [u, u.functions.find(f => f.n === fn)] : [null, null];
+}
+
+$("treemap").addEventListener("mousemove", ev => {
+  const el = ev.target.closest(".cell"), tip = $("tip");
+  if (!el) { tip.style.display = "none"; return; }
+  const [u, f] = findFn(el.dataset.u, el.dataset.f);
+  if (!f) return;
+  tip.innerHTML = `<b>${esc(f.d)}</b><br><code>${esc(f.n)}</code><br>${esc(u.name)} · ${f.s} bytes · ${f.p >= 100 ? '<span style="color:#56d364">matched</span>' : f.p.toFixed(1) + "% fuzzy"}`;
+  tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+$("treemap").addEventListener("mouseleave", () => $("tip").style.display = "none");
+$("treemap").addEventListener("click", async ev => {
+  const el = ev.target.closest(".cell");
+  if (!el) return;
+  const [u, f] = findFn(el.dataset.u, el.dataset.f);
+  $("m-title").textContent = `${f.d}  ·  ${u.name}  ·  ${f.s} bytes  ·  ${f.p >= 100 ? "matched" : f.p.toFixed(1) + "%"}`;
+  $("m-asm").textContent = "Loading…"; $("m-src").textContent = "";
+  $("modal-bg").classList.add("open");
+  try {
+    const r = await fetch(`/api/func?unit=${encodeURIComponent(u.name)}&func=${encodeURIComponent(f.n)}`);
+    const d = await r.json();
+    $("m-asm").textContent = d.asm || "(not found)";
+    $("m-src-head").textContent = d.src_path ? "Source: " + d.src_path : "Source";
+    if (d.src) {
+      const short = f.n.split("__")[0];
+      const lines = d.src.split("\n");
+      const idx = lines.findIndex(l => l.includes(short + "(") && !/;\s*$/.test(l));
+      $("m-src").innerHTML = lines.map((l, i) => i === idx ? `<span class="hl" id="m-hit">${esc(l)}</span>` : esc(l)).join("\n");
+      const hit = $("m-hit"); if (hit) hit.scrollIntoView({block: "center"});
+    } else $("m-src").textContent = "(no source yet)";
+  } catch (e) { $("m-asm").textContent = "Error: " + e; }
+});
+$("ulist").addEventListener("click", ev => {
+  const row = ev.target.closest(".urow"); if (!row) return;
+  focus = focus === row.dataset.unit ? null : row.dataset.unit;
+  if (focus) $("view").value = "game";
+  render();
+});
+$("m-close").onclick = () => $("modal-bg").classList.remove("open");
+$("modal-bg").onclick = ev => { if (ev.target === $("modal-bg")) $("modal-bg").classList.remove("open"); };
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") { $("modal-bg").classList.remove("open"); focus = null; render(); } });
+$("view").onchange = () => { focus = null; render(); };
+addEventListener("resize", render);
+
+let lastSse = 0;
+function apply(text) { state = JSON.parse(text); render(); }
+async function poll() {
+  try { const r = await fetch("/api/state", {cache: "no-store"}); apply(await r.text()); } catch (e) {}
+}
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = ev => { lastSse = Date.now(); $("live-dot").className = "dot"; $("live-txt").textContent = "Live"; apply(ev.data); };
+  es.onerror = () => { $("live-dot").className = "dot off"; $("live-txt").textContent = "Polling"; };
+}
+$("live-dot").className = "dot off"; $("live-txt").textContent = "Connecting";
+poll().then(connect);
+setInterval(() => { if (Date.now() - lastSse > 20000) { $("live-dot").className = "dot off"; $("live-txt").textContent = "Polling"; poll(); } }, 5000);
+</script>
+</body>
+</html>
+"""
+
+
+def make_handler(cache):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            return
+
+        def send_body(self, body, ctype):
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            parsed = urlparse(self.path)
+            path = parsed.path
+            if path in ("/", "/index.html"):
+                self.send_body(HTML_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            elif path == "/api/state":
+                self.send_body(cache.get()[1], "application/json")
+            elif path == "/api/func":
+                qs = parse_qs(parsed.query)
+                info = function_detail(cache, (qs.get("unit") or [""])[0], (qs.get("func") or [""])[0])
+                if info is None:
+                    self.send_error(404)
+                    return
+                self.send_body(json.dumps(info).encode("utf-8"), "application/json")
+            elif path == "/events":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache, no-transform")
+                self.send_header("Content-Encoding", "identity")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+                last, payload = cache.get()
+                try:
+                    self.wfile.write(b"data: " + payload + b"\n\n")
+                    self.wfile.flush()
+                    while True:
+                        ver, payload = cache.wait_for_update(last)
+                        if ver != last:
+                            last = ver
+                            self.wfile.write(b"data: " + payload + b"\n\n")
+                        else:
+                            self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+                except OSError:
+                    return
+            else:
+                self.send_error(404)
+
+    return Handler
+
+
+def start_watcher(cache, interval):
+    def loop():
+        while True:
+            time.sleep(interval)
+            try:
+                cache.refresh()
+            except Exception:
+                pass
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def start_cloudflared(port, tunnel_name=None):
+    exe = shutil.which("cloudflared")
+    if not exe:
+        raise SystemExit("cloudflared not found on PATH (brew install cloudflared)")
+    cmd = (
+        [exe, "tunnel", "run", tunnel_name]
+        if tunnel_name
+        else [exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"]
+    )
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+
+    def pump():
+        announced = False
+        for line in proc.stdout:
+            if not announced:
+                m = TRYCLOUDFLARE_RE.search(line)
+                if m:
+                    print(f"Public URL: {m.group(0)}", flush=True)
+                    announced = True
+
+    threading.Thread(target=pump, daemon=True).start()
+    return proc
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Serve the live progress dashboard (optionally via Cloudflare Tunnel).")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--version", default="GKDP01")
+    parser.add_argument("--interval", type=float, default=2.0, help="report.json poll interval (s)")
+    parser.add_argument("--tunnel", action="store_true", help="Expose via a cloudflared quick tunnel (trycloudflare.com)")
+    parser.add_argument("--tunnel-name", help="Run a named cloudflared tunnel instead of a quick tunnel")
+    args = parser.parse_args()
+
+    report = ROOT / "build" / args.version / "report.json"
+    if not report.is_file():
+        raise SystemExit(f"{report} not found; run ninja first")
+    cache = StateCache(report)
+    cache.refresh(force=True)
+    start_watcher(cache, args.interval)
+
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(cache))
+    server.daemon_threads = True
+    print(f"Local URL:  http://{args.host}:{args.port}", flush=True)
+    tunnel = start_cloudflared(args.port, args.tunnel_name) if args.tunnel or args.tunnel_name else None
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        if tunnel is not None:
+            tunnel.terminate()
+            try:
+                tunnel.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                tunnel.kill()
+
+
+if __name__ == "__main__":
+    main()

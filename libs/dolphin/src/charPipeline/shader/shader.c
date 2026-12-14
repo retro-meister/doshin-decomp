@@ -48,16 +48,18 @@ static Shader PassThruShader = {
 	&PassThruColorTEVStage, &PassThruAlphaTEVStage, 1, &PassThruResources, &PassThruTexCoordExp,
 };
 
-#pragma force_active on
 static u32 internalShader1[12] = { 3, 5, 0, 0, 200 };
 static u32 internalShader2[12] = { 3, 5, 0, 0, 201 };
 static u32 internalShader3[12] = { 3, 5, 0, 0, 15 };
 static u32 internalShader4[12] = { 3, 5, 0, 0, 16 };
-#pragma force_active reset
 
 Shader *SHDRPassThruShader = &PassThruShader;
 Shader *SHDRReplaceShader = &ReplaceShader;
 Shader *SHDRModulateShader = &ModulateShader;
+u32 *ShaderOne = internalShader1;
+u32 *ShaderZero = internalShader2;
+u32 *ShaderHalf = internalShader3;
+u32 *ShaderQuarter = internalShader4;
 
 void SHDRBindRasterized(Shader *shader, u32 index, GXChannelID channel)
 {
