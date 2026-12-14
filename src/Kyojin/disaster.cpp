@@ -270,16 +270,22 @@ void Rain::update()
 	pos.y = groundY;
 	if (pos.y <= water->level) {
 		if (!(rand() & 1)) {
-			char padUpper[28];
+			char padUpper[12];
 			unsigned int w = rand();
 			unsigned int z = w;
 			Vector3 splash = pos;
+			char padSplash[16];
 			splash.x += (int)(nextRandom(z, w) & 255) - 128;
 			splash.z += (int)(nextRandom(z, w) & 255) - 128;
 			if (map->getHeight(splash.x, splash.z, 0) <= water->level) {
 				effMgr->add(5, splash, 0.2f, 0);
 			}
 			waterSplash->add(splash, Vector3(0.0f, -100.0f, 0.0f), 50.0f);
+			struct SplashVelocityPadding {
+				SplashVelocityPadding() {}
+				char pad[28];
+			};
+			(void)SplashVelocityPadding();
 		}
 		pos.y = water->level;
 	}
@@ -328,7 +334,6 @@ void Rain::update()
 			sndMgr->stopFX(0x8E);
 		}
 	}
-	char padVector[28];
 	simpleUpdate();
 }
 
@@ -361,13 +366,14 @@ static inline float horizontalDistance(Vector3& a, Vector3& b)
 
 void Volcano::update()
 {
+	int effectValue;
 	float distance = horizontalDistance(pos, dosh->pos);
 	if (distance < 4000.0f) {
-		int interval = distance / 130.0f;
-		if (interval < 20) {
-			interval = 20;
+		effectValue = distance / 130.0f;
+		if (effectValue < 20) {
+			effectValue = 20;
 		}
-		if (rand() % interval == 0) {
+		if (rand() % effectValue == 0) {
 			sys->getController(0)->setRumble(1, 5);
 		}
 	}
@@ -385,10 +391,10 @@ void Volcano::update()
 	int tint = heat / 257;
 	if (tint != terrainColour) {
 		terrainColour = tint;
-		int colourCode = terrainColour + 7;
+		effectValue = terrainColour + 7;
 		int vertex = map->getVertex(pos.x, pos.z);
 		if (vertex > 0) {
-			map->colourVertex(vertex, 3, colourCode, 1);
+			map->colourVertex(vertex, 3, effectValue, 1);
 		}
 	}
 
@@ -448,8 +454,12 @@ void Volcano::update()
 					if (dist > 0.0f && dist < 600.0f) {
 						force.scale(5.0f * (1.0f / dist));
 						force.y = (600.0f - dist) / 20.0f;
-						char padForceArgument[32];
 						other->applyForce(force, this);
+						struct EruptionForcePadding {
+							EruptionForcePadding() {}
+							char pad[32];
+						};
+						(void)EruptionForcePadding();
 					}
 				}
 			}

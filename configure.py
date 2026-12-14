@@ -355,7 +355,7 @@ config.libs = [
             Object(Matching, "Kyojin/doshfx.cpp"),
             Object(Matching, "Kyojin/lod.cpp"),
             Object(Matching, "Kyojin/norty.cpp"),
-            Object(NonMatching, "Kyojin/disaster.cpp"),
+            Object(Matching, "Kyojin/disaster.cpp"),
             Object(Matching, "Kyojin/effect.cpp"),
             Object(Matching, "Kyojin/flock.cpp"),
             Object(Matching, "Kyojin/sound.cpp", extra_cflags=[
