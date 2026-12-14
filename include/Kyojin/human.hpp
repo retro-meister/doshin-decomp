@@ -2,13 +2,43 @@
 #define KYOJIN_HUMAN_HPP
 
 #include "Kyojin/biped.hpp"
+#include "Kyojin/stateanim.hpp"
 
 class Texture;
+class Human;
+class Town;
+class WorkPlace;
+
+class HumanAnimator : public StateAnimator<Human> {
+public:
+	HumanAnimator(Human* owner) : StateAnimator<Human>(owner) {}
+	virtual void* getSeq(int);
+};
 
 class Human : public Biped {
 public:
 	static void loadIcons(Gfx&);
 	Human(int);
+	virtual ~Human() {}
+	virtual void update();
+	virtual void draw(Gfx&);
+	virtual void procEvent(int);
+	virtual float applyForce(Vector3, Object*);
+	virtual void printInfo();
+	virtual void load(Stream*);
+	virtual void save(Stream*);
+
+	static int getNeedIcon(int);
+	int getNeeds();
+	void createField();
+	void createHouse();
+	void createWall();
+	int getCattleType();
+	bool findBuildPos(Vector3&);
+	void spawn();
+	bool findMate();
+	void findTown();
+
 	bool isDead();
 	void give(int);
 	static Human* create(int, float, float);
@@ -20,7 +50,74 @@ public:
 	static float buildAreaLevelRng;
 	static float buildTimes[4];
 
-	char pad26C[0xA8];
+	void s_workField();
+	void s_build();
+	void s_play();
+	void s_work();
+	void s_die();
+	void s_waitDie();
+	void s_gotoMate();
+	void s_enterRocket();
+	void s_gotoRocket();
+	void s_gotoDoshin();
+	void s_gotoTown();
+	void s_idle();
+	void s_swim();
+	void s_beingHeld();
+	void s_doDance();
+	void s_dance();
+	void s_thanks();
+	void s_dropEnd();
+	void s_drop();
+	void s_runAway();
+	void s_wakeup();
+	void s_byebye();
+	void s_eatFish();
+	void s_eatMeat();
+	void s_killCow();
+	void s_killFish();
+	void s_sleep();
+	void s_levelTown();
+	void s_ask();
+	void s_cry();
+	void s_walk();
+	void s_stand();
+
+	void scare(Object*, float);
+	void die();
+	bool drowning();
+
+	Town* town;
+	WorkPlace* workplace;
+	Human* mate;
+	HumanAnimator stateAnim;
+	int _2A8;
+	WorkPlace* house;
+	int _2B0;
+	int fleeTimer;
+	int _2B8;
+	Shape* tool;
+	Shape* toy;
+	Shape* tool1;
+	Shape* tool2;
+	Shape* meat;
+	bool _2D0;
+	float _2D4;
+	int workType;
+	int timer;
+	int playTime;
+	int playType;
+	bool _2E8;
+	bool swimming;
+	bool safe;
+	int need;
+	float _2F0;
+	float _2F4;
+	int _2F8;
+	int humanFlags;
+	int action;
+	int mateTime;
+	Vector3 fleeFrom;
 };
 
 #endif
