@@ -10,6 +10,8 @@ public:
 	virtual bool isDebugMode() { return false; }
 	virtual void setSafetyFade() { safetyFade = 60; }
 
+	static int checkSavePhoto(bool);
+
 	int pad4;
 	int state;
 	int safetyFade;

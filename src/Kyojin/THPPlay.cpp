@@ -24,10 +24,10 @@ public:
 
 class CubeSys : public Sys {
 public:
-	void useHeap(int);
+	int useHeap(int);
 	void resetHeap(int);
-	char* getTimeStr(int, long long);
-	int getCardFileInfo(int);
+	TimeString getTimeStr(int, long long);
+	CardFileInfo getCardFileInfo(int);
 	int getCardStatus(int);
 	void* getTempBuf(int);
 	TxtStream* getLog(int);
