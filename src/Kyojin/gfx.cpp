@@ -24,12 +24,12 @@ Colour Colour::ORANGE(255, 100, 0, 255);
 
 Geo::Geo()
 {
-	_C = 1;
-	_4 = 0;
-	_14 = 0;
-	_10 = 0;
-	_18 = 0;
-	_20 = false;
+	primType = 1;
+	indices = 0;
+	displayList = 0;
+	flags = 0;
+	vtxBuffer = 0;
+	dynamic = false;
 }
 
 Gfx::Gfx()
@@ -130,13 +130,13 @@ Light::Light()
 	PSMTXIdentity(mtx.m);
 	colour = Colour::WHITE;
 	ambient.set(40, 40, 40, 255);
-	_64 = 1.0f;
+	unusedScale = 1.0f;
 	dir.x = 0.0f;
 	dir.y = -1.0f;
 	dir.z = 0.0f;
 	type = 1;
-	_6C = 1000.0f;
-	_68 = 4000.0f;
+	nearDist = 1000.0f;
+	farDist = 4000.0f;
 	flags = 0;
 }
 
@@ -145,8 +145,8 @@ void Light::initFireLight(Vector3& p)
 	type = 2;
 	pos = p;
 	pos.y += 50.0f;
-	_6C = 200.0f;
-	_68 = 1000.0f * ((rand() & 255) / 256.0f) + 2000.0f;
+	nearDist = 200.0f;
+	farDist = 1000.0f * ((rand() & 255) / 256.0f) + 2000.0f;
 	ColourRamp ramp;
 	ramp.add(Colour(150, 0, 0, 255));
 	ramp.add(Colour(255, 0, 0, 255));

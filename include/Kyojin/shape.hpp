@@ -11,11 +11,11 @@ class Shape {
 public:
 	Shape()
 	{
-		_0C = 0;
+		unused = 0;
 		material = 0;
 		seq = -1;
 		flags = 0;
-		_04 = 0;
+		form = 0;
 		refs = 0;
 		magic = 0;
 	}
@@ -40,9 +40,9 @@ public:
 	void setFlag2() { flags |= 2; }
 	bool isShared() { return refs >= 0; }
 
-	int _04;
+	int form;
 	int seq;
-	int _0C;
+	int unused;
 	Material* material;
 	int flags;
 	int refs;

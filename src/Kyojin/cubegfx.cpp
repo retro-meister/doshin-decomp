@@ -4622,13 +4622,13 @@ void CubeGfx::useVtxBuffer(VtxBuffer* vb)
 
 void CubeGfx::compileGeo(Geo* geo)
 {
-	if (geo->_20) {
+	if (geo->dynamic) {
 		sys->getLog(1)->printf("Cant compile dynamic Geo");
 	}
-	if (geo->_14) {
+	if (geo->displayList) {
 		sys->getLog(1)->printf("Geo already compiled");
 	}
-	geo->_14 = startList();
+	geo->displayList = startList();
 	sendGeo(geo);
 	int size = endList();
 }
@@ -4661,14 +4661,14 @@ static inline GXPrimitive getPrimType(int type)
 
 void CubeGfx::sendGeo(Geo* geo)
 {
-	VtxBuffer* vb = geo->_18;
-	GXPrimitive prim = getPrimType(geo->_C);
-	short* idx = geo->_4;
+	VtxBuffer* vb = geo->vtxBuffer;
+	GXPrimitive prim = getPrimType(geo->primType);
+	short* idx = geo->indices;
 	if (!idx) {
 		sys->getLog(1)->printf("Geo has no Vtx data");
 	}
 	if (prim == GX_TRIANGLESTRIP) {
-		if (geo->_0) {
+		if (geo->sharedIndex) {
 			int cnt;
 			while ((cnt = *idx++) != 0) {
 				GXBegin(prim, GX_VTXFMT1, cnt);
@@ -4715,10 +4715,10 @@ void CubeGfx::sendGeo(Geo* geo)
 			}
 		}
 	} else {
-		if (geo->_0) {
-			GXBegin(prim, GX_VTXFMT1, geo->_8);
+		if (geo->sharedIndex) {
+			GXBegin(prim, GX_VTXFMT1, geo->numIndices);
 			short v;
-			for (int i = 0; i < geo->_8; i++) {
+			for (int i = 0; i < geo->numIndices; i++) {
 				v = *idx++;
 				if (vb->pos) {
 					GXPosition1x16(v);
@@ -4737,8 +4737,8 @@ void CubeGfx::sendGeo(Geo* geo)
 				}
 			}
 		} else {
-			GXBegin(prim, GX_VTXFMT1, geo->_8);
-			for (int i = 0; i < geo->_8; i++) {
+			GXBegin(prim, GX_VTXFMT1, geo->numIndices);
+			for (int i = 0; i < geo->numIndices; i++) {
 				if (vb->pos) {
 					GXPosition1x16(*idx++);
 				}
@@ -4762,16 +4762,16 @@ void CubeGfx::sendGeo(Geo* geo)
 void CubeGfx::drawGeo(Geo* geo)
 {
 	numGeos++;
-	VtxBuffer* vb = geo->_18;
+	VtxBuffer* vb = geo->vtxBuffer;
 	if (!vb) {
 		sys->getLog(1)->printf("Geo missing VtxBuffer");
 	}
 	useVtxBuffer(vb);
-	if (!geo->_20) {
-		if (!geo->_14) {
+	if (!geo->dynamic) {
+		if (!geo->displayList) {
 			compileGeo(geo);
 		}
-		callList(geo->_14);
+		callList(geo->displayList);
 	} else {
 		sendGeo(geo);
 	}
@@ -4877,8 +4877,8 @@ void CubeGfx::loadLights()
 		if (l->type == 2) {
 			float b0 = 1.0f;
 			float b1 = 0.1f;
-			float d0 = l->_68;
-			float d1 = l->_6C;
+			float d0 = l->farDist;
+			float d1 = l->nearDist;
 			float k0 = (b0 * d1 - d0 * b1) / (d1 * b1 - b1 * (b0 * d0));
 			float k1 = -((b0 - b1) / (d1 * b1 - b1 * (b0 * d0)));
 			GXInitLightSpot(&lobj, 60.0f, GX_SP_OFF);

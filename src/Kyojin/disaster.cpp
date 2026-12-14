@@ -63,7 +63,7 @@ Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(th
 	scale = 10.0f;
 	damage = 0;
 	flags2 = 8;
-	_D4 = 0;
+	collisionMask = 0;
 	sun->visible = true;
 	anim = &stateAnim;
 	stateAnim.setState(&Tornado::s_wait);
@@ -532,7 +532,7 @@ static inline void turnRock(Quaternion& rotation, Vector3& axis, float angle)
 
 void Rock::update()
 {
-	if (_F3) {
+	if (blockActive) {
 		friction = 0.01f;
 		if (pos.y < water->level) {
 			friction *= 2.0f;
@@ -551,7 +551,7 @@ void Rock::update()
 			}
 		}
 		stateAnim.update();
-		if (_C8 == -1) {
+		if (mapBlockIdx == -1) {
 			kill();
 		}
 		Object::update();
@@ -613,7 +613,7 @@ void Rock::genMatrix()
 Fire::Fire(Vector3& position, Town* town) : Object('disF')
 {
 	flags2 = 0;
-	_D4 = 0;
+	collisionMask = 0;
 	pos = position;
 	smoke = smokeMgr->add(pos, 300, 3);
 	flame = smokeMgr->add(pos, 300, 1);

@@ -22,12 +22,6 @@
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
 
-static inline float absf(float value)
-{
-	*(unsigned int*)&value &= 0x7fffffff;
-	return value;
-}
-
 float Doshin::doshScales[17] = {
 	5.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f, 13.0f, 14.0f, 15.0f,
 	17.0f, 19.0f, 21.0f, 22.0f, 24.0f, 26.0f, 30.0f, 0.0f
@@ -53,7 +47,7 @@ static int anims[61][2] = {
 
 void* DoshinAnimator::getSeq(int anim)
 {
-	int form = owner->shape->_04 ? 1 : 0;
+	int form = owner->shape->form ? 1 : 0;
 	return (void*)anims[anim][form];
 }
 
@@ -81,20 +75,20 @@ Doshin::Doshin() : Biped('dos1'), stateAnim(this)
 	angry = false;
 	helpingBirds = 0;
 	sunsetGift = false;
-	_330 = 0.0f;
+	pitchLimit = 0.0f;
 	morphFrame = 0;
-	_334 = 0;
+	idleFrames = 0;
 	intangibleFrames = 0;
-	_364 = 0;
-	_36C = 0;
+	slideFrames = 0;
+	stumblePresses = 0;
 	hate = 0;
 	love = 0;
 	flags &= ~0x4400;
 	flags |= 0x20;
 	controller = sys->getController(0);
 	flags2 = 2;
-	_320 = 1.0f;
-	_324 = 0;
+	speedScale = 1.0f;
+	fatigueFrames = 0;
 	growFrame = 0;
 	heightIndex = 0;
 	groundVertex = 0;
@@ -103,22 +97,21 @@ Doshin::Doshin() : Biped('dos1'), stateAnim(this)
 	scale = doshScales[heightIndex];
 	addDoshScale(&heightIndex);
 	colour = Colour::YELLOW;
-	_370 = 0;
+	quakeFrame = 0;
 }
 
 void Doshin::initGfx(Gfx& gfx)
 {
-	char pad[8];
 	doshShape = shpMgr.getShape('dos1');
 	jashinShape = shpMgr.getShape('dos2');
-	doshShape->_04 = 0;
-	jashinShape->_04 = 1;
+	doshShape->form = 0;
+	jashinShape->form = 1;
 	jashinShape->material = new Material;
 	jashinShape->material->addTexture(0);
 	jashinShape->material->addTexture(gfx.specTex, 8);
 	jashinShape->material->mode = 6;
 	jashinShape->material->flags |= 0x92;
-	jashinShape->material->specular = Colour::WHITE;
+	jashinShape->material->setSpecular(Colour::WHITE);
 	light.flags |= 1;
 }
 
@@ -165,7 +158,7 @@ float Doshin::applyForce(Vector3 force, Object* other)
 				factor += -0.001;
 			}
 			factor *= force.length();
-			_350 += factor;
+			turnVelocity += factor;
 		}
 	}
 	return result;
@@ -177,12 +170,12 @@ void Doshin::drawMorph(Gfx& gfx)
 	float texScale = 3.0f * (morphFrame / 400.0f);
 	gfx.setTexScale(texScale, texScale);
 	Material mat;
-	char padMat[1];
+	int morphAlpha = 50;
 	mat.addTexture(0);
 	mat.addTexture(gfx.specTex, 8);
 	mat.flags |= 0x92;
 	mat.zMode = 2;
-	mat.alpha = 50;
+	mat.alpha = morphAlpha;
 	mat.type = 2;
 	mat.mode = 7;
 	shape = angry ? doshShape : jashinShape;
@@ -204,7 +197,7 @@ static inline void flattenView(Matrix& view, float x, float y, float z)
 
 void Doshin::draw(Gfx& gfx)
 {
-	if (_F2 && doshCam->outside && morphFrame == 0) {
+	if (inWater && doshCam->outside && morphFrame == 0) {
 		if (onScreen(gfx)) {
 			gfx.loadVMapMatrix(&mtx);
 			Matrix view;
@@ -335,7 +328,7 @@ void Doshin::checkFall()
 			projectOntoGround(slide, ground.normal);
 			if (slide.y < -4.0) {
 				Sodoru::trigger(29);
-				_36C = 0;
+				stumblePresses = 0;
 				stateAnim.setState(&Doshin::s_stumble);
 			}
 		}
@@ -408,15 +401,15 @@ void Doshin::updateLight()
 			}
 		}
 		Colour colour;
-		char padColour[1];
+		float lightHeight = 100.0f;
 		getLightColour(*this, colour);
 		light.colour = colour;
 		light.type = 2;
 		light.pos = pos;
-		light.pos.y += 100.0f * scale;
+		light.pos.y += lightHeight * scale;
 		light.pos.x += 10.0f;
-		light._6C = 200.0f;
-		light._68 = 2000.0f;
+		light.nearDist = 200.0f;
+		light.farDist = 2000.0f;
 		light.flags |= 4;
 		lightMgr->addLight(&light);
 	}
@@ -426,7 +419,7 @@ void Doshin::hitGround()
 {
 	if (vel.y < -10.0f) {
 		sys->getController(0)->setRumble(2, 5);
-		if (_F2) {
+		if (inWater) {
 			sndMgr->playFX(heightIndex >= 10 ? 39 : heightIndex >= 5 ? 38 : 37, false, this);
 		} else {
 			sndMgr->playFX(heightIndex >= 10 ? 15 : heightIndex >= 5 ? 14 : 13, false, this);
@@ -564,9 +557,9 @@ static inline void updateSpeed(Doshin& giant)
 	stride = 0.01 + -0.004 * growth;
 	float turn = 0.08 + -0.04 * growth;
 	float run = 3.0f * stride;
-	giant.walkSpeed = stride * giant._320;
-	giant.turnSpeed = turn * giant._320;
-	giant.walkAnimSpeed = run * giant._320;
+	giant.walkSpeed = stride * giant.speedScale;
+	giant.turnSpeed = turn * giant.speedScale;
+	giant.walkAnimSpeed = run * giant.speedScale;
 }
 
 void Doshin::update()
@@ -584,7 +577,7 @@ void Doshin::update()
 		Sodoru::trigger(70);
 		if (!sunsetGift) {
 			if (objMgr->numObjects(buildTypes) >= 200 || objMgr->numObjects(stage4Types) > 10) {
-				_370 = 1;
+				quakeFrame = 1;
 			}
 			Vector3 gift = pos;
 			gift.x += 2000.0 * ((float)(rand() & 255) / 256.0f - 0.5);
@@ -605,14 +598,14 @@ void Doshin::update()
 			sunsetGift = true;
 		}
 	}
-	if (_370 != 0) {
+	if (quakeFrame != 0) {
 		sun->visible = true;
-		_370++;
-		if (_370 > 300) {
+		quakeFrame++;
+		if (quakeFrame > 300) {
 			objMgr->procEvent(8);
 		}
-		if (_370 > 600) {
-			_370 = 0;
+		if (quakeFrame > 600) {
+			quakeFrame = 0;
 			sun->visible = false;
 		}
 	}
@@ -634,8 +627,8 @@ void Doshin::update()
 	}
 	collTimer = 1;
 	viewDist = 2.0f * (scale * scale);
-	_BC = 40.0f * scale;
-	coll[0].setCylinder(_BC / 3.0f, _BC);
+	collRadius = 40.0f * scale;
+	coll[0].setCylinder(collRadius / 3.0f, collRadius);
 	float handSize = 10.0f * scale;
 	coll[1].setCylinder(handSize, handSize);
 	coll[2].setCylinder(handSize, handSize);
@@ -649,19 +642,19 @@ void Doshin::update()
 	if (groundVertex == -1) {
 		stateAnim.setState(&Doshin::s_suicide);
 	}
-	if (_330 > 0.0f) {
+	if (pitchLimit > 0.0f) {
 		Vector3 tangent = front;
 		projectOntoGround(tangent, ground.normal);
 		float pitch = 1.5707963267948966 * -tangent.y;
-		if (pitch > _330) {
-			pitch = _330;
+		if (pitch > pitchLimit) {
+			pitch = pitchLimit;
 		}
-		if (pitch < -_330) {
-			pitch = -_330;
+		if (pitch < -pitchLimit) {
+			pitch = -pitchLimit;
 		}
-		_90 += 0.1 * (pitch - _90);
+		rotX += 0.1 * (pitch - rotX);
 	} else {
-		_90 = 0.0f;
+		rotX = 0.0f;
 	}
 	if (flockMgr->numFish < 16) {
 		float dx, dz;
@@ -688,18 +681,18 @@ void Doshin::update()
 			}
 		}
 	}
-	if (absf(_350) > 0.0f) {
+	if (std::fabs(turnVelocity) > 0.0f) {
 		float limit = 0.2f;
-		if (_350 > limit) {
-			_350 = limit;
+		if (turnVelocity > limit) {
+			turnVelocity = limit;
 		}
-		if (_350 < -limit) {
-			_350 = -limit;
+		if (turnVelocity < -limit) {
+			turnVelocity = -limit;
 		}
-		rotY += _350;
-		_350 *= 0.8;
-		if (absf(_350) < 0.05) {
-			_350 = 0.0f;
+		rotY += turnVelocity;
+		turnVelocity *= 0.8;
+		if (std::fabs(turnVelocity) < 0.05) {
+			turnVelocity = 0.0f;
 		}
 	}
 	if (shape->hasAnim()) {
@@ -762,18 +755,18 @@ void Doshin::update()
 			effMgr->add(5, spray, dropSize, 0);
 		}
 	}
-	if (_324) {
-		_324++;
-		float fatigue = _324 / 1200.0f;
-		_320 = 1.0 - fatigue;
-		if (_320 > 1.0f) {
-			_320 = 1.0f;
+	if (fatigueFrames) {
+		fatigueFrames++;
+		float fatigue = fatigueFrames / 1200.0f;
+		speedScale = 1.0 - fatigue;
+		if (speedScale > 1.0f) {
+			speedScale = 1.0f;
 		}
-		if (_320 < 0.1) {
-			_320 = 0.0f;
+		if (speedScale < 0.1) {
+			speedScale = 0.0f;
 		}
 	} else {
-		_320 = pace;
+		speedScale = pace;
 	}
 	updateSpeed(*this);
 	if (angry) {
@@ -827,26 +820,30 @@ static inline void tryJump(Doshin& giant)
 
 static inline void tryPickup(Doshin& giant);
 
+static inline int carryAnim(Doshin& giant, int seq)
+{
+	if (giant.heldObj) {
+		if (giant.heavy) {
+			seq += 2;
+		} else {
+			seq++;
+		}
+	}
+	return seq;
+}
+
 void Doshin::s_waitCam()
 {
-	char pad[1];
-	_330 = 0.0f;
+	pitchLimit = 0.0f;
 	rotY = 0.0f;
 	mode = 0;
 	setDefaultFriction();
 	birdFlightMode = 2;
 	useStrideScale = 0;
-	int seq = 6;
-	if (heldObj) {
-		if (heavy) {
-			seq = 8;
-		} else {
-			seq = 7;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 6), 1.0f);
 	stateAnim.mSpeed = turn;
-	if (doshCam->currentMode == 1) {
+	int cameraMode = doshCam->currentMode;
+	if (cameraMode == 1) {
 		stateAnim.setState(&Doshin::s_stand);
 	}
 }
@@ -889,28 +886,16 @@ static inline bool tryMorph(Doshin& giant)
 	return false;
 }
 
-static inline int carryAnim(Doshin& giant, int seq)
-{
-	if (giant.heldObj) {
-		if (giant.heavy) {
-			seq += 2;
-		} else {
-			seq++;
-		}
-	}
-	return seq;
-}
-
 void Doshin::s_stand()
 {
-	_330 = 0.0f;
+	pitchLimit = 0.0f;
 	mode = 1;
 	setDefaultFriction();
 	stopped = false;
 	birdFlightMode = 4;
 	useStrideScale = 0;
 	int seq = 0;
-	if (absf(turn) > 0.0f) {
+	if (std::fabs(turn) > 0.0f) {
 		walkSound = 0;
 		stateAnim.setState(&Doshin::s_walk);
 		seq = carryAnim(*this, 3);
@@ -927,8 +912,8 @@ void Doshin::s_stand()
 	stateAnim.play(seq, 1.0f);
 	stateAnim.mSpeed = 0.5f;
 	if (!(sun->timeInSeconds() >= 1770.0)) {
-		_334++;
-		if (_334 > 1800 && !heldObj && heightIndex <= 10 && map->isLevel(pos, 60.0f * scale, 50.0f) &&
+		idleFrames++;
+		if (idleFrames > 1800 && !heldObj && heightIndex <= 10 && map->isLevel(pos, 60.0f * scale, 50.0f) &&
 		    !objMgr->findClosest(pos, 3000.0f, 'Town', 0)) {
 			stateAnim.setState(&Doshin::s_sitdown);
 		}
@@ -965,11 +950,11 @@ void Doshin::s_stand()
 			stateAnim.setState(&Doshin::s_hitStart);
 		}
 		if (controller->buttons == 0x30 && !heldObj) {
-			_364 = 0;
+			slideFrames = 0;
 			stateAnim.setState(&Doshin::s_slide);
 		}
-	} else if (_324 == 0) {
-		_324 = 1;
+	} else if (fatigueFrames == 0) {
+		fatigueFrames = 1;
 	}
 }
 
@@ -998,9 +983,9 @@ static inline int walkStep(Animator& anim)
 void Doshin::s_walk()
 {
 	birdFlightMode = 2;
-	_334 = 0;
+	idleFrames = 0;
 	int seq;
-	if (absf(turn) >= 1.2f) {
+	if (std::fabs(turn) >= 1.2f) {
 		seq = 6;
 		if (heldObj) {
 			if (heavy) {
@@ -1011,7 +996,7 @@ void Doshin::s_walk()
 		}
 		stateAnim.setAnim(seq);
 	} else {
-		_D4 &= ~0x100;
+		collisionMask &= ~0x100;
 		seq = 3;
 		if (heldObj) {
 			if (heavy) {
@@ -1034,15 +1019,15 @@ void Doshin::s_walk()
 		if (angry && !morphFrame && (controller->buttons & 16)) {
 			stateAnim.setState(&Doshin::s_punchStart);
 		}
-	} else if (_324 == 0) {
-		_324 = 1;
+	} else if (fatigueFrames == 0) {
+		fatigueFrames = 1;
 	}
-	_D4 |= 0x100;
+	collisionMask |= 0x100;
 	if (turn == 0.0f) {
 		stateAnim.setState(&Doshin::s_stand);
 	} else {
 		int rightStep, leftStep;
-		if (_F2) {
+		if (inWater) {
 			rightStep = heightIndex >= 10 ? 36 : heightIndex >= 5 ? 35 : 34;
 			leftStep = heightIndex >= 10 ? 66 : heightIndex >= 5 ? 65 : 64;
 		} else if (angry) {
@@ -1091,15 +1076,7 @@ static void setDoshinTerrainState(Doshin& giant, bool finishAnimation)
 void Doshin::s_reboundStart()
 {
 	stopped = true;
-	int seq = 50;
-	if (heldObj) {
-		if (heavy) {
-			seq = 52;
-		} else {
-			seq = 51;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 50), 1.0f);
 	stateAnim.setNext(&Doshin::s_reboundLoop);
 }
 
@@ -1109,29 +1086,13 @@ void Doshin::s_reboundLoop()
 	Vector3 rebound = front;
 	rebound.scale(-2.0f);
 	vel += rebound;
-	int seq = 53;
-	if (heldObj) {
-		if (heavy) {
-			seq = 55;
-		} else {
-			seq = 54;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 53), 1.0f);
 	stateAnim.setNext(&Doshin::s_reboundEnd);
 }
 
 void Doshin::s_reboundEnd()
 {
-	int seq = 56;
-	if (heldObj) {
-		if (heavy) {
-			seq = 58;
-		} else {
-			seq = 57;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 56), 1.0f);
 	stateAnim.setNext(&Doshin::s_stand);
 }
 
@@ -1148,9 +1109,10 @@ void Doshin::s_magic()
 	checkFall();
 	checkGrow(false);
 	Vector3 effectPos = grabPos;
-	char padEffect[8];
 	effectPos.y = map->getHeight(effectPos.x, effectPos.z, 0);
 	float step = 0.2f;
+	float reachPerScale = 60.0f;
+	float minReach = 600.0f;
 	bool up = controller->held & 64;
 	bool down = controller->held & 128;
 	bool raise = up;
@@ -1159,9 +1121,9 @@ void Doshin::s_magic()
 		raise = lower = false;
 	}
 	if (raise && lower && heightIndex >= 4) {
-		float reach = 60.0f * scale;
-		if (reach < 600.0f) {
-			reach = 600.0f;
+		float reach = reachPerScale * scale;
+		if (reach < minReach) {
+			reach = minReach;
 		}
 		map->flattenRadius(grabPos.x, pos.y, grabPos.z, reach, scale / 5.0f);
 		effMgr->update(12, effectPos, this, scale);
@@ -1191,15 +1153,7 @@ static float normalJumpStride();
 
 void Doshin::s_jumpStart()
 {
-	int seq = 9;
-	if (heldObj) {
-		if (heavy) {
-			seq = 11;
-		} else {
-			seq = 10;
-		}
-	}
-	stateAnim.play(seq, 2.0f);
+	stateAnim.play(carryAnim(*this, 9), 2.0f);
 	stateAnim.setNext(&Doshin::s_jumpDo);
 	useStrideScale = 1;
 	if (helpingBirds) {
@@ -1213,15 +1167,7 @@ void Doshin::s_jumpStart()
 
 void Doshin::s_jumpDo()
 {
-	int seq = 12;
-	if (heldObj) {
-		if (heavy) {
-			seq = 14;
-		} else {
-			seq = 13;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 12), 1.0f);
 	float jump = 10.0f + scale;
 	if (controller->held & 32) {
 		jump += airControl ? 15 : 10;
@@ -1234,15 +1180,7 @@ void Doshin::s_jumpLoop()
 {
 	birdFlightMode = 1;
 	stats->add(19, 1);
-	int seq = 12;
-	if (heldObj) {
-		if (heavy) {
-			seq = 14;
-		} else {
-			seq = 13;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 12), 1.0f);
 	if (controller->held & 32) {
 		stateAnim.mSpeed = 1.0f;
 		if (airControl || helpingBirds) {
@@ -1278,15 +1216,7 @@ void Doshin::s_jumpEnd()
 		float x = pos.x;
 		map->moveRadius(x, z, -0.5f * scale, scale * scale);
 	}
-	int seq = 15;
-	if (heldObj) {
-		if (heavy) {
-			seq = 17;
-		} else {
-			seq = 16;
-		}
-	}
-	stateAnim.play(seq, 1.0f);
+	stateAnim.play(carryAnim(*this, 15), 1.0f);
 	stateAnim.setNext(&Doshin::s_stand);
 }
 
@@ -1312,7 +1242,7 @@ void Doshin::s_pullStart()
 		}
 		stateAnim.setState(&Doshin::s_pullLoop);
 	}
-	((StateAnimator<Doshin>*)&stateAnim)->eventTick();
+	stateAnim.eventTick();
 }
 
 void Doshin::s_pullLoop()
@@ -1475,7 +1405,7 @@ static inline void tryPickup(Doshin& giant)
 		float helpY = giant.birdHelpPos.y;
 		float groundY = giant.pos.y;
 		float pickupHeight = (helpY + groundY) / 2.0f;
-		if (absf(object->pos.y - pickupHeight) < 100.0f && pickupHeight <= water->level) {
+		if (std::fabs(object->pos.y - pickupHeight) < 100.0f && pickupHeight <= water->level) {
 			giant.stateAnim.setState(&Doshin::s_pickupWater);
 			return;
 		}
@@ -1506,7 +1436,6 @@ void Doshin::s_pickupCancel()
 
 void Doshin::pickup(Object* object)
 {
-	char padding[1];
 	if (heldObj) {
 		return;
 	}
@@ -1536,7 +1465,8 @@ void Doshin::pickup(Object* object)
 		heldObj->held = true;
 		heldObj->flags2 |= 0x8000;
 		sndMgr->playFX(heightIndex >= 10 ? 80 : heightIndex >= 5 ? 79 : 51, false, this);
-		heavy = viewDist < 2.0f * heldObj->viewDist;
+		float heldMass = heldObj->viewDist;
+		heavy = viewDist < 2.0f * heldMass;
 	}
 }
 
@@ -1557,7 +1487,7 @@ void Doshin::s_pickupGrab()
 			sndMgr->playFX(heightIndex >= 10 ? 82 : heightIndex >= 5 ? 81 : 52, false, this);
 			Sodoru::trigger(27);
 			stateAnim.setState(&Doshin::s_pickupCant);
-			((StateAnimator<Doshin>*)&stateAnim)->eventTick();
+			stateAnim.eventTick();
 			return;
 		}
 	}
@@ -1565,7 +1495,7 @@ void Doshin::s_pickupGrab()
 		sndMgr->playFX(heightIndex >= 10 ? 88 : heightIndex >= 5 ? 87 : 55, false, this);
 		Sodoru::trigger(23);
 		stateAnim.setState(&Doshin::s_pullStart);
-		((StateAnimator<Doshin>*)&stateAnim)->eventTick();
+		stateAnim.eventTick();
 	} else {
 		if (heavy) {
 			stateAnim.play(22, 1.0f);
@@ -1599,9 +1529,9 @@ void Doshin::releaseHold(bool throwObject)
 		if (throwObject) {
 			sndMgr->playFX(53, false, this);
 			Vector3 toss = front;
-			char padToss[1];
+			float lift = 10.0f;
 			toss.scale(5.0f);
-			toss.y += 10.0f;
+			toss.y += lift;
 			heldObj->vel = toss;
 		}
 		heldObj->held = false;
@@ -1686,9 +1616,9 @@ void Doshin::s_stumble()
 	releaseHold(true);
 	stateAnim.play(33, 1.0f);
 	if (controller->buttons & 0xF000) {
-		_36C++;
+		stumblePresses++;
 	}
-	if (_36C > 3) {
+	if (stumblePresses > 3) {
 		friction = 0.2f;
 		stateAnim.setNext(&Doshin::s_stumbleAvoid);
 		if (angry) {
@@ -1724,8 +1654,8 @@ void Doshin::s_stumbleFall()
 	if (friction > 0.1) {
 		friction -= 0.04;
 	}
-	if (_330 < 1.5707963267948966) {
-		_330 += 0.02;
+	if (pitchLimit < 1.5707963267948966) {
+		pitchLimit += 0.02;
 	}
 	stateAnim.play(34, 1.0f);
 	stateAnim.setNext(&Doshin::s_fallStart);
@@ -1747,7 +1677,7 @@ void Doshin::s_slide()
 		stateAnim.mSpeed = 0.0f;
 		if (controller->held & 32) {
 			if (vel.length() > 2.0f) {
-				_364++;
+				slideFrames++;
 			}
 			friction2 = 0.02f;
 			friction3 = 0.1f;
@@ -1756,10 +1686,10 @@ void Doshin::s_slide()
 				friction3 *= 10.0f;
 				friction *= 10.0f;
 			}
-			_330 = 1.5707964f;
+			pitchLimit = 1.5707964f;
 		} else {
-			if (_364 > stats->get(30)) {
-				stats->set(30, _364);
+			if (slideFrames > stats->get(30)) {
+				stats->set(30, slideFrames);
 			}
 			stateAnim.setState(&Doshin::s_sitdownEnd);
 		}
@@ -1785,7 +1715,7 @@ void Doshin::s_sitdown()
 	if (stateAnim.mFrame > 60.0f) {
 		float currentHeight = map->getHeight(pos.x, pos.z, 0);
 		float seatHeight = map->getHeight(seat.x, seat.z, 0);
-		float drop = absf(seatHeight - currentHeight);
+		float drop = std::fabs(seatHeight - currentHeight);
 		Object* obstacle = objMgr->findClosest(seat, 60.0f * scale, '****', this);
 		if (drop < 20.0f && !obstacle) {
 			stateAnim.setNext(&Doshin::s_sleep);
@@ -1805,7 +1735,7 @@ void Doshin::s_sitdownEnd()
 	friction3 += 0.1;
 	stateAnim.play(38, -1.0f);
 	stateAnim.setNext(&Doshin::s_stand);
-	_334 = 0;
+	idleFrames = 0;
 }
 
 void Doshin::s_sleep()
@@ -1834,17 +1764,17 @@ void Doshin::s_sleepEnd()
 	}
 	stateAnim.play(40, 1.0f);
 	stateAnim.setNext(&Doshin::s_stand);
-	_334 = 0;
+	idleFrames = 0;
 }
 
 void Doshin::s_fallStart()
 {
 	stopped = true;
-	_330 = 0.7853982f;
+	pitchLimit = 0.7853982f;
 	stateAnim.play(35, 1.0f);
 	stateAnim.setNext(&Doshin::s_fallLoop);
 	if (stateAnim.mFrame == 60.0f) {
-		if (_F2) {
+		if (inWater) {
 			sndMgr->playFX(45, false, this);
 		} else {
 			sndMgr->playFX(heightIndex >= 10 ? 29 : heightIndex >= 5 ? 29 : 29, false, this);
@@ -1863,8 +1793,8 @@ void Doshin::s_fallEnd()
 	if (friction < 1.0f) {
 		friction += 0.01;
 	}
-	if (_330 > 0.0f) {
-		_330 -= 0.02;
+	if (pitchLimit > 0.0f) {
+		pitchLimit -= 0.02;
 	}
 	stateAnim.play(37, 1.0f);
 	stateAnim.setNext(&Doshin::s_stand);
@@ -1905,7 +1835,7 @@ void Doshin::s_punchStart()
 	stateAnim.play(44, 1.0f);
 	stateAnim.setNext(&Doshin::s_punch1);
 	if (!shock) {
-		shock = new DoshShock(_BC);
+		shock = new DoshShock(collRadius);
 		shock->pos = rightHand;
 		map->updateObject(shock);
 	}
@@ -1924,7 +1854,7 @@ void Doshin::s_punch1()
 		sys->getController(0)->setRumble(3, 5);
 		shock->extraParticles = false;
 		shock->vel = front;
-		shock->vel.scale(shock->_BC / 10.0f);
+		shock->vel.scale(shock->collRadius / 10.0f);
 		shock = 0;
 	}
 	birdFlightMode = 5;
@@ -1942,7 +1872,7 @@ void Doshin::s_punch2()
 		sys->getController(0)->setRumble(3, 5);
 		shock->extraParticles = false;
 		shock->vel = front;
-		shock->vel.scale(shock->_BC / 10.0f);
+		shock->vel.scale(shock->collRadius / 10.0f);
 		shock = 0;
 	}
 	birdFlightMode = 5;
@@ -1957,12 +1887,12 @@ void Doshin::s_punch1End()
 		sys->getController(0)->setRumble(3, 5);
 		shock->extraParticles = false;
 		shock->vel = front;
-		shock->vel.scale(shock->_BC / 10.0f);
+		shock->vel.scale(shock->collRadius / 10.0f);
 		shock = 0;
 	}
 	if (controller->held & 16) {
 		if (!shock) {
-			shock = new DoshShock(_BC);
+			shock = new DoshShock(collRadius);
 			shock->pos = leftHand;
 			map->updateObject(shock);
 		}
@@ -1982,12 +1912,12 @@ void Doshin::s_punch2End()
 		sys->getController(0)->setRumble(3, 5);
 		shock->extraParticles = false;
 		shock->vel = front;
-		shock->vel.scale(shock->_BC / 10.0f);
+		shock->vel.scale(shock->collRadius / 10.0f);
 		shock = 0;
 	}
 	if (controller->held & 16) {
 		if (!shock) {
-			shock = new DoshShock(_BC);
+			shock = new DoshShock(collRadius);
 			shock->pos = rightHand;
 			map->updateObject(shock);
 		}
@@ -2076,16 +2006,16 @@ void DoshStartObject::procEvent(int event)
 {
 	if (event == 4) {
 		pos = startPos;
-		_C8 = 0;
+		mapBlockIdx = 0;
 	}
 }
 
 void DoshStartObject::update()
 {
-	if (_F3) {
+	if (blockActive) {
 		Object::update();
 	}
-	if (_C8 != 64 && onGround) {
+	if (mapBlockIdx != 64 && onGround) {
 		startPos = pos;
 	}
 	if (pos.y < -10000.0f) {

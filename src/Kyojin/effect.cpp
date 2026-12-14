@@ -52,7 +52,7 @@ EffectObj::EffectObj() : Object('fxob'), mAnim(this)
 	viewDist = 10000.0f;
 	mType = 0;
 	mTime = 0;
-	_D4 = 0;
+	collisionMask = 0;
 	flags2 = 0;
 	flags &= ~0x4000;
 	flags &= ~8;

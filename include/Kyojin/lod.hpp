@@ -36,7 +36,7 @@ public:
 		count = 0;
 		genCount = 0;
 		cursor = 0;
-		_28 = 0;
+		unusedCount = 0;
 		for (int i = 0; i < 300; i++) {
 			LOD* lod = &lods[i];
 			lod->obj = 0;
@@ -52,7 +52,7 @@ public:
 	int cursor;
 	int count;
 	int genCount;
-	int _28;
+	int unusedCount;
 	Camera cam;
 	Camera cam2;
 	LOD lods[300];

@@ -46,15 +46,15 @@ class Geo {
 public:
 	Geo();
 
-	bool _0;
-	short* _4;
-	int _8;
-	int _C;
-	int _10;
-	int _14;
-	VtxBuffer* _18;
-	int _1C;
-	bool _20;
+	bool sharedIndex;
+	short* indices;
+	int numIndices;
+	int primType;
+	int flags;
+	int displayList;
+	VtxBuffer* vtxBuffer;
+	int lodLevel;
+	bool dynamic;
 };
 
 class Gfx {

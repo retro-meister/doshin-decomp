@@ -401,8 +401,8 @@ void DoshCamera::update()
 			eye.y = -200.0f;
 		}
 	}
-	if (dosh->_370) {
-		int strength = dosh->_370;
+	if (dosh->quakeFrame) {
+		int strength = dosh->quakeFrame;
 		if (strength > 300) {
 			strength = 600 - strength;
 		}
@@ -714,13 +714,13 @@ void DoshShock::update()
 		light.colour = Colour::WHITE;
 		light.type = 2;
 		light.pos = pos;
-		light._6C = 10.0f * scale;
-		light._68 = 200.0f * scale;
+		light.nearDist = 10.0f * scale;
+		light.farDist = 200.0f * scale;
 		lightMgr->addLight(&light);
 	}
-	float maxScale = _BC / 10.0f;
+	float maxScale = collRadius / 10.0f;
 	vel.y = 0.0f;
-	int depth = _BC / 20.0f;
+	int depth = collRadius / 20.0f;
 	if (life < 50) {
 		depth = depth * life / 50.0;
 		scale *= 0.95;
@@ -732,13 +732,13 @@ void DoshShock::update()
 	}
 	partMgr->add(pos);
 	float height = map->getHeight(pos.x, pos.z, 0);
-	float offset = pos.y - _BC / 2.0f - height;
+	float offset = pos.y - collRadius / 2.0f - height;
 	if (offset <= 0.0f && height > -50.0f) {
 		pos.y -= offset;
-		map->moveRadius(pos.x, pos.z, -depth, _BC);
+		map->moveRadius(pos.x, pos.z, -depth, collRadius);
 	}
 	Object* objects[32];
-	int count = objMgr->findClosest(pos, _BC, "****", objects, 32);
+	int count = objMgr->findClosest(pos, collRadius, "****", objects, 32);
 	for (int i = 0; i < count; i++) {
 		Object* object = objects[i];
 		if (object->flags2 == 0 || object->viewDist >= 10000.0f || object->flags2 == 2) {

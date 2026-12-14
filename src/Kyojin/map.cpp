@@ -223,7 +223,7 @@ void Map::copyObjectParms(Object* obj, unsigned int id)
 			float h = p->collHeight;
 			float w = p->collWidth;
 			obj->coll[0].setCylinder(w, h);
-			obj->_BC = obj->coll[0].size;
+			obj->collRadius = obj->coll[0].size;
 		}
 	}
 }
@@ -249,7 +249,7 @@ void Map::saveOverlay(Stream* stream)
 	}
 	stream->writeInt('OBJS');
 	for (Object* obj = (Object*)objMgr->child; obj; obj = (Object*)obj->next) {
-		if ((obj->flags & 4) && obj->_C8 != 64) {
+		if ((obj->flags & 4) && obj->mapBlockIdx != 64) {
 			stream->writeInt(obj->type);
 			stream->writeInt('POSR');
 			stream->writeFloat(obj->pos.x);
@@ -551,10 +551,10 @@ void Map::updateObject(Object* obj)
 	} else {
 		b = 64;
 	}
-	if (obj->_C8 != b) {
+	if (obj->mapBlockIdx != b) {
 		blockChanges++;
 		removeObject(obj);
-		obj->_C8 = b;
+		obj->mapBlockIdx = b;
 		MapBlock& block = blocks[b];
 		obj->mapNext = block.objects;
 		block.objects = obj;
@@ -563,10 +563,10 @@ void Map::updateObject(Object* obj)
 
 void Map::removeObject(Object* obj)
 {
-	if (obj->_C8 != -1) {
-		MapBlock& b = blocks[obj->_C8];
+	if (obj->mapBlockIdx != -1) {
+		MapBlock& b = blocks[obj->mapBlockIdx];
 		b.removeObject(obj);
-		obj->_C8 = -1;
+		obj->mapBlockIdx = -1;
 	}
 }
 
@@ -1159,8 +1159,8 @@ void Map::initGfx(Gfx& gfx)
 			}
 			block.nearGeo = createGeo(gfx, start, w + 1, h + 1, 1, false);
 			block.farGeo = createGeo(gfx, start, w / 2 + 1, h / 2 + 1, 2, false);
-			block.nearGeo->_1C = 1;
-			block.farGeo->_1C = 2;
+			block.nearGeo->lodLevel = 1;
+			block.farGeo->lodLevel = 2;
 			block.geo = block.nearGeo;
 		}
 	}
@@ -1207,7 +1207,7 @@ void Map::initGfx(Gfx& gfx)
 	reflectionMat.zMode = 2;
 	reflectionMat.alpha = 255;
 	shadowGeo = createGeo(gfx, 0, 8, 8, 1, true);
-	shadowGeo->_20 = true;
+	shadowGeo->dynamic = true;
 }
 
 void Map::drawShadow(Gfx& gfx, float x, float z)
@@ -1217,7 +1217,7 @@ void Map::drawShadow(Gfx& gfx, float x, float z)
 	z -= offset;
 	int i = getVertexIndex(x, z);
 	if (i >= 0) {
-		createStrips(shadowGeo->_4, i, 4, 4, 1);
+		createStrips(shadowGeo->indices, i, 4, 4, 1);
 		Matrix m;
 		m.identity();
 		gfx.loadMatrix(&m, true);
@@ -1231,22 +1231,22 @@ Geo* Map::createGeo(Gfx& gfx, int start, int w, int h, int step, bool dynamic)
 	int vlen = (h - 1) * (2 * (w * stride) + 1) + 1;
 	short* indices = new short[vlen + stride];
 	Geo* geo = gfx.createGeo();
-	geo->_C = 2;
-	geo->_0 = true;
-	geo->_18 = points;
-	geo->_4 = indices;
-	geo->_8 = vlen;
-	geo->_10 = 1;
-	geo->_20 = dynamic;
+	geo->primType = 2;
+	geo->sharedIndex = true;
+	geo->vtxBuffer = points;
+	geo->indices = indices;
+	geo->numIndices = vlen;
+	geo->flags = 1;
+	geo->dynamic = dynamic;
 	int sl = createStrips(indices, start, w, h, step);
 	if (sl != vlen) {
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "map.cpp", 1596, "sl == vlen");
 	}
-	if (!geo->_20) {
+	if (!geo->dynamic) {
 		gfx.compileGeo(geo);
 		delete[] indices;
-		geo->_4 = 0;
-		geo->_8 = 0;
+		geo->indices = 0;
+		geo->numIndices = 0;
 	}
 	return geo;
 }
@@ -1275,7 +1275,7 @@ inline void MapBlock::update(bool force)
 	Object* first = objects;
 	Object* next;
 	for (Object* o = first; o; o = next) {
-		o->_F3 = active;
+		o->blockActive = active;
 		next = o->mapNext;
 		if (!o->hidden) {
 			o->update();
@@ -1506,7 +1506,7 @@ void Map::drawGrid(Gfx& gfx, float x, float y, float size)
 		for (int i = 0; i < 8; i++) {
 			Geo* geo = blocks[i + j * 8].geo;
 			if (geo) {
-				if (geo->_1C == 1) {
+				if (geo->lodLevel == 1) {
 					gfx.useMaterial(&nearMat);
 				} else {
 					gfx.useMaterial(&farMat);

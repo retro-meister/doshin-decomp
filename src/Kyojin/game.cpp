@@ -778,7 +778,7 @@ void MainGameMode::startPause()
 		pauseMenu->add("Zoom In", 0, 1);
 	}
 	pauseMenu->add("Continue", 1, 2);
-	bool blocked = objMgr->find(disTypes, 0) || dosh->_370;
+	bool blocked = objMgr->find(disTypes, 0) || dosh->quakeFrame;
 	if (!blocked) {
 		pauseMenu->add("Monuments", 5, 3);
 		if (gameStats[1].get(36)) {

@@ -38,8 +38,8 @@ Norty::Norty(int t, Town* h, Town* tg, Vector3& p) : Biped(t), stateAnim(this)
 
 void Norty::update()
 {
-	if (onGround && _90 > 0.0f) {
-		_90 = 0.0f;
+	if (onGround && rotX > 0.0f) {
+		rotX = 0.0f;
 	}
 	viewDist = scale / 2.0f;
 	if (pos.y < water->level - 50.0f) {

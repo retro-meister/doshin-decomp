@@ -18,10 +18,10 @@ public:
 	Vector3 dir;
 	int type;
 	int flags;
-	float _64;
-	float _68;
-	float _6C;
-	float _70;
+	float unusedScale;
+	float farDist;
+	float nearDist;
+	float unusedParam;
 };
 
 class LightMgr : public Node {

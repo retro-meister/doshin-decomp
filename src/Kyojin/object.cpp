@@ -77,33 +77,33 @@ Object::Object(int t)
 	pos.z = 0.0f;
 	gravity = -0.8f;
 	radius = 100.0f;
-	_BC = 100.0f;
+	collRadius = 100.0f;
 	viewDist = 1.0f;
-	_C8 = -1;
+	mapBlockIdx = -1;
 	onGround = true;
-	_F2 = false;
-	_F3 = true;
+	inWater = false;
+	blockActive = true;
 	flags = 0x4c88;
 	held = false;
-	_90 = 0.0f;
+	rotX = 0.0f;
 	rotY = 0.0f;
-	_98 = 0.0f;
+	rotZ = 0.0f;
 	yOffset = 0.0f;
 	objMgr->add(this);
-	_FC = false;
+	unusedFlag = false;
 	groundY = 0.0f;
 	lodIdx = -1;
-	_110 = -1;
+	unusedIndex = -1;
 	collTimer = 0;
 	colour = Colour::WHITE;
 	friction = 0.2f;
 	friction2 = 0.5f;
 	friction3 = 2.0f;
-	_D4 = 0xffff;
+	collisionMask = 0xffff;
 	flags2 = 0;
 	collIdx = 0;
 	numColl = 1;
-	setRadius(_BC);
+	setRadius(collRadius);
 	dist = 0.0f;
 	genMatrix();
 }
@@ -138,7 +138,7 @@ int ObjectMgr::collDetect(Object* obj, Object** hits, int max)
 		for (Object* o = list[i]; o; o = o->mapNext) {
 			if (obj->canCollide(o) && o->type && o != obj) {
 				float d = squareDist(o->pos, obj->pos);
-				float r = obj->_BC + o->_BC;
+				float r = obj->collRadius + o->collRadius;
 				if (d < r * r) {
 					hits[n++] = o;
 					if (n >= max) {
@@ -406,7 +406,7 @@ int ObjectMgr::numClosest(Vector3& p, float r, char* types)
 
 void Object::applyTorque(Vector3 f, Object*)
 {
-	_90 += f.x / 10.0;
+	rotX += f.x / 10.0;
 }
 
 float Object::applyForce(Vector3 f, Object* o)
@@ -565,17 +565,17 @@ void Object::genMatrix()
 	front.x = mtx.m[0][2];
 	front.y = mtx.m[1][2];
 	front.z = mtx.m[2][2];
-	mtx.rotate('x', _90 - 1.5705);
+	mtx.rotate('x', rotX - 1.5705);
 	mtx.scale(scale);
 }
 
 void Object::checkRipple()
 {
 	float d = pos.y - water->level;
-	if (d < 0.0f && d > -_BC && (flags & 0x10) && (flags & 0x400)) {
-		waterSplash->add(pos, vel, _BC);
+	if (d < 0.0f && d > -collRadius && (flags & 0x10) && (flags & 0x400)) {
+		waterSplash->add(pos, vel, collRadius);
 		if (vel.y < -5.0f) {
-			float s = _BC / 100.0f;
+			float s = collRadius / 100.0f;
 			if (s > 0.2) {
 				if (s > 3.0f) {
 					s = 3.0f;
@@ -606,7 +606,7 @@ void Object::hitGround()
 
 void Object::simpleUpdate()
 {
-	if (_C8 == 64) {
+	if (mapBlockIdx == 64) {
 		vel.z = 0.0f;
 		vel.x = 0.0f;
 		gravity = -0.8f;
@@ -630,7 +630,7 @@ void Object::simpleUpdate()
 
 void Object::update()
 {
-	if (_C8 == 64) {
+	if (mapBlockIdx == 64) {
 		vel.z = 0.0f;
 		vel.x = 0.0f;
 		gravity = -0.8f;
@@ -644,7 +644,7 @@ void Object::update()
 	} else {
 		vel.y += gravity;
 		pos += vel;
-		if (_D4 && (flags2 & 0xff)) {
+		if (collisionMask && (flags2 & 0xff)) {
 			if (PSVECSquareMag(&vel) >= 1.0f) {
 				collTimer = 1;
 			}
@@ -679,10 +679,10 @@ void Object::update()
 				collTimer--;
 			}
 		}
-		_F2 = pos.y <= water->level;
+		inWater = pos.y <= water->level;
 		if (flags & 0x80) {
 			if (flags & 0x40) {
-				if (_F2) {
+				if (inWater) {
 					pos.y = water->level;
 				}
 				if (pos.y - groundY <= 0.0f) {
@@ -703,7 +703,7 @@ void Object::update()
 				onGround = false;
 			}
 		}
-		if (onGround || _F2) {
+		if (onGround || inWater) {
 			float speed = PSVECMag(&vel);
 			if (speed > 0.0f) {
 				Vector3 v = vel;

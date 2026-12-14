@@ -286,7 +286,7 @@ void Biped::update()
 			vel.z = 0.0f;
 			fric = 1.0f;
 		}
-		if (onGround || airControl || _F2) {
+		if (onGround || airControl || inWater) {
 			Vector3 v = move;
 			v.scale(spd * fric);
 			vel.x += v.x;

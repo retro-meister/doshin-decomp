@@ -957,7 +957,7 @@ void Human::s_waitDie()
 	stopWalk();
 	if (vel.length() < 1.0f || action == 3) {
 		action = 3;
-		_90 = 0.0f;
+		rotX = 0.0f;
 		stateAnim.play(27, 1.0f);
 		stateAnim.setNext(&Human::s_die);
 	} else {
@@ -1113,7 +1113,7 @@ void Human::s_build()
 		setRef(workplace, (WorkPlace*)0);
 		return;
 	}
-	float d = walkTo(workplace, workplace->_BC, false);
+	float d = walkTo(workplace, workplace->collRadius, false);
 	bool build = true;
 	if (d > 100.0f) {
 		build = false;
@@ -1255,7 +1255,7 @@ Human::Human(int t) : Biped(t), stateAnim(this)
 	tool2 = shpMgr.getShape('tol2');
 	meat = shpMgr.getShape('meat');
 	flags2 = 256;
-	_D4 = 2;
+	collisionMask = 2;
 	scale *= 1.0 + 0.5 * ((rand() & 255) / 256.0f);
 	workAnimSpeed = 1.0 - 0.3 * ((rand() & 255) / 256.0f);
 }
@@ -1274,13 +1274,13 @@ void Human::loadIcons(Gfx& gfx)
 
 void Human::update()
 {
-	if (!sun->lunchTime && !_F3 && (id & sys->frame & 15))
+	if (!sun->lunchTime && !blockActive && (id & sys->frame & 15))
 		return;
-	if (onGround && _90 > 0.0f)
-		_90 = 0.0f;
+	if (onGround && rotX > 0.0f)
+		rotX = 0.0f;
 	overDeepWater = groundY - water->level < -50.0f;
 	swimming = pos.y - water->level < -50.0f;
-	if (_C8 == 64)
+	if (mapBlockIdx == 64)
 		swimming = false;
 	doshinNearby = false;
 	if (action != 3 && action != 6) {

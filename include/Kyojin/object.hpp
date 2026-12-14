@@ -62,11 +62,11 @@ public:
 
 	void setRadius(float r)
 	{
-		_BC = r;
+		collRadius = r;
 		coll[0].setSphere(r);
 	}
 
-	bool collMask(Object* o) { return (_D4 & o->flags2) && (o->_D4 & flags2); }
+	bool collMask(Object* o) { return (collisionMask & o->flags2) && (o->collisionMask & flags2); }
 	float getMass() { return viewDist * coll[collIdx].mass; }
 	bool canCollide(Object* o) { return collMask(o) && !((o->flags2 | flags2) & 0x8000); }
 
@@ -93,9 +93,9 @@ public:
 	Vector3 pos;
 	Vector3 vel;
 	Vector3 viewPos;
-	float _90;
+	float rotX;
 	float rotY;
-	float _98;
+	float rotZ;
 	float screenX;
 	float screenY;
 	float screenW;
@@ -104,13 +104,13 @@ public:
 	float scale;
 	float gravity;
 	float radius;
-	float _BC;
+	float collRadius;
 	float viewDist;
 	char padC4[0x4];
-	int _C8;
+	int mapBlockIdx;
 	int type;
 	int collTimer;
-	int _D4;
+	int collisionMask;
 	int flags2;
 	Shape* shape;
 	unsigned int shapeId;
@@ -119,14 +119,14 @@ public:
 	Object* sortNext;
 	bool onGround;
 	bool held;
-	unsigned char _F2;
-	bool _F3;
+	unsigned char inWater;
+	bool blockActive;
 	float groundY;
 	int flags;
-	bool _FC;
+	bool unusedFlag;
 	char padFD[0xF];
 	int lodIdx;
-	int _110;
+	int unusedIndex;
 	float friction;
 	float friction2;
 	float friction3;

@@ -647,7 +647,7 @@ static inline void turnTree(Quaternion& rotation, Vector3& axis, float mag)
 
 void Tree::update()
 {
-	if (life > 1.0f && !_F3 && onGround && !held) {
+	if (life > 1.0f && !blockActive && onGround && !held) {
 		age();
 		return;
 	}
@@ -739,9 +739,9 @@ void Tree::kill()
 Town::Town(int t) : Object(t)
 {
 	viewDist = 10000.0f;
-	_D4 = 0;
+	collisionMask = 0;
 	friction = 1.0f;
-	_BC = 0.0f;
+	collRadius = 0.0f;
 	buildRadius = 500.0f;
 	type = t;
 	walls = 0;
@@ -1186,8 +1186,8 @@ void Town::update()
 		light.type = 2;
 		light.pos = pos;
 		light.pos.y += 500.0f;
-		light._6C = 200.0f;
-		light._68 = 4000.0f;
+		light.nearDist = 200.0f;
+		light.farDist = 4000.0f;
 		lightMgr->addLight(&light);
 	}
 	if (flagType && !(updateTime & 3) && doshCam->modeFrames > 10 && !sun->night) {
@@ -1388,7 +1388,7 @@ Rocket::Rocket() : Monument('memR')
 {
 	timer = 0;
 	flags2 = 1;
-	_D4 &= ~1;
+	collisionMask &= ~1;
 	viewDist = 10000.0f;
 	rotY = 0.0f;
 	radius = 2000.0f;
@@ -1412,7 +1412,7 @@ void Rocket::update()
 			timer++;
 			sndMgr->playFX(190, false, this);
 			if (timer < 3000) {
-				_90 = (0.000001f * timer) * (0.0015339807878856412 * (float)(rand() & 4095) - 3.141592653589793);
+				rotX = (0.000001f * timer) * (0.0015339807878856412 * (float)(rand() & 4095) - 3.141592653589793);
 				if (!(rand() & 15)) {
 					effMgr->add(9, smokePoint, 2.0f, 0);
 				}
@@ -1423,7 +1423,7 @@ void Rocket::update()
 				for (int i = 0; i < 3; i++) {
 					partMgr->add(exhaust);
 				}
-				_90 = 0.0f;
+				rotX = 0.0f;
 				vel.y += 0.005 + -gravity;
 			}
 		}
@@ -1740,7 +1740,7 @@ float WorkPlace::applyForce(Vector3 force, Object* obj)
 
 void WorkPlace::hitGround()
 {
-	if (_90 > 0.19634954084936207) {
+	if (rotX > 0.19634954084936207) {
 		destroy(false, true, false);
 	}
 	Object::hitGround();
@@ -1844,7 +1844,7 @@ void WorkPlace::update()
 		}
 		calcBuildNum(true);
 	}
-	if (_F3) {
+	if (blockActive) {
 		stateAnim.update();
 		if (onGround && hasSleeper) {
 			hasSleeper = false;
@@ -1870,7 +1870,7 @@ void WorkPlace::update()
 				if (pos.y < 10.0f) {
 					need = 2;
 				}
-				level = map->isLevel(pos, _BC, Human::buildAreaLevelRng);
+				level = map->isLevel(pos, collRadius, Human::buildAreaLevelRng);
 				constructionFrames++;
 			}
 		} else {
@@ -1907,10 +1907,10 @@ void WorkPlace::update()
 					progress = -1;
 				}
 				yOffset -= 0.5f;
-				_90 += 0.002f;
+				rotX += 0.002f;
 			} else {
 				yOffset = 4.0f * ((rand() & 255) / 256.0f);
-				_90 = 0.025 * ((rand() & 255) / 256.0f - 0.5);
+				rotX = 0.025 * ((rand() & 255) / 256.0f - 0.5);
 			}
 		}
 		Object::update();
@@ -1951,7 +1951,7 @@ GiftBox::GiftBox(unsigned int t) : Object(t)
 
 void GiftBox::update()
 {
-	if (_F3) {
+	if (blockActive) {
 		Object::update();
 		if (onGround) {
 			flags2 = 1;
@@ -2022,7 +2022,7 @@ GrudgeFlower::GrudgeFlower(int t) : Object(t)
 	gravity *= 0.25;
 	flags |= 0x300;
 	flags2 = 1;
-	_D4 &= ~2;
+	collisionMask &= ~2;
 	timer = 0;
 }
 
@@ -2144,7 +2144,7 @@ void Flower::update()
 	if (state != 2 && state != 3) {
 		niceMap->addIcon(2, pos, 0.0f);
 	}
-	if (_F3) {
+	if (blockActive) {
 		switch (state) {
 		case 6:
 			pos.y += 1000.0f;

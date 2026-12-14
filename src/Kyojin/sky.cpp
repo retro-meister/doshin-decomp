@@ -181,9 +181,11 @@ static inline void lerpColour(Colour& dst, Colour& from, Colour& to, float f)
 
 static inline void sampleColour(Colour& dst, ColourRamp& ramp, float t)
 {
-	float f = t * (ramp.num - 1);
+	int last = ramp.num - 1;
+	float f = t * last;
 	int i = f;
-	lerpColour(dst, ramp.cols[i], ramp.cols[i + 1], f - i);
+	float frac = f - i;
+	lerpColour(dst, ramp.cols[i], ramp.cols[i + 1], frac);
 }
 
 void Sun::update()
@@ -197,7 +199,6 @@ void Sun::update()
 	char buf[64];
 	sprintf(buf, "Time: %d min, %d secs, %1.2fD", (int)(timeInSeconds() / 60.0f), (int)timeInSeconds() % 60, darkness());
 	Colour skyc, fogc, lightc, sunc, cloudc;
-	char padColours[32];
 	sampleColour(skyc, skyRamp, t);
 	sampleColour(fogc, fogRamp, t);
 	sampleColour(lightc, lightRamp, t);
@@ -388,7 +389,7 @@ Light* LightMgr::getClosest(Vector3& p)
 			closest = lights[i];
 		}
 	}
-	if (closest && best > closest->_68 * closest->_68) {
+	if (closest && best > closest->farDist * closest->farDist) {
 		closest = 0;
 	}
 	if (!closest && num != 0) {
@@ -424,8 +425,8 @@ void LightMgr::draw(Gfx& g)
 				if (p.z > range) {
 					continue;
 				}
-				char pad[4];
-				Vector3 s(range, -range, p.z);
+				float minY = -range;
+				Vector3 s(range, minY, p.z);
 				g.projectView(s);
 				s.x -= g.viewW / 2.0f;
 				s.y -= g.viewH / 2.0f;
@@ -463,15 +464,19 @@ Stars::Stars()
 	timer = 0;
 }
 
-static inline void drawStars(Gfx& g, Stars& stars, int count, float radius, float height, float base, float r = 0.0f)
+static inline float starRadius(float radius, const float& heightFraction)
+{
+	return radius * (1.0f - heightFraction);
+}
+
+static inline void drawStars(Gfx& g, Stars& stars, int count, float radius, float height, float base)
 {
 	g.beginPrim(1, 0, count);
 	for (int j = 0; j < count; j++) {
 		float rnd = stars.rnd() & 0xffff;
 		float u = rnd / 65536.0f;
 		float y = u * height;
-		float scale = 1.0f - u;
-		r = radius * scale;
+		float r = starRadius(radius, u);
 		float angle = stars.rnd() & 0xffff;
 		float theta = (2.0 * PI / 65536.0) * angle;
 		float a = base + theta;
@@ -518,20 +523,22 @@ void Stars::drawSStar(Gfx& g)
 {
 	if (timer == 0) {
 		timer = 600;
+		float radius = 7000.0f;
+		float height = 7000.0f;
+		float travelTime = 100.0f;
 		float vz;
 		float a = (2.0 * PI / 4096.0) * (float)(rand() & 0xfff);
 		float s = sinf(a);
 		float c = cosf(a);
-		pos.x = 7000.0f * -s;
-		pos.y = 7000.0f;
-		pos.z = 7000.0f * c;
-		vz = pos.x / 100.0f;
+		pos.x = radius * -s;
+		pos.y = height;
+		pos.z = radius * c;
+		vz = pos.x / travelTime;
 		float vy = -10 - (rand() & 7);
-		vel.x = pos.z / 100.0f;
+		vel.x = pos.z / travelTime;
 		vel.y = vy;
 		vel.z = vz;
 	}
-	char padLaunch[12];
 	if (timer > 0) {
 		Material m;
 		m.blend = 0;
@@ -587,10 +594,10 @@ static inline float starBrightness(StarSpiral& spiral)
 
 static inline void setStarSize(Stars& stars)
 {
-	unsigned int value = stars.rnd();
-	unsigned int rnd = value & 0xffff;
-	int size = rnd & 31;
-	unsigned char pointSize = size + 8;
+	int mask = 31;
+	int minSize = 8;
+	int size = stars.rnd() & mask;
+	unsigned char pointSize = size + minSize;
 	GXSetPointSize(pointSize, GX_TO_ZERO);
 }
 

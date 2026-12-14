@@ -10,11 +10,6 @@
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
 
-static void feedCow(Cow* cow)
-{
-	cow->beEaten();
-}
-
 static inline float distanceTo(Vector3& a, Vector3& b)
 {
 	return PSVECDistance(&a, &b);
@@ -138,7 +133,7 @@ FlockObj::FlockObj() : Object('fobj')
 	type = 0;
 	speed = 0.0f;
 	flags2 = 0x10;
-	_D4 = 0;
+	collisionMask = 0;
 	setRadius(50.0f);
 	gravity = 0.0f;
 	limitDistance = false;
@@ -173,7 +168,7 @@ void FlockObj::turnTo(Vector3& target, float rate)
 		}
 		rotY += turn * std::fabs(rate);
 	}
-	_90 = 0.0f;
+	rotX = 0.0f;
 }
 
 void FlockObj::update()
@@ -182,14 +177,14 @@ void FlockObj::update()
 		if (limitDistance && planarDistance(dosh->pos, pos) > maxDistance && !held) {
 			active = false;
 		}
-		if (!active || _F3) {
+		if (!active || blockActive) {
 			anim->update();
 			vel.x = speed * sinf(rotY);
 			vel.z = speed * cosf(rotY);
 			if (0.0f == gravity) {
 				vel.y *= 0.9;
 			}
-			if (_C8 == 0x40 && pos.y < -5000.0f) {
+			if (mapBlockIdx == 0x40 && pos.y < -5000.0f) {
 				active = false;
 			}
 			simpleUpdate();
@@ -333,11 +328,11 @@ void Bird::s_toFish()
 
 void Bird::s_pickup()
 {
-	char pad[16];
 	gravity = -0.4f;
 	stateAnim.play(0, 0.1f);
 	if (onGround) {
-		if (catchFish()) {
+		bool caught = catchFish();
+		if (caught) {
 			stateAnim.setState(&Bird::s_rndTree);
 		} else {
 			stateAnim.setState(&Bird::s_toFish);
@@ -348,11 +343,10 @@ void Bird::s_pickup()
 
 void Bird::s_dive()
 {
-	char pad[8];
 	gravity = -0.4f;
 	stateAnim.play(0, 0.1f);
-	if (_90 < 1.5707963267948966) {
-		_90 += 0.05;
+	if (rotX < 1.5707963267948966) {
+		rotX += 0.05;
 	}
 	if (pos.y < water->level - 50.0f || onGround) {
 		if (catchFish()) {
@@ -360,17 +354,22 @@ void Bird::s_dive()
 		} else {
 			stateAnim.setState(&Bird::s_toFish);
 		}
-		_90 = 0.0f;
+		rotX = 0.0f;
 		gravity = 0.0f;
 	}
 }
 
 bool Bird::catchFish()
 {
-	if (!targetFish->held && planarDistance(pos, targetFish->pos) < 70.0f) {
-		carriedFish = targetFish;
-		carriedFish->held = true;
-		return true;
+	if (!targetFish->held) {
+		Vector3& fishPos = targetFish->pos;
+		float catchRadius = 70.0f;
+		float distance = planarDistance(pos, fishPos);
+		if (distance < catchRadius) {
+			carriedFish = targetFish;
+			carriedFish->held = true;
+			return true;
+		}
 	}
 	return false;
 }
@@ -593,7 +592,7 @@ void Fish::init(Vector3& position, int kind)
 void Fish::beEaten()
 {
 	flags &= ~4;
-	_D4 = 0;
+	collisionMask = 0;
 	speed = 0.0f;
 	setShape('fis0', false);
 	yOffset = 0.0f;
@@ -732,7 +731,7 @@ void Fish::s_jump()
 	if (pos.y > water->level) {
 		stateAnim.setState(&Fish::s_jumpEnd);
 	}
-	_90 -= 0.1;
+	rotX -= 0.1;
 }
 
 void Fish::s_jumpEnd()
@@ -746,11 +745,11 @@ void Fish::s_jumpEnd()
 				person->pos.y = water->level;
 			}
 		}
-		_90 = 0.0f;
+		rotX = 0.0f;
 		vel.y *= 0.7;
 		stateAnim.setState(&Fish::s_straight);
 	} else {
-		_90 += 0.1;
+		rotX += 0.1;
 	}
 }
 
@@ -776,10 +775,10 @@ Cow::Cow() : stateAnim(this)
 
 void Cow::update()
 {
-	if (_F3) {
+	if (blockActive) {
 		FlockObj::update();
 		if (onGround) {
-			_90 = 0.0f;
+			rotX = 0.0f;
 		}
 	}
 }
@@ -796,7 +795,7 @@ float Cow::applyForce(Vector3 force, Object* other)
 
 void Cow::init(Vector3& position, int kind)
 {
-	_D4 |= 2;
+	collisionMask |= 2;
 	active = true;
 	fullScale = 3.0f + (rand() & 255) / 256.0f;
 	animSpeed = 1.0f;
@@ -919,7 +918,7 @@ void Cow::s_grow()
 void Cow::s_beEaten()
 {
 	flags &= ~4;
-	_D4 = 0;
+	collisionMask = 0;
 	speed = 0.0f;
 	stateAnim.play(0, 2.0f);
 	yOffset -= 0.05;
