@@ -37,7 +37,7 @@ public:
 	Vector3 viewPos;
 	signed char visible;
 	Object* objects;
-	int _20;
+	int unused20;
 	int lod;
 };
 
@@ -112,7 +112,7 @@ public:
 	Texture* grassTex;
 	Texture* rockTex;
 	Texture* skirtTex;
-	int _C20;
+	int blockChanges;
 	int grain;
 	int spacing;
 	Vector3 origin;
@@ -127,8 +127,8 @@ public:
 	int numPoints;
 	int stride;
 	char pad2C6C[0x10];
-	int _2C7C;
-	unsigned short* _2C80;
+	int textureSet;
+	unsigned short* vertexColourData;
 	float wallTop;
 	float heightScale;
 	float heightCurve;
@@ -190,17 +190,17 @@ public:
 	Colour fogCol150;
 	Colour lightCol150;
 	Colour sunCol150;
-	bool _148;
+	bool jashinMode;
 	bool visible;
 	float fade14C;
 	float fade150;
 	Material mat;
 	Material mat2;
 	Vector3 sunPos;
-	bool _230;
-	bool _231;
-	bool _232;
-	bool _233;
+	bool dinnerTime;
+	bool lunchTime;
+	bool night;
+	bool afterLunch;
 };
 
 extern Map* map;

@@ -80,7 +80,7 @@ template <class T> static inline void setRef(T*& ref, T* value)
 		retain(ref);
 }
 
-static bool mealTime() { return sun->_231 || sun->_230; }
+static bool mealTime() { return sun->lunchTime || sun->dinnerTime; }
 
 static int heightNeed(int d)
 {
@@ -290,7 +290,7 @@ void Human::s_ask()
 	if (workplace) {
 		if (need == 7)
 			Sodoru::trigger(33);
-		workplace->_228 = true;
+		workplace->askedForHelp = true;
 		if (workplace->progress < 0) {
 			setRef(workplace, (WorkPlace*)0);
 			stateAnim.setState(&Human::s_gotoTown);
@@ -314,7 +314,7 @@ inline bool Human::drowning()
 		need = 2;
 		stopWalk();
 		if (workplace)
-			workplace->_228 = true;
+			workplace->askedForHelp = true;
 		if (stateAnim.mFrame < 30.0f)
 			return true;
 		if (checkWater())
@@ -341,7 +341,7 @@ void Human::s_levelTown()
 					timer = 0;
 				} else {
 					timer++;
-					town->_294 = false;
+					town->statsCurrent = false;
 					stateAnim.play(5, 1.0f);
 				}
 				stopWalk();
@@ -366,7 +366,7 @@ void Human::s_sleep()
 {
 	action = 4;
 	if (house) {
-		house->_250 = true;
+		house->hasSleeper = true;
 	} else {
 		effMgr->update(7, pos, this, 1.0f);
 		sndMgr->playFX(0x96, false, this);
@@ -735,7 +735,7 @@ void Human::findTown()
 		Town* t = (Town*)objMgr->findClosest(pos, townSearchRadius, 'Town', 0);
 		if (t) {
 			if (isType("manf|womf"))
-				t->_296 = true;
+				t->hasRocketBuilders = true;
 			setRef(town, t);
 		}
 	}
@@ -805,7 +805,7 @@ void Human::spawn()
 	if (town) {
 		if (town->humans > 20)
 			return;
-		town->_294 = false;
+		town->statsCurrent = false;
 	}
 	int base = (rand() & 1) ? 'man*' : 'wom*';
 	int t = (base & 0xFFFFFF00) | (type & 255);
@@ -946,7 +946,7 @@ void Human::createField()
 		Vector3 p = town->pos;
 		if (town->numObjects(fieldTypes, 5000.0f) < town->stage1Goal && findBuildPos(p)) {
 			w = town->createWorkplace(def->field[i], p.x, p.z);
-			town->_294 = false;
+			town->statsCurrent = false;
 		}
 	}
 	setRef(workplace, w);
@@ -1040,8 +1040,8 @@ int Human::getNeeds()
 	if (workplace && !workplace->isBuilt()) {
 		if (!workplace->level)
 			n = heightNeed(pos.y - workplace->pos.y);
-		if (workplace->_1D0) {
-			n = workplace->_1D0;
+		if (workplace->need) {
+			n = workplace->need;
 			if (n == 1 && isType("manf|womf"))
 				n = 0;
 		}
@@ -1153,7 +1153,7 @@ void Human::s_build()
 			workplace->progress += amount;
 	} else {
 		if (town)
-			town->_294 = false;
+			town->statsCurrent = false;
 		tool = 0;
 		if (workplace->isType('hou*')) {
 			if (town) {
@@ -1274,7 +1274,7 @@ void Human::loadIcons(Gfx& gfx)
 
 void Human::update()
 {
-	if (!sun->_231 && !_F3 && (id & sys->frame & 15))
+	if (!sun->lunchTime && !_F3 && (id & sys->frame & 15))
 		return;
 	if (onGround && _90 > 0.0f)
 		_90 = 0.0f;

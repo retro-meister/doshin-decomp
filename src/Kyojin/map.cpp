@@ -40,8 +40,8 @@ static inline Colour mapLerp(ColourRamp& ramp, int index, float fraction);
 
 Map::Map(int n, int s, Camera* cam)
 {
-	_2C7C = 0;
-	_C20 = 0;
+	textureSet = 0;
+	blockChanges = 0;
 	wallTop = 0.0f;
 	heightScale = 1.0f;
 	heightCurve = 0.0f;
@@ -69,9 +69,9 @@ Map::Map(int n, int s, Camera* cam)
 		blocks[i].geo = 0;
 	}
 	blocks[64].visible = 1;
-	_2C80 = new unsigned short[grain * grain];
+	vertexColourData = new unsigned short[grain * grain];
 	for (int i = 0; i < grain * grain; i++) {
-		_2C80[i] = 0;
+		vertexColourData[i] = 0;
 	}
 	treasure = new unsigned char[grain * grain / 8 / 4];
 	for (int i = 0; i < grain * grain / 8 / 4; i++) {
@@ -116,9 +116,9 @@ Object* Map::createObject(int id, float x, float z)
 	*(int*)name = id;
 	name[4] = 0;
 	Vector3 p;
-	char pad[1];
 	p = Vector3(x, getHeight(x, z, 0), z);
-	switch ((id & ~255) | '*') {
+	int group = (id & ~255) | '*';
+	switch (group) {
 	case 'anm*':
 	case 'dol*':
 		obj = flockMgr->add(id, p);
@@ -328,7 +328,6 @@ static inline void buildNormals(Map* m)
 
 void Map::load(char* name, bool spawn)
 {
-	char pad[16];
 	Stream* stream = sys->openDVDFile(name, 1024);
 	if (stream) {
 		bool done = false;
@@ -451,18 +450,15 @@ void Map::load(char* name, bool spawn)
 			}
 			case 'IMAP': {
 				if (spawn) {
-					for (int i = 0; i < 65535; i++) {
-						createNormal(i);
-					}
+					buildNormals(this);
 				}
 				int id;
 				while (id = stream->readInt()) {
 					int vx = stream->readInt();
 					int vz = stream->readInt();
-					float x = origin.x + vx * spacing;
-					float z = origin.z + vz * spacing;
+					Vector2 pos(origin.x + vx * spacing, origin.z + vz * spacing);
 					if (spawn) {
-						createObject(id, x, z);
+						createObject(id, pos.x, pos.y);
 					}
 				}
 				break;
@@ -556,7 +552,7 @@ void Map::updateObject(Object* obj)
 		b = 64;
 	}
 	if (obj->_C8 != b) {
-		_C20++;
+		blockChanges++;
 		removeObject(obj);
 		obj->_C8 = b;
 		MapBlock& block = blocks[b];
@@ -576,17 +572,13 @@ void Map::removeObject(Object* obj)
 
 int Map::getObjectSearch(Vector3& pos, float radius, Object** out)
 {
-	char pad[48];
 	int bx, bz;
 	int count = 0;
-	float x = pos.x;
-	float z = pos.z;
+	Vector2 query(pos.x, pos.z);
 	float r2 = radius * radius;
 	float half = blockSize / 2.0f;
 	float r = blockRadius;
-	float cx, cz;
-	cz = origin.z + half;
-	cx = origin.x + half;
+	Vector2 center(origin.x + half, origin.z + half);
 	float br2 = r * r;
 	if (getBlock(pos, bx, bz)) {
 		int n = radius / blockSize;
@@ -603,9 +595,10 @@ int Map::getObjectSearch(Vector3& pos, float radius, Object** out)
 				}
 				int xBlock = i + bx;
 				int zBlock = j + bz;
-				float dx = x - (blockSize * xBlock + cx);
-				float dz = z - (blockSize * zBlock + cz);
-				if (dx * dx + dz * dz < r2 + br2) {
+				float dx = query.x - (blockSize * xBlock + center.x);
+				float dz = query.y - (blockSize * zBlock + center.y);
+				Vector2 delta(dx, dz);
+				if (delta.x * delta.x + delta.y * delta.y < r2 + br2) {
 					Object* obj = blocks[bx + i + (bz + j) * 8].objects;
 					if (obj) {
 						out[count++] = obj;
@@ -645,7 +638,7 @@ Colour Map::getVtxColour(int x, int z)
 {
 	int i = x + z * grain;
 	Vector3 p = points->pos[i];
-	if (_2C80[i] & 0xff00) {
+	if (vertexColourData[i] & 0xff00) {
 		return points->colours[i];
 	}
 	ColourRamp ramp;
@@ -702,10 +695,10 @@ bool Map::isGrass(float x, float z)
 {
 	int i = getVertex(x, z);
 	if (i >= 0) {
-		if (_2C80[i] & 0xfff) {
+		if (vertexColourData[i] & 0xfff) {
 			return true;
 		}
-		int c = (_2C80[i] >> 12) & 15;
+		int c = (vertexColourData[i] >> 12) & 15;
 		if (c >= 1 && c <= 4) {
 			return true;
 		}
@@ -717,14 +710,14 @@ int Map::getColourIndex(float x, float z)
 {
 	int i = getVertex(x, z);
 	if (i >= 0) {
-		return (_2C80[i] >> 12) & 15;
+		return (vertexColourData[i] >> 12) & 15;
 	}
 	return 0;
 }
 
 void Map::setColourIndex(int i, int index)
 {
-	_2C80[i] = (_2C80[i] & 0xfff) | (index << 12);
+	vertexColourData[i] = (vertexColourData[i] & 0xfff) | (index << 12);
 	createNormal(i);
 }
 
@@ -750,7 +743,7 @@ void Map::createNormal(int i)
 	if (alpha > 1.0f) {
 		alpha = 1.0f;
 	}
-	int grass = _2C80[i] & 0xfff;
+	int grass = vertexColourData[i] & 0xfff;
 	if (grass > 8) {
 		grass = 8;
 	}
@@ -792,7 +785,7 @@ void Map::createNormal(int i)
 			snow = 1.0f;
 		}
 	}
-	int index = (_2C80[i] >> 12) & 15;
+	int index = (vertexColourData[i] >> 12) & 15;
 	if (index) {
 		cols[i] *= mapCols[index];
 	}
@@ -875,7 +868,6 @@ bool Map::isLevel(Vector3& pos, float radius, float tol)
 
 void Map::moveVertex(int i, float dy)
 {
-	char pad[12];
 	if (i < 0) {
 		return;
 	}
@@ -887,8 +879,13 @@ void Map::moveVertex(int i, float dy)
 		for (k = -3; k <= 3; k++) {
 			int idx = i + j * grain + k;
 			if (idx >= 0 && idx < numPoints) {
-				float t = 1.0f - std::sqrtf(k * k + j * j) / 3.0f;
-				if (x + k <= 6 || x + k >= 250 || z + j <= 6 || z + j >= 250) {
+				int dx2 = k * k;
+				int dz2 = j * j;
+				int d2 = dx2 + dz2;
+				float t = 1.0f - std::sqrtf(d2) / 3.0f;
+				int vx = x + k;
+				int vz = z + j;
+				if (vx <= 6 || vx >= 250 || vz <= 6 || vz >= 250) {
 					t = 0.0f;
 				}
 				if (t < 0.0f) {
@@ -956,7 +953,6 @@ bool Map::statSearch(Vector3& pos, float radius, MapStat* s)
 
 void Map::colourVertex(int i, int radius, int colour, int mode)
 {
-	char pad[8];
 	if (i < 0) {
 		return;
 	}
@@ -965,7 +961,9 @@ void Map::colourVertex(int i, int radius, int colour, int mode)
 		for (int x = -radius; x <= radius; x++) {
 			int idx = i + z * grain + x;
 			if (idx >= 0 && idx < numPoints) {
-				int d2 = x * x + z * z;
+				int dx2 = x * x;
+				int dz2 = z * z;
+				int d2 = dx2 + dz2;
 				if (d2 < r2) {
 					if (mode == 0) {
 						float t = 1.0 - (float)d2 / (float)r2;
@@ -975,9 +973,9 @@ void Map::colourVertex(int i, int radius, int colour, int mode)
 						if (t > 1.0f) {
 							t = 1.0f;
 						}
-						_2C80[idx] += (int)(colour * t);
+						vertexColourData[idx] += (int)(colour * t);
 					} else {
-						_2C80[idx] = (colour << 12) | (_2C80[idx] & 0xfff);
+						vertexColourData[idx] = (colour << 12) | (vertexColourData[idx] & 0xfff);
 					}
 					createNormal(idx);
 				}
@@ -1022,7 +1020,6 @@ void Map::moveRadius(float x, float z, float dy, float radius)
 
 void Map::flattenRadius(float x, float y, float z, float radius, float amount)
 {
-	char pad[12];
 	int i = getVertexIndex(x, z);
 	if (i < 0) {
 		return;
@@ -1036,10 +1033,8 @@ void Map::flattenRadius(float x, float y, float z, float radius, float amount)
 	float r2 = radius * radius;
 	for (int j = -n; j <= n; j++) {
 		for (int k = -n; k <= n; k++) {
-			float dx, dz;
-			dz = j * grain;
-			dx = k * grain;
-			float d2 = dx * dx + dz * dz;
+			Vector2 offset(k * grain, j * grain);
+			float d2 = offset.x * offset.x + offset.y * offset.y;
 			if (d2 <= r2) {
 				int idx = i + j * grain + k;
 				if (idx >= 0 && idx < numPoints) {
@@ -1169,7 +1164,7 @@ void Map::initGfx(Gfx& gfx)
 			block.geo = block.nearGeo;
 		}
 	}
-	switch (_2C7C) {
+	switch (textureSet) {
 	case 2:
 		grassTex = gfx.loadTexture("/doshin/textures/grass2.tpl");
 		rockTex = gfx.loadTexture("/doshin/textures/wood.tpl");
@@ -1277,8 +1272,9 @@ int Map::createStrips(short* indices, int start, int w, int h, int step)
 inline void MapBlock::update(bool force)
 {
 	bool active = (geo != 0) | force;
+	Object* first = objects;
 	Object* next;
-	for (Object* o = objects; o; o = next) {
+	for (Object* o = first; o; o = next) {
 		o->_F3 = active;
 		next = o->mapNext;
 		if (!o->hidden) {
@@ -1291,7 +1287,6 @@ inline void MapBlock::update(bool force)
 
 void Map::update()
 {
-	char pad[8];
 	for (int i = 0; i < 64; i++) {
 		blocks[i].update(false);
 	}
@@ -1447,7 +1442,7 @@ void Map::draw(Gfx& gfx)
 	}
 	char str[32];
 	sprintf(str, "sort: %d ", surface.numObjects);
-	_C20 = 0;
+	blockChanges = 0;
 	gfx.stopTimerTag(1);
 }
 

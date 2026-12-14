@@ -208,9 +208,14 @@ inline void Vector3::set(float fx, float fy, float fz)
 	z = fz;
 }
 
+static inline void applyTreeStage(Tree* tree)
+{
+	int index = tree->stage;
+	map->copyObjectParms(tree, treeStageTypes[tree->species][index]);
+}
+
 Tree::Tree(int t) : Object(t), stateAnim(this)
 {
-	char pad[1];
 	flags2 = 1;
 	radius = 500.0f;
 	stage = (t & 255) - '1';
@@ -222,7 +227,8 @@ Tree::Tree(int t) : Object(t), stateAnim(this)
 	if (stage > 4) {
 		sys->getLog(1)->printf("Bad tree");
 	}
-	switch ((t >> 8) & 255) {
+	int speciesCode = (t >> 8) & 255;
+	switch (speciesCode) {
 	case 'e':
 		species = 0;
 		break;
@@ -253,8 +259,7 @@ Tree::Tree(int t) : Object(t), stateAnim(this)
 	resetLife();
 	if (sprout) {
 		growth = 0;
-		int index = stage;
-		map->copyObjectParms(this, treeStageTypes[species][index]);
+		applyTreeStage(this);
 		stateAnim.setState(&Tree::s_toStage);
 	} else {
 		growth = 40;
@@ -342,14 +347,15 @@ void Tree::procEvent(int event)
 
 float Tree::applyForce(Vector3 force, Object* obj)
 {
-	char pad[8];
 	if (!(pos.y - groundY < 10.0f) || force.y > 1.0f) {
 		if (obj->isType('dos1')) {
 			checkTrees = true;
 		}
 		Object::applyForce(force, obj);
 	}
-	force.scale(obj->viewDist / (viewDist + obj->viewDist));
+	float totalMass = viewDist + obj->viewDist;
+	float ratio = obj->viewDist / totalMass;
+	force.scale(ratio);
 	limitLength(force, 5.0f);
 	applyTorque(force, obj);
 	return 0.0f;
@@ -418,8 +424,7 @@ void Tree::s_die()
 void Tree::s_nextStage()
 {
 	stage++;
-	int index = stage;
-	map->copyObjectParms(this, treeStageTypes[species][index]);
+	applyTreeStage(this);
 	resetLife();
 	if (stage >= 4) {
 		flags &= ~4;
@@ -448,19 +453,23 @@ void Tree::resetLife()
 	}
 }
 
+static inline bool setTreeShape(Tree* tree, bool wait)
+{
+	bool ok = tree->setShape(treeShps[tree->species][tree->stage], wait);
+	return ok;
+}
+
 void Tree::s_contStage()
 {
-	char pad[1];
-	int index = stage;
-	map->copyObjectParms(this, treeStageTypes[species][index]);
-	setShape(treeShps[species][stage], false);
+	applyTreeStage(this);
+	setTreeShape(this, false);
 	stateAnim.setState(&Tree::s_waitStage);
 }
 
 void Tree::s_startStage()
 {
 	stateAnim.stopAnim();
-	if (setShape(treeShps[species][stage], true)) {
+	if (setTreeShape(this, true)) {
 		stateAnim.setState(&Tree::s_waitStage);
 	}
 }
@@ -511,23 +520,19 @@ static inline void newTree(float x, float z)
 	}
 }
 
-static inline void plantTree(Vector3& p, float angle, float distance)
+static inline void treeOffset(Vector2& offset, float angle, float distance)
 {
 	float sine = sinf(angle);
 	float cosine = cosf(angle);
-	float dz = distance * cosine;
-	float dx = distance * -sine;
-	float z = p.z + dz;
-	float x = p.x + dx;
-	if (map->createObject(newTreeList[rand() & 3], x, z)) {
-		stats->add(31, 1);
-	}
+	float dirX = -sine;
+	offset.x = distance * dirX;
+	offset.y = distance * cosine;
 }
 
 void Tree::checkParadise()
 {
 	Vector3 center = pos;
-	char pad[8];
+	Vector2 offset;
 	Object* found[32];
 	int count = objMgr->findClosest(center, 1300.0f, treeTypes, found, 32);
 	int close = 0;
@@ -550,7 +555,8 @@ void Tree::checkParadise()
 		}
 		center.scale(1.0f / 7.0f);
 		float angle = 0.0f;
-		plantTree(center, 0.0f, 500.0f);
+		treeOffset(offset, 0.0f, 500.0f);
+		newTree(center.x + offset.x, center.z + offset.y);
 		angle += 0.6283185307179586;
 		for (int i = 0; i < count; i++) {
 			Tree* tree = (Tree*)found[i];
@@ -560,7 +566,8 @@ void Tree::checkParadise()
 				sndMgr->playFX(124, false, this);
 			}
 			if (i <= 7) {
-				plantTree(center, angle, 1000.0f);
+				treeOffset(offset, angle, 1000.0f);
+				newTree(center.x + offset.x, center.z + offset.y);
 				angle += 0.7853981633974483;
 			}
 		}
@@ -661,7 +668,7 @@ void Tree::update()
 		Quaternion up;
 		Vector3 axis;
 		Vector3 reverse;
-		char pad[1];
+		bool airborne;
 		up.x = 0.0f;
 		up.y = 0.0f;
 		up.z = 0.0f;
@@ -675,7 +682,8 @@ void Tree::update()
 			axis.scale(0.02 * -strength);
 			torque += axis;
 		}
-		if (!onGround || !isGenki()) {
+		airborne = !onGround;
+		if (airborne || !isGenki()) {
 			reverse = vel;
 			reverse.scale(-1.0f);
 			applyTorque(reverse, this);
@@ -741,10 +749,10 @@ Town::Town(int t) : Object(t)
 	stages[1] = 0;
 	stages[2] = 0;
 	stages[3] = 0;
-	_260 = 0;
-	_26C = 0;
-	_268 = 0;
-	_270 = 0;
+	monumentSites = 0;
+	hateMonuments = 0;
+	loveMonuments = 0;
+	defaultMonuments = 0;
 	trees = 0;
 	flowers = 0;
 	birds = 0;
@@ -752,20 +760,20 @@ Town::Town(int t) : Object(t)
 	fields = 0;
 	humans = 0;
 	stage1Goal = 4;
-	_294 = false;
-	_295 = true;
+	statsCurrent = false;
+	forceRefresh = true;
 	loveChange = 0;
 	love = 0;
 	buildType = 1;
 	updateTime = rand() & 63;
-	_240 = 0.0f;
+	unused240 = 0.0f;
 	population[0] = 0;
 	population[1] = 0;
 	population[2] = 0;
 	population[3] = 0;
 	flagType = 0;
-	_2D8 = 0;
-	_296 = false;
+	numTribes = 0;
+	hasRocketBuilders = false;
 	level = false;
 	terrain.minHeight = terrain.maxHeight = 0.0f;
 	terrain.minPos = terrain.maxPos = Vector3(0.0f, 0.0f, 0.0f);
@@ -829,7 +837,7 @@ WorkPlace* Town::createWorkplace(int t, float x, float z)
 		}
 	}
 	w->townId = id;
-	_294 = false;
+	statsCurrent = false;
 	return w;
 }
 
@@ -870,7 +878,7 @@ bool Town::allBuilt()
 
 bool Town::buildMonument()
 {
-	if (_296) {
+	if (hasRocketBuilders) {
 		return true;
 	}
 	if (stages[0] >= stage1Goal && stages[1] >= 1 && stages[2] >= 1 && stages[3] == 0) {
@@ -929,7 +937,7 @@ void Town::forceDisaster(int kind)
 		}
 		break;
 	case 3: {
-		Town* home = (Town*)objMgr->findClosest(pos, 20000.0f, (unsigned int)'Town', this);
+		Town* home = (Town*)objMgr->findClosest(pos, 20000.0f, 'Town', this);
 		if (home) {
 			niceMap->setMark(this, 1);
 			Vector3 p = pos;
@@ -970,9 +978,9 @@ void Town::checkFire()
 		float x = 4000.0f * -sine;
 		float z = 4000.0f * cosine;
 		Vector3 p = pos;
-		p.x += x;
-		p.z += z;
-		char pad[16];
+		Vector2 offset(x, z);
+		p.x += offset.x;
+		p.z += offset.y;
 		Fire* fire = new Fire(p, this);
 		stats->add(32, 1);
 		niceMap->setMark(fire, 1);
@@ -1018,7 +1026,7 @@ void Town::checkNorty()
 
 Colour Town::getFlagColour(int i)
 {
-	switch ((int)flagObjects[i]->shapeId) {
+	switch (flagObjects[i]->shapeId) {
 	case 'fla1':
 		return Colour::RED;
 	case 'fla2':
@@ -1055,22 +1063,22 @@ void Town::getFlagTypes(int* out, int red, int green, int blue, int yellow)
 void Town::updateFlags()
 {
 	int mask = 0;
-	_2D8 = 0;
+	numTribes = 0;
 	if (population[0]) {
 		mask |= 1;
-		_2D8++;
+		numTribes++;
 	}
 	if (population[1]) {
 		mask |= 2;
-		_2D8++;
+		numTribes++;
 	}
 	if (population[2]) {
 		mask |= 4;
-		_2D8++;
+		numTribes++;
 	}
 	if (population[3]) {
 		mask |= 8;
-		_2D8++;
+		numTribes++;
 	}
 	flagType = mask;
 	if (humans) {
@@ -1089,7 +1097,7 @@ void Town::updateFlags()
 				sys->getLog(1)->printf("BAD flags shape");
 			}
 			int colour = 0;
-			switch ((int)flag->shapeId) {
+			switch (flag->shapeId) {
 			case 'fla1':
 				colour = 1;
 				break;
@@ -1169,7 +1177,7 @@ void Town::update()
 	bool refresh = false;
 	if (stages[3]) {
 		niceMap->addIcon(3, pos, 0.0f);
-	} else if (_260) {
+	} else if (monumentSites) {
 		niceMap->addIcon(4, pos, 0.0f);
 	} else {
 		niceMap->addIcon(5, pos, 0.0f);
@@ -1182,21 +1190,21 @@ void Town::update()
 		light._68 = 4000.0f;
 		lightMgr->addLight(&light);
 	}
-	if (flagType && !(updateTime & 3) && doshCam->modeFrames > 10 && !sun->_232) {
+	if (flagType && !(updateTime & 3) && doshCam->modeFrames > 10 && !sun->night) {
 		int music = townMusic[flagType];
-		if (_270) {
+		if (defaultMonuments) {
 			music = 12;
-		} else if (_26C) {
+		} else if (hateMonuments) {
 			music = 11;
-		} else if (_268) {
+		} else if (loveMonuments) {
 			music = (id & 1) ? 9 : 10;
 		}
 		sndMgr->playGroup(music, this);
 	}
-	if (!_294 || _295) {
-		if (_295) {
+	if (!statsCurrent || forceRefresh) {
+		if (forceRefresh) {
 			updateTime = 0;
-			_295 = false;
+			forceRefresh = false;
 		} else if (updateTime > 600) {
 			updateTime = 600 - (rand() & 63);
 		}
@@ -1213,11 +1221,11 @@ void Town::update()
 		stages[0] = countBuildings(this, stage1Types);
 		stages[1] = countBuildings(this, stage2Types);
 		stages[2] = countBuildings(this, stage3Types);
-		_26C = countBuildings(this, "Mem*");
-		_268 = countBuildings(this, "mem*");
-		_270 = countBuildings(this, "mem0|Mem0");
-		stages[3] = _26C + _268 + _270;
-		_260 = countBuildings(this, stage4Types, false);
+		hateMonuments = countBuildings(this, "Mem*");
+		loveMonuments = countBuildings(this, "mem*");
+		defaultMonuments = countBuildings(this, "mem0|Mem0");
+		stages[3] = hateMonuments + loveMonuments + defaultMonuments;
+		monumentSites = countBuildings(this, stage4Types, false);
 		fields = countBuildings(this, fieldTypes);
 		walls = countBuildings(this, wallTypes);
 		flowers = objMgr->numClosest(pos, 2000.0f, flowerTypes);
@@ -1336,7 +1344,7 @@ void Town::update()
 			}
 			kill();
 		}
-		_294 = true;
+		statsCurrent = true;
 	}
 	float height = 0.0f;
 	if (stages[0] < stage1Goal || !humans) {
@@ -1425,7 +1433,7 @@ void Rocket::update()
 		if (timer > 4200) {
 			currGameMode->procEvent(5);
 		}
-		if (!objMgr->find((unsigned int)'laun', (Object*)0) && buildNum > 2) {
+		if (!objMgr->find('laun', 0) && buildNum > 2) {
 			Object* launch = new Object('laun');
 			map->copyObjectParms(launch, 'memR');
 			launch->viewDist = 10000.0f;
@@ -1500,8 +1508,7 @@ static inline void loadBuildShapes(WorkPlace* w, unsigned int t)
 
 void Monument::buildChange()
 {
-	char pad[1];
-	Town* town = (Town*)objMgr->findClosest(pos, 5000.0f, (unsigned int)'Town', 0);
+	Town* town = (Town*)objMgr->findClosest(pos, 5000.0f, 'Town', 0);
 	if (buildNum) {
 		flags2 = 1;
 	}
@@ -1517,7 +1524,8 @@ void Monument::buildChange()
 	case 9:
 		niceMap->setMark(this, 3);
 		if (monumentType) {
-			int bit = 1 << (monumentType - 1);
+			int bitIndex = monumentType - 1;
+			int bit = 1 << bitIndex;
 			if (hate) {
 				stats->bitOR(35, bit);
 				gameOptions.hateMask |= bit;
@@ -1527,7 +1535,7 @@ void Monument::buildChange()
 			}
 		}
 		if (town) {
-			town->_295 = true;
+			town->forceRefresh = true;
 		}
 		if (monumentType == 16) {
 			doshCam->setMode(11, this);
@@ -1547,11 +1555,11 @@ void Monument::buildChange()
 			} else {
 				types = monumentsLove;
 			}
-			int loveMask = allStatsOR(34) | allStatsOR(35);
-			if (index && loveMask == 0x7fff) {
+			int builtMask = allStatsOR(34) | allStatsOR(35);
+			if (index && builtMask == 0x7fff) {
 				index = 16;
 			}
-			if (town->_296 && town->flowers) {
+			if (town->hasRocketBuilders && town->flowers) {
 				index = 17;
 			}
 			loadBuildShapes(this, types[index]);
@@ -1567,16 +1575,16 @@ WorkPlace::WorkPlace(int t) : Object(t), stateAnim(this)
 	buildNum = 0;
 	buildTime = 0;
 	progress = 0;
-	_1D8 = 1;
+	unused1D8 = 1;
 	rotY = randomAngle();
-	_218 = 0;
-	_26C = 0;
-	_22C = 0;
-	_1D0 = 0;
-	_224 = 0;
+	unused218 = 0;
+	giftBoxFlags = 0;
+	sinkTimer = 0;
+	need = 0;
+	constructionFrames = 0;
 	level = true;
-	_228 = false;
-	_250 = false;
+	askedForHelp = false;
+	hasSleeper = false;
 	obstructed = false;
 	anim = &stateAnim;
 	loadBuildShapes(this, t);
@@ -1627,9 +1635,9 @@ bool WorkPlace::destroy(bool blameDosh, bool debris, bool fire)
 		if (progress < 0) {
 			return true;
 		}
-		Town* town = (Town*)objMgr->findClosest(pos, 5000.0f, (unsigned int)'Town', this);
+		Town* town = (Town*)objMgr->findClosest(pos, 5000.0f, 'Town', this);
 		if (town) {
-			town->_294 = false;
+			town->statsCurrent = false;
 			if (blameDosh) {
 				town->allGive(pos, 2);
 			}
@@ -1676,7 +1684,7 @@ bool WorkPlace::destroy(bool blameDosh, bool debris, bool fire)
 				}
 			}
 		}
-		_22C = 180;
+		sinkTimer = 180;
 		progress = -1;
 		if (smoke >= 0) {
 			smokeMgr->stop(smoke);
@@ -1696,7 +1704,7 @@ bool WorkPlace::isBuilt()
 
 bool WorkPlace::pickup()
 {
-	if (isType(hasboxTypes) && !(_26C & 1)) {
+	if (isType(hasboxTypes) && !(giftBoxFlags & 1)) {
 		if (isType("mem*|Mem*")) {
 			map->createObject('box6', pos.x, pos.z);
 		} else if (rand() % 10 <= 7) {
@@ -1711,7 +1719,7 @@ bool WorkPlace::pickup()
 			Sodoru::trigger(44);
 			sndMgr->playFX(118, false, 0);
 		}
-		_26C |= 1;
+		giftBoxFlags |= 1;
 	}
 	return true;
 }
@@ -1838,8 +1846,8 @@ void WorkPlace::update()
 	}
 	if (_F3) {
 		stateAnim.update();
-		if (onGround && _250) {
-			_250 = false;
+		if (onGround && hasSleeper) {
+			hasSleeper = false;
 			Vector3 p = pos;
 			p.y += radius;
 			effMgr->update(7, p, this, 1.0f);
@@ -1851,19 +1859,19 @@ void WorkPlace::update()
 			} else {
 				friction = 1.0f;
 			}
-			_1D0 = 0;
+			need = 0;
 			if (obstructed) {
-				_1D0 = 7;
+				need = 7;
 			}
 			if (!isBuilt()) {
 				if (!map->isGrass(pos.x, pos.z)) {
-					_1D0 = 1;
+					need = 1;
 				}
 				if (pos.y < 10.0f) {
-					_1D0 = 2;
+					need = 2;
 				}
 				level = map->isLevel(pos, _BC, Human::buildAreaLevelRng);
-				_224++;
+				constructionFrames++;
 			}
 		} else {
 			flags &= ~0xc04;
@@ -1889,12 +1897,12 @@ void WorkPlace::update()
 			}
 		}
 		if (pos.y < 0.0f && !held) {
-			_22C++;
-		} else if (_22C < 180) {
-			_22C = 0;
+			sinkTimer++;
+		} else if (sinkTimer < 180) {
+			sinkTimer = 0;
 		}
-		if (_22C) {
-			if (_22C >= 180) {
+		if (sinkTimer) {
+			if (sinkTimer >= 180) {
 				if (progress >= 0) {
 					progress = -1;
 				}
@@ -1916,7 +1924,7 @@ void WorkPlace::load(Stream* s)
 		switch (tag) {
 		case 'SET1':
 			progress = s->readInt();
-			_26C = s->readInt();
+			giftBoxFlags = s->readInt();
 			calcBuildNum(false);
 			WorkPlace::buildChange();
 			break;
@@ -1931,7 +1939,7 @@ void WorkPlace::save(Stream* s)
 {
 	s->writeInt('SET1');
 	s->writeInt(progress);
-	s->writeInt(_26C);
+	s->writeInt(giftBoxFlags);
 	s->writeInt('TOWN');
 	s->writeInt(townId);
 	s->writeInt(0);
@@ -2170,7 +2178,7 @@ void Flower::update()
 			} else if (onGround) {
 				state = 1;
 				Object* flowers[16];
-				int count = objMgr->find((unsigned int)'flo2', flowers, 16);
+				int count = objMgr->find('flo2', flowers, 16);
 				for (int i = 0; i < count; i++) {
 					Flower* other = (Flower*)flowers[i];
 					if (other != this && other->state == 1) {

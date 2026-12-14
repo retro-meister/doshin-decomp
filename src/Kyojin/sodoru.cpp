@@ -380,7 +380,7 @@ inline void Sodoru::drawMsg(Gfx& g)
 
 void Sodoru::drawAuto(Gfx& g)
 {
-	if (paused || sun->_232) {
+	if (paused || sun->night) {
 		return;
 	}
 	if (gameOptions.pad1C != 1) {

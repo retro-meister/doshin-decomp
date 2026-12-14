@@ -14,7 +14,7 @@ public:
 			if (count < numMsgs) {
 				short lv = level;
 				if (lv == 0 || (lv & 0xff) == stat || ((lv & 0x100) && stat >= (lv & 0xff))) {
-					if (((flags & 1) && !sun->_233) || ((flags & 2) && sun->_233) || (flags & 3) == 3) {
+					if (((flags & 1) && !sun->afterLunch) || ((flags & 2) && sun->afterLunch) || (flags & 3) == 3) {
 						return true;
 					}
 				}

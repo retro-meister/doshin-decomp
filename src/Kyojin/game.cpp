@@ -569,7 +569,7 @@ bool MainGameMode::initMap(int mode)
 	sys->stopMemTrack(5);
 	switch (mapID) {
 	case 5:
-		map->_2C7C = 2;
+		map->textureSet = 2;
 		break;
 	}
 	gameFile.setMap(map);
@@ -1029,7 +1029,7 @@ int MainGameMode::go()
 				fastForward = 50;
 			}
 		}
-		if (sun->_232) {
+		if (sun->night) {
 			if (!statsUpdated) {
 				recordStats(previous);
 			}

@@ -458,7 +458,7 @@ void Doshin::checkNA()
 			if (town->stages[0] > 1) {
 				Sodoru::trigger(43);
 			}
-			if (town->_2D8 > 1) {
+			if (town->numTribes > 1) {
 				Sodoru::trigger(50);
 			}
 			if (sun->visible && objMgr->numClosest(pos, 1000.0f, "shck") != 0) {
@@ -513,7 +513,7 @@ void Doshin::checkNA()
 	if (map->getColourIndex(pos.x, pos.z) == 15) {
 		Sodoru::trigger(54);
 	}
-	if (sun->_231) {
+	if (sun->lunchTime) {
 		Sodoru::trigger(52);
 	}
 	float minutes = sun->timeInSeconds() / 60.0f;
@@ -576,11 +576,11 @@ void Doshin::update()
 	if (cameraMode != 1 && cameraMode != 2 && cameraMode != 0) {
 		return;
 	}
-	if (sun->_232 && birdFlightMode != 3) {
+	if (sun->night && birdFlightMode != 3) {
 		doshCam->setMode(4, this);
 		stateAnim.setState(&Doshin::s_die);
 	}
-	if (sun->_231) {
+	if (sun->lunchTime) {
 		Sodoru::trigger(70);
 		if (!sunsetGift) {
 			if (objMgr->numObjects(buildTypes) >= 200 || objMgr->numObjects(stage4Types) > 10) {
@@ -868,7 +868,7 @@ static inline bool tryMorph(Doshin& giant)
 {
 	if ((giant.controller->buttons & 0x100) && !giant.heldObj && !giant.morphFrame) {
 		giant.morphFrame = 100;
-		sun->_148 = giant.angry ^ 1;
+		sun->jashinMode = giant.angry ^ 1;
 		if (giant.angry) {
 			Sodoru::trigger(39);
 			int sound;
@@ -1256,7 +1256,7 @@ void Doshin::s_jumpLoop()
 	}
 	if ((controller->buttons & 0x100) && !heldObj && !morphFrame) {
 		morphFrame = 100;
-		sun->_148 = angry ^ 1;
+		sun->jashinMode = angry ^ 1;
 		if (angry) {
 			Sodoru::trigger(39);
 			sndMgr->playFX(heightIndex >= 10 ? 72 : heightIndex >= 5 ? 71 : 25, false, this);
@@ -2034,7 +2034,7 @@ void Doshin::load(Stream* file)
 			break;
 		case 'SBAD':
 			morphFrame = 1;
-			sun->_148 = true;
+			sun->jashinMode = true;
 			sun->fade14C = 1.0f;
 			break;
 		case 'NBOX':

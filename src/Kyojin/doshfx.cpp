@@ -369,7 +369,7 @@ void DoshCamera::update()
 	float ground = map->getHeight(eye.x, eye.z, 0);
 	int ambience = 0;
 	float volume = 1.0f;
-	if (!sun->_232) {
+	if (!sun->night) {
 		if (pos.y < water->level) {
 			ambience = 16;
 		} else if (ground < water->level) {

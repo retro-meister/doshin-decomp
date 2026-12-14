@@ -150,15 +150,15 @@ Sun::Sun()
 	fogCol150.set(150, 150, 150, 255);
 	lightCol150.set(150, 150, 150, 255);
 	sunCol150.set(255, 255, 255, 0);
-	_148 = false;
+	jashinMode = false;
 	visible = false;
 	fade14C = 0.0f;
 	fade150 = 0.0f;
 	speed = 4.537037e-6f;
-	_231 = false;
-	_230 = false;
-	_233 = false;
-	_232 = false;
+	lunchTime = false;
+	dinnerTime = false;
+	afterLunch = false;
+	night = false;
 }
 
 float Sun::timeInSeconds()
@@ -222,10 +222,10 @@ void Sun::update()
 		}
 	}
 	int s = time / speed / 60.0f;
-	_231 = s > 900 && s < 960;
-	_230 = s > 1620 && s < 1740;
-	_233 = s >= 960;
-	_232 = s >= 1800;
+	lunchTime = s > 900 && s < 960;
+	dinnerTime = s > 1620 && s < 1740;
+	afterLunch = s >= 960;
+	night = s >= 1800;
 	int stream = 0;
 	if (s >= 1770.0) {
 		stream = 2;
@@ -239,7 +239,7 @@ void Sun::update()
 		fadeColour(lightc, lightCol14C, fade14C);
 		fadeColour(sunc, sunCol14C, fade14C);
 	}
-	if (_148) {
+	if (jashinMode) {
 		fade14C += 1.0f / 180.0f;
 		if (fade14C > 1.0f) {
 			fade14C = 1.0f;
