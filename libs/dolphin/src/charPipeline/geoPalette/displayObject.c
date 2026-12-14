@@ -189,18 +189,19 @@ static GXCompCnt TranslateCmpCount(GXAttr attr, u8 count)
 
 static void LoadLights(u8 lightCount, va_list lights, GXColorSrc materialSource, f32 ambient)
 {
+	Light *light;
+	GXLightID id;
+	GXLightID mask;
 	GXColor color;
 	u32 i;
-	GXLightID mask = GX_LIGHT_NULL;
 
+	mask = GX_LIGHT_NULL;
 	color.r = color.g = color.b = (u8)(255.0f * ambient);
 	color.a = 255;
 	GXSetChanAmbColor(GX_COLOR0A0, color);
 	ambient = 1.0f - ambient;
 	for (i = 0; i < lightCount; ++i) {
-		Light *light = va_arg(lights, Light *);
-		GXLightID id;
-
+		light = va_arg(lights, Light *);
 		color.r = (u8)(light->color.r * ambient);
 		color.g = (u8)(light->color.g * ambient);
 		color.b = (u8)(light->color.b * ambient);
