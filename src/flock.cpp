@@ -142,8 +142,8 @@ FlockObj::FlockObj() : Object('fobj')
 	gravity = 0.0f;
 	limitDistance = false;
 	maxDistance = 4000.0f;
-	flags &= ~0x4000;
-	flags &= ~8;
+	flags &= ~OBJ_KILL_BELOW;
+	flags &= ~OBJ_VISIBLE;
 }
 
 void FlockObj::turnTo(Vector3& target, float rate)
@@ -215,11 +215,11 @@ void FlockObj::update()
 					flockMgr->numCows--;
 					break;
 				}
-				flags &= ~8;
+				flags &= ~OBJ_VISIBLE;
 				stop();
 				map->removeObject(this);
 				type = 0;
-				flags &= ~4;
+				flags &= ~OBJ_SAVED;
 			}
 		}
 	}
@@ -562,7 +562,7 @@ void Bird::init(Vector3& position, int)
 	active = true;
 	timer = 0;
 	type = 'bird';
-	flags |= 8;
+	flags |= OBJ_VISIBLE;
 	yOffset = 10.0f;
 	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	setShape(type, false);
@@ -585,7 +585,7 @@ Dolphin::Dolphin()
 void Dolphin::init(Vector3& position, int kind)
 {
 	Fish::init(position, kind);
-	flags |= 4;
+	flags |= OBJ_SAVED;
 }
 
 Fish::Fish() : stateAnim(this)
@@ -599,7 +599,7 @@ void Fish::init(Vector3& position, int kind)
 {
 	active = true;
 	type = kind;
-	flags |= 8;
+	flags |= OBJ_VISIBLE;
 #ifdef VERSION_PAL
 	const int fishModels = 6;
 	scale = 4.0f + (rand() & 127) / 127.0f;
@@ -634,7 +634,7 @@ void Fish::init(Vector3& position, int kind)
 #ifdef VERSION_PAL
 void Fish::beEaten()
 {
-	flags &= ~4;
+	flags &= ~OBJ_SAVED;
 	collisionMask = 0;
 	speed = 0.0f;
 	setShape('fis0', false);
@@ -818,7 +818,7 @@ Cow::Cow() : stateAnim(this)
 	anim = &stateAnim;
 	limitDistance = false;
 	maxDistance = 4000.0f;
-	flags |= 0x20;
+	flags |= OBJ_SHADOW;
 }
 
 void Cow::update()
@@ -868,8 +868,8 @@ void Cow::init(Vector3& position, int kind)
 		canRun = false;
 		break;
 	}
-	flags |= 4;
-	flags |= 8;
+	flags |= OBJ_SAVED;
+	flags |= OBJ_VISIBLE;
 	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	gravity = -0.8f;
 	moveTo(position);
@@ -965,7 +965,7 @@ void Cow::s_grow()
 
 void Cow::s_beEaten()
 {
-	flags &= ~4;
+	flags &= ~OBJ_SAVED;
 	collisionMask = 0;
 	speed = 0.0f;
 	stateAnim.play(0, 2.0f);
@@ -977,7 +977,7 @@ void Cow::s_beEaten()
 
 bool Cow::pickup()
 {
-	return (bool)(flags & 4);
+	return (bool)(flags & OBJ_SAVED);
 }
 
 void Cow::s_flee()
@@ -1024,16 +1024,16 @@ void Cow::procEvent(int event)
 {
 	if (type) {
 		switch (event) {
-		case 3:
+		case EVT_FIRE:
 			if (!fleeTime) {
 				fleeFrom = pos;
 				fleeTime = 360;
 				stateAnim.setState(&Cow::s_flee);
 			}
 			break;
-		case 2:
+		case EVT_DAY_END:
 			if (!objMgr->findClosest(pos, 5000.0f, "Town", 0)) {
-				flags &= ~4;
+				flags &= ~OBJ_SAVED;
 			}
 			break;
 		}

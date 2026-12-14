@@ -30,7 +30,7 @@ public:
 		mTime = 0;
 		mType = 0;
 		setShape(0, false);
-		flags &= ~8;
+		flags &= ~OBJ_VISIBLE;
 		mAnim.stop();
 	}
 

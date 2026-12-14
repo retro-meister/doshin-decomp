@@ -340,11 +340,11 @@ void Sodoru::drawMemo(Gfx& g, int n)
 			}
 		}
 		if (pressed & 0x10) {
-			currGameMode->procEvent(2);
+			currGameMode->procEvent(GAME_RESUME);
 			memoActive = false;
 		}
 		if (pressed & 0x20) {
-			currGameMode->procEvent(1);
+			currGameMode->procEvent(GAME_PAUSE);
 			memoActive = false;
 		}
 		memoTex->drawTile(g, &tile, 80, 50, 1.0f, 1.0f);

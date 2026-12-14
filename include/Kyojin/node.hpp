@@ -7,6 +7,16 @@
 
 class Gfx;
 
+enum ObjectEvent {
+	EVT_DAY_START = 1,
+	EVT_DAY_END = 2,
+	EVT_FIRE = 3,
+	EVT_SAVE = 4,
+	EVT_TREE_DIE = 6,
+	EVT_MONUMENT_SHOWN = 7,
+	EVT_EARTHQUAKE = 8,
+};
+
 class Node {
 public:
 #ifdef TARGET_PC

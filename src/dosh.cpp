@@ -90,8 +90,8 @@ Doshin::Doshin() : Biped('dos1'), stateAnim(this)
 	stumblePresses = 0;
 	hate = 0;
 	love = 0;
-	flags &= ~0x4400;
-	flags |= 0x20;
+	flags &= ~(OBJ_RIPPLES | OBJ_KILL_BELOW);
+	flags |= OBJ_SHADOW;
 	controller = sys->getController(0);
 	flags2 = 2;
 	speedScale = 1.0f;
@@ -619,7 +619,7 @@ void Doshin::update()
 		sun->visible = true;
 		quakeFrame++;
 		if (quakeFrame > 300) {
-			objMgr->procEvent(8);
+			objMgr->procEvent(EVT_EARTHQUAKE);
 		}
 		if (quakeFrame > 600) {
 			quakeFrame = 0;
@@ -872,9 +872,9 @@ void Doshin::s_suicide()
 	releaseHold(true);
 	stateAnim.play(33, 1.0f);
 	if (pos.y < -2000.0f) {
-		currGameMode->procEvent(3);
+		currGameMode->procEvent(GAME_OVER);
 	}
-	currGameMode->procEvent(4);
+	currGameMode->procEvent(GAME_NO_PAUSE);
 	stateAnim.setState(0);
 }
 
@@ -1951,7 +1951,7 @@ void Doshin::s_punch2End()
 
 void Doshin::procEvent(int event)
 {
-	if (event == 2) {
+	if (event == EVT_DAY_END) {
 		heightIndex = 0;
 		hate = 0;
 		love = 0;
@@ -2016,14 +2016,14 @@ void Doshin::save(Stream* file)
 DoshStartObject::DoshStartObject() : Object('spos')
 {
 	flags2 = 1;
-	flags |= 0x20;
-	flags &= ~0x4000;
+	flags |= OBJ_SHADOW;
+	flags &= ~OBJ_KILL_BELOW;
 	friction = 1.0f;
 }
 
 void DoshStartObject::procEvent(int event)
 {
-	if (event == 4) {
+	if (event == EVT_SAVE) {
 		pos = startPos;
 		mapBlockIdx = 0;
 	}

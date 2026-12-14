@@ -54,8 +54,8 @@ EffectObj::EffectObj() : Object('fxob'), mAnim(this)
 	mTime = 0;
 	collisionMask = 0;
 	flags2 = 0;
-	flags &= ~0x4000;
-	flags &= ~8;
+	flags &= ~OBJ_KILL_BELOW;
+	flags &= ~OBJ_VISIBLE;
 	anim = &mAnim;
 }
 
@@ -63,16 +63,16 @@ void EffectObj::go(int type, Vector3& p, float size, int owner)
 {
 	float speed;
 
-	flags |= 8;
+	flags |= OBJ_VISIBLE;
 	mOwnerId = owner;
 	pos = p;
 	mType = type;
 	mTime = 1;
 	radius = 1000.0f;
 	gravity = 0.0f;
-	flags &= ~0x300;
-	flags &= ~0xC00;
-	flags |= 2;
+	flags &= ~(OBJ_BILLBOARD | OBJ_BILLBOARD_Y);
+	flags &= ~(OBJ_RIPPLES | OBJ_DUST);
+	flags |= OBJ_SORTED;
 	mFade = 0;
 	mGrow = 0.0f;
 	mLife = 0;
@@ -142,25 +142,25 @@ void EffectObj::go(int type, Vector3& p, float size, int owner)
 		mMatPtr->type = 2;
 		break;
 	case 6:
-		flags &= ~2;
+		flags &= ~OBJ_SORTED;
 		scale = 2.0f;
 		setShape('e016', false);
 		mMatPtr = 0;
 		break;
 	case 16:
-		flags &= ~2;
+		flags &= ~OBJ_SORTED;
 		scale = 5.0f;
 		setShape('bre0', false);
 		mMatPtr = 0;
 		break;
 	case 17:
-		flags &= ~2;
+		flags &= ~OBJ_SORTED;
 		scale = 5.0f;
 		setShape('bre1', false);
 		mMatPtr = 0;
 		break;
 	case 7:
-		flags |= 0x300;
+		flags |= OBJ_BILLBOARD | OBJ_BILLBOARD_Y;
 		mMatPtr = 0;
 		mLife = 180;
 		scale = 10.0f;
@@ -190,7 +190,7 @@ void EffectObj::go(int type, Vector3& p, float size, int owner)
 		mMatPtr->flags |= 2;
 		speed = 0.5f;
 		mFade = -5;
-		flags |= 0x300;
+		flags |= OBJ_BILLBOARD | OBJ_BILLBOARD_Y;
 		scale = 5.0f * size;
 		yOffset = 2.0f * -scale;
 		setShape('e001', false);
@@ -211,7 +211,7 @@ void EffectObj::go(int type, Vector3& p, float size, int owner)
 	case 14:
 		mFloat = true;
 		mMaxFrame = 30.0f;
-		flags &= ~2;
+		flags &= ~OBJ_SORTED;
 		mLife = 1800;
 		yOffset = 20.0f;
 		gravity = -0.08f;

@@ -26,8 +26,8 @@ Norty::Norty(int t, Town* h, Town* tg, Vector3& p) : Biped(t), stateAnim(this)
 	turnSpeed = 0.1f;
 	anim = &stateAnim;
 	mode = 2;
-	flags |= 0x20;
-	flags &= ~0x800;
+	flags |= OBJ_SHADOW;
+	flags &= ~OBJ_DUST;
 	waitCount = 600;
 	stateAnim.setState(&Norty::s_wait);
 	timer = 5400;

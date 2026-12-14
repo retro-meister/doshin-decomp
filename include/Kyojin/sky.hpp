@@ -50,7 +50,7 @@ public:
 		spiralHeight = h;
 		spin = 0.0f;
 		phase = 0.0f;
-		flags |= 2;
+		flags |= OBJ_SORTED;
 #ifdef TARGET_PC
 		radius = std::sqrt(r * r + h * h);
 #else

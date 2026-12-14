@@ -305,7 +305,7 @@ void Cloud::loadTextures(Gfx& g)
 
 Cloud::Cloud() : Object('clou')
 {
-	flags |= 2;
+	flags |= OBJ_SORTED;
 }
 
 void Cloud::initGfx(Gfx& g)

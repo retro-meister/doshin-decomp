@@ -333,20 +333,20 @@ void Tree::applyTorque(Vector3 force, Object*)
 void Tree::procEvent(int event)
 {
 	switch (event) {
-	case 3:
+	case EVT_FIRE:
 		if (!dying) {
-			procEvent(6);
+			procEvent(EVT_TREE_DIE);
 			smokeMgr->add(pos, 20, 3);
 		}
 		break;
-	case 6:
+	case EVT_TREE_DIE:
 		if (stage < 2) {
 			stage = 2;
 		}
 		life = rand() & 63;
 		dying = true;
 		stateAnim.setState(&Tree::s_contStage);
-		flags &= ~4;
+		flags &= ~OBJ_SAVED;
 		break;
 	}
 }
@@ -433,7 +433,7 @@ void Tree::s_nextStage()
 	applyTreeStage(this);
 	resetLife();
 	if (stage >= 4) {
-		flags &= ~4;
+		flags &= ~OBJ_SAVED;
 		life = 1.0f;
 	}
 	if (stage == 5) {
@@ -567,7 +567,7 @@ void Tree::checkParadise()
 		for (int i = 0; i < count; i++) {
 			Tree* tree = (Tree*)found[i];
 			if (!tree->dying) {
-				tree->procEvent(6);
+				tree->procEvent(EVT_TREE_DIE);
 				effMgr->add(2, tree->pos, 1.0f, 0);
 				sndMgr->playFX(124, false, this);
 			}
@@ -723,7 +723,7 @@ void Tree::update()
 	if (stage < 0) {
 		stateAnim.stop();
 		kill();
-		flags &= ~8;
+		flags &= ~OBJ_VISIBLE;
 	}
 }
 
@@ -789,12 +789,12 @@ Town::Town(int t) : Object(t)
 		flagObjects[i] = flag;
 		map->copyObjectParms(flag, 'fla1');
 		flag->yOffset = -400.0f;
-		flag->flags &= ~0x820;
+		flag->flags &= ~(OBJ_SHADOW | OBJ_DUST);
 		flag->friction = 1.0f;
 		flag->flags2 = 0;
 		flag->viewDist = 10000.0f;
 	}
-	flags &= ~0xc00;
+	flags &= ~(OBJ_RIPPLES | OBJ_DUST);
 }
 
 void Town::give(int feeling)
@@ -1365,10 +1365,10 @@ void Town::update()
 		}
 		if (flag->yOffset > -300.0f) {
 			flag->flags2 = 1;
-			flag->flags |= 0x20;
+			flag->flags |= OBJ_SHADOW;
 		} else {
 			flag->flags2 = 0;
-			flag->flags &= ~0x20;
+			flag->flags &= ~OBJ_SHADOW;
 		}
 	}
 	Object::update();
@@ -1437,7 +1437,7 @@ void Rocket::update()
 			doshCam->setMode(13, this);
 		}
 		if (timer > 4200) {
-			currGameMode->procEvent(5);
+			currGameMode->procEvent(GAME_CREDITS);
 		}
 		if (!objMgr->find('laun', 0) && buildNum > 2) {
 			Object* launch = new Object('laun');
@@ -1461,7 +1461,7 @@ Monument::Monument(int t) : WorkPlace(t)
 void Monument::procEvent(int event)
 {
 	switch (event) {
-	case 7:
+	case EVT_MONUMENT_SHOWN:
 		if (monumentType <= 16 && isBuilt()) {
 			int e = memCompNAs[monumentType];
 			if (e < 150) {
@@ -1619,14 +1619,14 @@ WorkPlace::WorkPlace(int t) : Object(t), stateAnim(this)
 void WorkPlace::procEvent(int event)
 {
 	switch (event) {
-	case 2:
+	case EVT_DAY_END:
 		break;
-	case 8:
+	case EVT_EARTHQUAKE:
 		if (isPer(31)) {
 			destroy(false, false, true);
 		}
 		break;
-	case 3:
+	case EVT_FIRE:
 		destroy(false, false, true);
 		break;
 	}
@@ -1635,7 +1635,7 @@ void WorkPlace::procEvent(int event)
 bool WorkPlace::destroy(bool blameDosh, bool debris, bool fire)
 {
 	if (!held && onGround) {
-		flags &= ~4;
+		flags &= ~OBJ_SAVED;
 		flags2 = 0;
 		viewDist = 10000.0f;
 		if (progress < 0) {
@@ -1739,7 +1739,7 @@ float WorkPlace::applyForce(Vector3 force, Object* obj)
 {
 	float strength = Object::applyForce(force, obj);
 	if (strength > 5.0f) {
-		destroy(obj->isType("dos1|shck"), true, obj->flags & 0x2000);
+		destroy(obj->isType("dos1|shck"), true, obj->flags & OBJ_BURNING);
 	}
 	return strength;
 }
@@ -1889,7 +1889,7 @@ void WorkPlace::update()
 				constructionFrames++;
 			}
 		} else {
-			flags &= ~0xc04;
+			flags &= ~(OBJ_SAVED | OBJ_RIPPLES | OBJ_DUST);
 			if (progress < -1000) {
 				releaseBuildShapes(this);
 				Object::kill();
@@ -2035,7 +2035,7 @@ float GiftBox::applyForce(Vector3 force, Object* obj)
 GrudgeFlower::GrudgeFlower(int t) : Object(t)
 {
 	gravity *= 0.25;
-	flags |= 0x300;
+	flags |= OBJ_BILLBOARD | OBJ_BILLBOARD_Y;
 	flags2 = 1;
 #ifdef VERSION_PAL
 	collisionMask &= ~2;
@@ -2046,8 +2046,8 @@ GrudgeFlower::GrudgeFlower(int t) : Object(t)
 void GrudgeFlower::procEvent(int event)
 {
 	switch (event) {
-	case 2:
-		flags &= ~4;
+	case EVT_DAY_END:
+		flags &= ~OBJ_SAVED;
 		newTree(pos.x, pos.z);
 		break;
 	}
@@ -2086,7 +2086,7 @@ void GrudgeFlower::update()
 
 Flower::Flower(int t) : Object(t)
 {
-	flags |= 0x20;
+	flags |= OBJ_SHADOW;
 	flags2 = 1;
 	spiral = 0;
 	timer = 180;
@@ -2245,7 +2245,7 @@ void Flower::update()
 		case 3:
 			flags2 = 0;
 			vel.set(0.0f, 0.0f, 0.0f);
-			flags &= ~4;
+			flags &= ~OBJ_SAVED;
 			startPos = pos;
 			startPos.y = groundY;
 			moveFlower(pos, startPos, 0.0f);

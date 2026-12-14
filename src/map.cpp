@@ -152,7 +152,7 @@ Object* Map::createObject(int id, float x, float z)
 			obj = new Monument(id);
 		}
 		if (obj->isType(shadowTypes)) {
-			obj->flags |= 0x20;
+			obj->flags |= OBJ_SHADOW;
 		}
 		break;
 	case 'rok*':
@@ -170,7 +170,7 @@ Object* Map::createObject(int id, float x, float z)
 	case 'wal*':
 		obj = new WorkPlace(id);
 		if (obj->isType(shadowTypes)) {
-			obj->flags |= 0x20;
+			obj->flags |= OBJ_SHADOW;
 		}
 		break;
 	case 'Tow*':
@@ -186,7 +186,7 @@ Object* Map::createObject(int id, float x, float z)
 	case 'tr4*':
 	case 'tre*':
 		obj = new Tree(id);
-		obj->flags |= 0x1020;
+		obj->flags |= OBJ_SHADOW | OBJ_SHADOW_TEXTURED;
 		break;
 	case 'flo*':
 		if (id == 'flo3') {
@@ -205,7 +205,7 @@ Object* Map::createObject(int id, float x, float z)
 		break;
 	case 'box*':
 		obj = new GiftBox(id);
-		obj->flags |= 0x20;
+		obj->flags |= OBJ_SHADOW;
 		break;
 	default:
 		sys->getLog(1)->printf("Unknown object: %s (%x)\n", name, id);
@@ -214,7 +214,7 @@ Object* Map::createObject(int id, float x, float z)
 	if (obj) {
 		copyObjectParms(obj, id);
 		obj->pos = p;
-		obj->flags |= 4;
+		obj->flags |= OBJ_SAVED;
 		updateObject(obj);
 	}
 	return obj;
@@ -270,7 +270,7 @@ void Map::saveOverlay(Stream* stream)
 	}
 	stream->writeInt('OBJS');
 	for (Object* obj = (Object*)objMgr->child; obj; obj = (Object*)obj->next) {
-		if ((obj->flags & 4) && obj->mapBlockIdx != 64) {
+		if ((obj->flags & OBJ_SAVED) && obj->mapBlockIdx != 64) {
 			stream->writeInt(obj->type);
 			stream->writeInt('POSR');
 			stream->writeFloat(obj->pos.x);
@@ -1342,7 +1342,7 @@ void Map::update()
 static inline void checkObjects(MapBlock& block)
 {
 	for (Object* obj = block.objects; obj; obj = obj->mapNext) {
-		if (obj->pos.y < -10000.0f && (obj->flags & 0x4000)) {
+		if (obj->pos.y < -10000.0f && (obj->flags & OBJ_KILL_BELOW)) {
 			obj->kill();
 		}
 	}
@@ -1475,8 +1475,8 @@ void Map::draw(Gfx& gfx)
 	for (; k < 65; k++) {
 		if (blocks[k].visible) {
 			for (Object* o = blocks[k].objects; o; o = o->mapNext) {
-				if (o->flags & 2) {
-					if ((o->flags & 8) && surface.numObjects < surface.capacity) {
+				if (o->flags & OBJ_SORTED) {
+					if ((o->flags & OBJ_VISIBLE) && surface.numObjects < surface.capacity) {
 						surface.objects[surface.numObjects++] = o;
 					}
 				} else {

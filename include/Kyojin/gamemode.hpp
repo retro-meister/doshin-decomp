@@ -24,6 +24,15 @@ enum GameModeID {
 	MODE_CREDITS
 };
 
+enum GameEvent {
+	GAME_END_DAY,
+	GAME_PAUSE,
+	GAME_RESUME,
+	GAME_OVER,
+	GAME_NO_PAUSE,
+	GAME_CREDITS,
+};
+
 class GameMode {
 public:
 	GameMode() { safetyFade = 0; }

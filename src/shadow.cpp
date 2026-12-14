@@ -144,7 +144,7 @@ void ShadowMgr::genShadows(Gfx& gfx)
 		gfx.setViewport(4.0f, 4.0f, 120.0f, 120.0f);
 		gfx.setScissor(4.0f, 4.0f, 120.0f, 120.0f);
 		gfx.resetLights();
-		if (obj->flags & 0x1000) {
+		if (obj->flags & OBJ_SHADOW_TEXTURED) {
 			obj->drawShape(gfx, &objMat);
 		} else {
 			obj->drawShape(gfx, &plainMat);

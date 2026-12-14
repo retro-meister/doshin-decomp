@@ -50,7 +50,7 @@ Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(th
 	vel.z = 1.0f;
 	viewDist = 3000.0f;
 	radius = 2000.0f;
-	flags |= 0x42;
+	flags |= OBJ_SORTED | OBJ_FLOATS;
 	friction2 = 0.0f;
 	friction = 0.05f;
 	shape->material = &mat;
@@ -79,7 +79,7 @@ float Tornado::applyForce(Vector3 force, Object* other)
 
 void Tornado::s_wait()
 {
-	flags &= ~8;
+	flags &= ~OBJ_VISIBLE;
 	if (wait) {
 		wait--;
 	}
@@ -90,7 +90,7 @@ void Tornado::s_wait()
 
 void Tornado::s_appear()
 {
-	flags |= 8;
+	flags |= OBJ_VISIBLE;
 	stateAnim.play(0, 1.0f);
 	stateAnim.setNext(&Tornado::s_doit);
 }
@@ -194,7 +194,7 @@ void Tornado::s_dead()
 		town = 0;
 	}
 	sndMgr->stopFX(0x92);
-	flags &= ~8;
+	flags &= ~OBJ_VISIBLE;
 	kill();
 	sun->visible = false;
 	stateAnim.setState(0);
@@ -214,7 +214,7 @@ void Tornado::draw(Gfx& gfx)
 
 inline RainCloud::RainCloud() : Object('rain'), stateAnim(this)
 {
-	flags |= 0x302;
+	flags |= OBJ_SORTED | OBJ_BILLBOARD | OBJ_BILLBOARD_Y;
 	scale = 2.0f;
 	radius = 2000.0f;
 	stateAnim.setState(&RainCloud::s_wait);
@@ -247,7 +247,7 @@ void RainCloud::s_die()
 void RainCloud::s_dead()
 {
 	active = false;
-	flags &= ~8;
+	flags &= ~OBJ_VISIBLE;
 	stateAnim.stop();
 }
 
@@ -267,7 +267,7 @@ Rain::Rain(Town* origin, Vector3& position) : Object('disR')
 	pos = position;
 	friction2 = 0.0f;
 	friction = 0.05f;
-	flags &= ~0xC00;
+	flags &= ~(OBJ_RIPPLES | OBJ_DUST);
 	damage = 0;
 	lifetime = 0;
 	for (int i = 0; i < 10; i++) {
@@ -515,7 +515,7 @@ Rock::Rock() : Object('rok1'), stateAnim(this)
 	flags2 = 8;
 	friction2 = 0.003f;
 	friction3 = 100.0f;
-	flags |= 0x20;
+	flags |= OBJ_SHADOW;
 	rotation.x = 0.0f;
 	rotation.y = 0.0f;
 	rotation.z = 0.0f;
@@ -555,7 +555,7 @@ void Rock::update()
 			Vector3 up(0.0f, 1.0f, 0.0f);
 			PSVECCrossProduct(&direction, &up, &axis);
 			turnRock(rotation, axis, -length * (0.04 / scale));
-			if (onGround && (flags & 0x10) && pos.y > water->level && length > 5.0f && !(rand() & 15)) {
+			if (onGround && (flags & OBJ_ON_SCREEN) && pos.y > water->level && length > 5.0f && !(rand() & 15)) {
 				effMgr->add(10, pos, scale / 2.0f, 0);
 			}
 		}
@@ -588,7 +588,7 @@ void Rock::s_die()
 	rotation.y = 0.0f;
 	rotation.z = 0.0f;
 	rotation.w = 1.0f;
-	flags &= ~0x20;
+	flags &= ~OBJ_SHADOW;
 	setShape('rok2', false);
 	if (shape->checkLoad()) {
 		stateAnim.play(0, 2.0f);
@@ -599,7 +599,7 @@ void Rock::s_die()
 void Rock::s_dead()
 {
 	kill();
-	flags &= ~8;
+	flags &= ~OBJ_VISIBLE;
 }
 
 static inline void rotateRock(Matrix& mtx, Quaternion& rotation)
@@ -673,7 +673,7 @@ void Fire::update()
 			int count = objMgr->findClosest(pos, reach, "****", nearby, 32);
 			for (int i = 0; i < count; i++) {
 				if (!nearby[i]->held) {
-					nearby[i]->procEvent(3);
+					nearby[i]->procEvent(EVT_FIRE);
 				}
 			}
 		}

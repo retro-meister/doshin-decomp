@@ -86,7 +86,7 @@ Object::Object(int t)
 	onGround = true;
 	inWater = false;
 	blockActive = true;
-	flags = 0x4c88;
+	flags = OBJ_VISIBLE | OBJ_GROUND | OBJ_RIPPLES | OBJ_DUST | OBJ_KILL_BELOW;
 	held = false;
 	rotX = 0.0f;
 	rotY = 0.0f;
@@ -321,7 +321,7 @@ int ObjectMgr::limitSaveObjects(char* types, int max)
 		if (o->isType(types)) {
 			n++;
 			if (n > max) {
-				o->flags &= ~4;
+				o->flags &= ~OBJ_SAVED;
 			}
 		}
 	}
@@ -354,7 +354,7 @@ Object* ObjectMgr::findClosest(Vector3& p, float r, unsigned int type, Object* e
 	r *= r;
 	for (int i = 0; i < num; i++) {
 		for (Object* o = list[i]; o; o = o->mapNext) {
-			if (type == (o->type & mask) && o != excl && (o->flags & 8)) {
+			if (type == (o->type & mask) && o != excl && (o->flags & OBJ_VISIBLE)) {
 				d = squareDistXZ(o->pos, p);
 				if (d < r) {
 					r = d;
@@ -383,7 +383,7 @@ int ObjectMgr::findClosest(Vector3& p, float r, char* types, Object** out, int m
 		searches++;
 		for (int i = 0; i < num; i++) {
 			for (Object* o = list[i]; o; o = o->mapNext) {
-				if (type == (o->type & mask) && (o->flags & 8)) {
+				if (type == (o->type & mask) && (o->flags & OBJ_VISIBLE)) {
 					float d = squareDistXZ(o->pos, p);
 					if (d < r && n < max) {
 						out[n++] = o;
@@ -496,13 +496,13 @@ bool Object::onScreen(Gfx& g)
 
 void Object::draw(Gfx& g)
 {
-	flags &= ~0x10;
-	if ((flags & 8) && onScreen(g)) {
-		flags |= 0x10;
-		if ((flags & 0x20) && dist < 4000.0f) {
+	flags &= ~OBJ_ON_SCREEN;
+	if ((flags & OBJ_VISIBLE) && onScreen(g)) {
+		flags |= OBJ_ON_SCREEN;
+		if ((flags & OBJ_SHADOW) && dist < 4000.0f) {
 			shadMgr->addShadow(this);
 		}
-		if (screenW <= 16.0f && !(flags & 0x100)) {
+		if (screenW <= 16.0f && !(flags & OBJ_BILLBOARD)) {
 			int minSize = lodMgr->count > 236 ? 10 : 5;
 			if (screenW < minSize) {
 				return;
@@ -518,12 +518,12 @@ void Object::draw(Gfx& g)
 void Object::drawShape(Gfx& g, Material* mat)
 {
 	if (shape) {
-		if (flags & 0x100) {
+		if (flags & OBJ_BILLBOARD) {
 			Matrix m;
 			m.identity();
 			m.translate(pos);
 			m.scale(scale);
-			if (flags & 0x200) {
+			if (flags & OBJ_BILLBOARD_Y) {
 				g.rotToViewY(&m);
 			} else {
 				g.rotToView(&m);
@@ -610,7 +610,7 @@ void Object::genMatrix()
 void Object::checkRipple()
 {
 	float d = pos.y - water->level;
-	if (d < 0.0f && d > -collRadius && (flags & 0x10) && (flags & 0x400)) {
+	if (d < 0.0f && d > -collRadius && (flags & OBJ_ON_SCREEN) && (flags & OBJ_RIPPLES)) {
 		waterSplash->add(pos, vel, collRadius);
 		if (vel.y < -5.0f) {
 			float s = collRadius / 100.0f;
@@ -630,7 +630,7 @@ void Object::checkRipple()
 
 void Object::hitGround()
 {
-	if ((flags & 0x800) && (flags & 0x10) && pos.y > water->level && vel.y < -5.0f) {
+	if ((flags & OBJ_DUST) && (flags & OBJ_ON_SCREEN) && pos.y > water->level && vel.y < -5.0f) {
 		float s = (-vel.y * viewDist) / 100.0f;
 		if (s > 5.0f) {
 			if (s > 10.0f) {
@@ -718,8 +718,8 @@ void Object::update()
 			}
 		}
 		inWater = pos.y <= water->level;
-		if (flags & 0x80) {
-			if (flags & 0x40) {
+		if (flags & OBJ_GROUND) {
+			if (flags & OBJ_FLOATS) {
 				if (inWater) {
 					pos.y = water->level;
 				}

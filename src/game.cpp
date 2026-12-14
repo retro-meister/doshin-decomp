@@ -677,7 +677,7 @@ bool MainGameMode::initMap(int mode)
 		if (start) {
 			dosh->pos = start->getStartPos();
 		}
-		objMgr->procEvent(1);
+		objMgr->procEvent(EVT_DAY_START);
 		Sodoru::resetAllEvents();
 		Sodoru::trigger(1);
 	}
@@ -765,10 +765,10 @@ static inline void recordStats(Stats* previous)
 void MainGameMode::procEvent(int event)
 {
 	switch (event) {
-	case 4:
+	case GAME_NO_PAUSE:
 		canPause = false;
 		break;
-	case 5:
+	case GAME_CREDITS:
 #ifdef VERSION_PAL
 		sys->getLog(0)->printf("Goto credits\n");
 #endif
@@ -782,7 +782,7 @@ void MainGameMode::procEvent(int event)
 		gameOptions.newMap = true;
 		state = MODE_CREDITS;
 		break;
-	case 3:
+	case GAME_OVER:
 		sndMgr->pause();
 		if (!exiting) {
 			exiting = true;
@@ -792,19 +792,19 @@ void MainGameMode::procEvent(int event)
 			gameOver = true;
 		}
 		break;
-	case 0:
+	case GAME_END_DAY:
 		save = true;
 		endDay = true;
 		exiting = true;
 		done = true;
 		recordStats(&gameStats[1]);
 		break;
-	case 1:
+	case GAME_PAUSE:
 		if (canPause) {
 			startPause();
 		}
 		break;
-	case 2:
+	case GAME_RESUME:
 		paused = false;
 		niceMap->pause = false;
 		niceMap->mode = 0;
@@ -995,14 +995,14 @@ int MainGameMode::go()
 						sndMgr->playFX(1, false, 0);
 					}
 					if ((pad->buttons & 0x800) && !cooldown) {
-						procEvent(1);
+						procEvent(GAME_PAUSE);
 					}
 				} else if (pauseMenu->confirmed && !exiting) {
 					endDay = false;
 					checkedSave = false;
 					switch (pauseMenu->getSelection()) {
 					case 0:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						niceMap->zoom = true;
 						niceMap->zooming = true;
 						sndMgr->restart();
@@ -1011,25 +1011,25 @@ int MainGameMode::go()
 						}
 						break;
 					case 1:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						break;
 					case 2:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						save = true;
 						exiting = true;
 						done = true;
 						break;
 					case 3:
-						procEvent(0);
+						procEvent(GAME_END_DAY);
 						break;
 					case 4:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						save = false;
 						exiting = true;
 						done = true;
 						break;
 					case 5:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						save = true;
 						exiting = true;
 						done = true;
@@ -1037,7 +1037,7 @@ int MainGameMode::go()
 						temporary = true;
 						break;
 					case 6:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						save = true;
 						exiting = true;
 						done = true;
@@ -1045,12 +1045,12 @@ int MainGameMode::go()
 						temporary = true;
 						break;
 					case 7:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						sun->setTimeInSeconds(1800);
 						sndMgr->restart();
 						break;
 					case 8:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						save = true;
 						exiting = true;
 						done = true;
@@ -1064,7 +1064,7 @@ int MainGameMode::go()
 						pauseMenu->visible = false;
 						break;
 					case 10:
-						procEvent(2);
+						procEvent(GAME_RESUME);
 						save = true;
 						exiting = true;
 						done = true;
@@ -1078,7 +1078,7 @@ int MainGameMode::go()
 						case 2:
 							exiting = false;
 							done = false;
-							procEvent(1);
+							procEvent(GAME_PAUSE);
 							break;
 						case 1:
 							save = false;
@@ -1182,9 +1182,9 @@ int MainGameMode::go()
 		} while (result == 2);
 	}
 	if (save) {
-		objMgr->procEvent(4);
+		objMgr->procEvent(EVT_SAVE);
 		if (endDay) {
-			objMgr->procEvent(2);
+			objMgr->procEvent(EVT_DAY_END);
 			int love = stats->get(34);
 			int hate = stats->get(35);
 			int day = gameStats[0].get(36);

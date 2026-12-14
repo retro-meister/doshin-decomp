@@ -96,7 +96,7 @@ inline void Human::die()
 		safe = false;
 		stateAnim.setState(&Human::s_waitDie);
 		action = 3;
-		flags &= ~4;
+		flags &= ~OBJ_SAVED;
 		map->createObject('flo3', pos.x, pos.z);
 	}
 }
@@ -148,7 +148,7 @@ void Human::scareCloseTo(Vector3& p, float radius, Object* o)
 float Human::applyForce(Vector3 f, Object* o)
 {
 	float force = Object::applyForce(f, o);
-	if (o->flags & 0x2000)
+	if (o->flags & OBJ_BURNING)
 		safe = true;
 	if (action != 3) {
 		scare(o, force);
@@ -170,12 +170,12 @@ float Human::applyForce(Vector3 f, Object* o)
 void Human::procEvent(int event)
 {
 	switch (event) {
-	case 3:
+	case EVT_FIRE:
 		fleeFrom = pos;
 		safe = true;
 		scare(0, 0.0f);
 		break;
-	case 1:
+	case EVT_DAY_START:
 		findTown();
 		if (town) {
 			WorkPlace* h = (WorkPlace*)objMgr->findRandom(town->pos, 3000.0f, "hou*");
@@ -752,7 +752,7 @@ void Human::s_enterRocket()
 		if (walkTo(rocket, 1.0f, false) > 50.0f) {
 			playWalk(this);
 		} else {
-			flags &= ~8;
+			flags &= ~OBJ_VISIBLE;
 			stopWalk();
 		}
 	}
@@ -1389,7 +1389,7 @@ static bool outside(Vector3& p, Vector3& pos, float radius)
 void Human::draw(Gfx& gfx)
 {
 	Object::draw(gfx);
-	if (!(flags & 16))
+	if (!(flags & OBJ_ON_SCREEN))
 		return;
 	if (screenW >= 10.0f) {
 		if (tool && shape->hasAnim()) {

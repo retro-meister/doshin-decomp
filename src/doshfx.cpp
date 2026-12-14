@@ -352,11 +352,11 @@ void DoshCamera::update()
 			sweep -= 60.0f;
 		}
 		if (modeFrames > 180) {
-			subject->procEvent(7);
+			subject->procEvent(EVT_MONUMENT_SHOWN);
 		}
 		if (currentMode == 11) {
 			if (modeFrames > 1200) {
-				currGameMode->procEvent(0);
+				currGameMode->procEvent(GAME_END_DAY);
 			}
 		} else if (modeFrames > 720) {
 			resetMode(this);
@@ -426,9 +426,9 @@ void SmokeInst::init(Vector3& p, int frames, int type)
 		}
 	}
 	lifetime = frames;
-	flags |= 2;
+	flags |= OBJ_SORTED;
 	style = type;
-	flags |= 8;
+	flags |= OBJ_VISIBLE;
 	age = 0;
 	submerged = false;
 	windAngle = (float)(rand() & 4095) * 0.0015339807878856412;
@@ -475,7 +475,7 @@ void SmokeInst::update()
 	}
 	lifetime--;
 	if (!lifetime) {
-		flags &= ~8;
+		flags &= ~OBJ_VISIBLE;
 	}
 	map->updateObject(this);
 	age++;
@@ -672,7 +672,7 @@ DoshShock::DoshShock(float r) : Object('shck')
 	flags2 = 0;
 	life = 180;
 	viewDist = 1000.0f;
-	flags |= 0x2002;
+	flags |= OBJ_SORTED | OBJ_BURNING;
 	frame = 0;
 	scale = 0.0f;
 	extraParticles = true;
