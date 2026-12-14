@@ -115,7 +115,9 @@ public:
 	float height;
 	Texture* waterTexSrc;
 	Texture* waterTex;
-	char pad14[12];
+	Texture* morphTex;
+	char pad18[4];
+	Texture* depthRampTex;
 	Texture* cardBanner;
 	Texture* cardIcon;
 	char pad28[8];

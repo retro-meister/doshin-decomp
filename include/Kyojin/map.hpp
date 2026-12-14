@@ -33,6 +33,8 @@ public:
 	void load(char*, bool);
 	void setTreasure(int);
 	void setColourIndex(int, int);
+	void setColourIndex(float, float, int);
+	int getColourIndex(float, float);
 	void updateStats(class Stats*);
 	void copyObjectParms(Object*, unsigned int);
 	void drawDebug1(Gfx&);
