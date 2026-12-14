@@ -424,8 +424,7 @@ static inline void Squad(Quaternion *from, Quaternion *outgoing, Quaternion *inc
 static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
-	u8 type = track->quantization >> 4;
-	u32 size = DataWidth(type) * 3;
+	u32 size = DataWidth(track->quantization >> 4) * 3;
 	u32 offset;
 	Quaternion value, from, to, outgoing, incoming;
 	f32 easeOut, easeIn, t;
