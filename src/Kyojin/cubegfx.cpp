@@ -4538,7 +4538,7 @@ Colour CubeGfx::getPixel(int x, int y)
 	u32 argb;
 	GXPeekARGB(x, y, &argb);
 	char* p = (char*)&argb;
-	return Colour(p[1], p[2], p[3], p[0]);
+	return Colour((int)p[1], (int)p[2], (int)p[3], (int)p[0]);
 }
 
 void CubeTexture::write(Stream& s)
