@@ -189,7 +189,7 @@ void DoshCamera::update()
 		}
 		break;
 	}
-	case CAM_NIGHTFALL:
+	case CAM_SUNSET:
 		eye = subject->pos;
 		eye.x += 200.0f * subject->scale;
 		eye.z += 10.0f * subject->scale;

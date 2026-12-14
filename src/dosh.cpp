@@ -583,7 +583,7 @@ void Doshin::update()
 		return;
 	}
 	if (sun->night && birdFlightMode != 3) {
-		doshCam->setMode(CAM_NIGHTFALL, this);
+		doshCam->setMode(CAM_SUNSET, this);
 		stateAnim.setState(&Doshin::s_die);
 	}
 	if (sun->lunchTime) {
