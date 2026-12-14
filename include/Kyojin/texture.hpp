@@ -28,8 +28,8 @@ public:
 	virtual void setPixel(Colour&, int, int) {}
 	virtual void invalidate() {}
 	virtual void setWrap(bool, bool) {}
-	virtual int getWidth() { return width; }
-	virtual int getHeight() { return height; }
+	virtual int getWidth() { return 0; }
+	virtual int getHeight() { return 0; }
 	virtual void* loadASync(char*) { return 0; }
 	virtual void free() {}
 	virtual bool checkLoad() { return true; }
@@ -44,8 +44,7 @@ public:
 	void drawCenter(Gfx&, int, int);
 
 	int tile;
-	int width;
-	int height;
+	Tile* tiles;
 };
 
 #endif

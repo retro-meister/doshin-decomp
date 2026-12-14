@@ -3,6 +3,15 @@
 
 class Colour {
 public:
+	Colour() {}
+	Colour(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha)
+	{
+		r = red;
+		g = green;
+		b = blue;
+		a = alpha;
+	}
+
 	void set(unsigned int red, unsigned int green, unsigned int blue, unsigned int alpha)
 	{
 		r = red;
@@ -24,6 +33,35 @@ public:
 	static Colour DKBLUE;
 	static Colour YELLOW;
 	static Colour ORANGE;
+};
+
+class ColourRamp {
+public:
+	ColourRamp() { num = 0; }
+
+	void add(Colour c)
+	{
+		if (num < 8) {
+			cols[num++] = c;
+		}
+	}
+	Colour get(float t)
+	{
+		float f = t * (num - 1);
+		int i = f;
+		Colour& c1 = cols[i + 1];
+		Colour& c0 = cols[i];
+		float frac = f - i;
+		Colour c;
+		c.r = frac * (c1.r - c0.r) + c0.r;
+		c.g = frac * (c1.g - c0.g) + c0.g;
+		c.b = frac * (c1.b - c0.b) + c0.b;
+		c.a = frac * (c1.a - c0.a) + c0.a;
+		return c;
+	}
+
+	Colour cols[8];
+	int num;
 };
 
 #endif

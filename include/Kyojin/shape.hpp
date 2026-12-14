@@ -19,6 +19,8 @@ public:
 	virtual bool hasAnim();
 	virtual void syncLoad();
 	virtual bool checkLoad();
+
+	static void badShape();
 };
 
 #endif
