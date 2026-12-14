@@ -187,7 +187,7 @@ static GXCompCnt TranslateCmpCount(GXAttr attr, u8 count)
 	return 0;
 }
 
-static void LoadLights(u32 lightCount, va_list lights, GXColorSrc materialSource, f32 ambient)
+static void LoadLights(u8 lightCount, va_list lights, GXColorSrc materialSource, f32 ambient)
 {
 	Light *light;
 	GXLightID id;
@@ -196,14 +196,12 @@ static void LoadLights(u32 lightCount, va_list lights, GXColorSrc materialSource
 	u32 i;
 
 	mask = GX_LIGHT_NULL;
-
 	color.r = color.g = color.b = (u8)(255.0f * ambient);
 	color.a = 255;
 	GXSetChanAmbColor(GX_COLOR0A0, color);
 	ambient = 1.0f - ambient;
-	for (i = 0; i < (u8)lightCount; ++i) {
+	for (i = 0; i < lightCount; ++i) {
 		light = va_arg(lights, Light *);
-
 		color.r = (u8)(light->color.r * ambient);
 		color.g = (u8)(light->color.g * ambient);
 		color.b = (u8)(light->color.b * ambient);
@@ -216,6 +214,7 @@ static void LoadLights(u32 lightCount, va_list lights, GXColorSrc materialSource
 	}
 	GXSetChanCtrl(GX_COLOR0A0, GX_TRUE, GX_SRC_REG, materialSource, mask, GX_DF_CLAMP, GX_AF_SPOT);
 }
+
 static void TranslateVCD(u32 bits)
 {
 	GXAttrType type;
