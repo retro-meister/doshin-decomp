@@ -1,4 +1,4 @@
-"""Render docs/progress-map.svg (game code treemap by translation unit) from objdiff's report.json."""
+"""Render build/progress-map.svg (game code treemap by translation unit) from objdiff's report.json."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "progress-map.svg"
+OUT = ROOT / "build" / "progress-map.svg"
 
 BG = "#0d1117"
 TEXT = "#e6edf3"

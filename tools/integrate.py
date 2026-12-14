@@ -126,10 +126,10 @@ def main():
     else:
         r = run("git", "merge", "--squash", args.branch, check=False)
     conflicts = [l[3:] for l in git("status", "--porcelain").splitlines() if l[:2] in ("UU", "AA", "DU", "UD")]
-    if "docs/progress-map.svg" in conflicts:
-        git("checkout", "--ours", "docs/progress-map.svg")
-        git("add", "docs/progress-map.svg")
-        conflicts.remove("docs/progress-map.svg")
+    for path in [c for c in conflicts if c.startswith(("docs/", "assets/"))]:
+        git("rm", "-q", "--cached", path)
+        (ROOT / path).unlink(missing_ok=True)
+        conflicts.remove(path)
     if conflicts or (r.returncode and not git("diff", "--cached", "--name-only").strip()):
         abort_merge()
         sys.exit("merge conflicts, agent must merge main first: " + ", ".join(conflicts) + (r.stdout or "") + (r.stderr or ""))
@@ -148,7 +148,6 @@ def main():
         sys.exit("class size check failed, merge undone")
 
     run(sys.executable, "tools/progress.py")
-    git("add", "docs/progress-map.svg")
     git("commit", "-qm", args.message)
     if not args.no_push:
         git("push", "-q")
