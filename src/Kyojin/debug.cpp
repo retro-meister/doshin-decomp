@@ -33,7 +33,7 @@ void TimerView::draw(Gfx& gfx, int mask)
 
 	mat.init();
 	mat.type = 2;
-	mat.flags = 0;
+	mat.blend = 0;
 
 	float max = 0.0f;
 	for (int i = 0; i < 32; i++) {
