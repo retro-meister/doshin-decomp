@@ -59,10 +59,8 @@ static Texture::Tile chartTilesEN[] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
-static inline void setCamLookAt(Camera& cam, const Vector3& from, const Vector3& to)
+static inline void updateView(Camera& cam)
 {
-	cam.pos = from;
-	cam.target = to;
 	Vector3 up;
 	up.set(0.0f, 1.0f, 0.0f);
 	if (cam.pos.x == cam.target.x && cam.pos.z == cam.target.z) {
@@ -70,6 +68,13 @@ static inline void setCamLookAt(Camera& cam, const Vector3& from, const Vector3&
 		cam.target.z += 10.0;
 	}
 	C_MTXLookAt(cam.view.m, &cam.pos, &up, &cam.target);
+}
+
+static inline void setCamLookAt(Camera& cam, const Vector3& from, const Vector3& to)
+{
+	cam.pos = from;
+	cam.target = to;
+	updateView(cam);
 }
 
 static inline void swapCards(ChartGameMode::Card& a, ChartGameMode::Card& b)
@@ -145,7 +150,7 @@ void ChartGameMode::drawGraph(Gfx& gfx, Stats* st, Colour& col)
 	for (i = 0; i < 5; i++) {
 		int next = (i + 1) % 5;
 		gfx.beginPrim(9, 1, 3);
-		gfx.primPos(chartX, chartY, 0.0f);
+		drawCenter(gfx);
 		gfx.primClr(c1);
 		gfx.primPos(pts[next].x, pts[next].y, 0.0f);
 		gfx.primClr(c2);
@@ -163,17 +168,19 @@ void ChartGameMode::drawChart(Gfx& gfx)
 	mat.mode = 3;
 	mat.type = 2;
 	gfx.useMaterial(&mat);
-	drawLabel(gfx, 0.0f, 2);
-	drawLabel(gfx, 1.2566371f, 3);
-	drawLabel(gfx, 2.5132742f, 4);
-	drawLabel(gfx, 3.7699113f, 5);
-	drawLabel(gfx, 5.0265484f, 6);
+	drawLabels(gfx);
 	ColourRamp ramp;
 	ramp.add(Colour::RED);
 	ramp.add(Colour::GREEN);
 	ramp.add(Colour::BLUE);
 	for (int i = 1; i <= 49; i++) {
-		Colour c = ramp.get((float)i / 49.0f);
+		Colour c, temp;
+		temp = ramp.get((float)i / 49.0f);
+		c.r = temp.r;
+		c.g = temp.g;
+		c.b = temp.b;
+		c.a = temp.a;
+		char pad[80];
 		if (dayEnabled[i]) {
 			drawGraph(gfx, Stats::getDay(i), c);
 		}
@@ -298,6 +305,26 @@ void ChartGameMode::setRot(Gfx& gfx, float rot)
 	mtx.rotate('y', angle);
 	mtx.rotate('z', 3.1415927f);
 	gfx.loadMatrix(&mtx, true);
+}
+
+void getChartCardParams(float* camera, double* rotation, float* card)
+{
+	camera[0] = 60.0f;
+	camera[1] = 20000.0f;
+	camera[2] = 1.5f;
+	camera[3] = -600.0f;
+	rotation[0] = 3.141592653589793;
+	rotation[1] = 1.0;
+	rotation[2] = 0.5;
+	card[0] = 150.0f;
+	card[1] = 3.1415927f;
+	card[2] = 255.0f;
+	card[3] = 2.0f;
+	card[4] = 250.0f;
+	card[5] = 300.0f;
+	rotation[3] = 10.0;
+	camera[4] = 0.5f;
+	camera[5] = -0.5f;
 }
 
 void ChartGameMode::draw(Gfx& gfx)

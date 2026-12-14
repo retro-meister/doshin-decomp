@@ -56,25 +56,48 @@ public:
 	void drawDayList(Gfx& gfx);
 	void setRot(Gfx& gfx, float rot);
 
-	Point calcPos(float r, float angle)
+	static void polar(float r, float angle, float& x, float& y)
 	{
-		float x = r * -std::sin(angle);
-		float y = r * std::cos(angle);
+		x = r * -std::sin(angle);
+		y = r * std::cos(angle);
+	}
+	void calcPos(float r, float angle, Point& p)
+	{
+		float x, y;
+		polar(r, angle, x, y);
 		y *= 0.8;
 		x += chartX;
 		y = chartY - y;
-		Point p;
 		p.x = x;
 		p.y = y;
+	}
+	Point calcPos(float r, float angle)
+	{
+		Point p;
+		calcPos(r, angle, p);
 		return p;
+	}
+	void drawCenter(Gfx& gfx)
+	{
+		Point center;
+		center.x = chartX;
+		center.y = chartY;
+		gfx.primPos(center.x, center.y, 0.0f);
+	}
+	void drawLabels(Gfx& gfx)
+	{
+		drawLabel(gfx, 0.0f, 2);
+		drawLabel(gfx, 1.2566371f, 3);
+		drawLabel(gfx, 2.5132742f, 4);
+		drawLabel(gfx, 3.7699113f, 5);
+		drawLabel(gfx, 5.0265484f, 6);
 	}
 	void drawLabel(Gfx& gfx, float angle, int tileId)
 	{
-		float x = 150.0f * -std::sin(angle);
-		float y = 150.0f * std::cos(angle);
-		y *= 0.8;
-		x += chartX;
-		y = chartY - y;
+		Point p;
+		calcPos(150.0f, angle, p);
+		float x = p.x;
+		float y = p.y;
 		Texture::Tile* t = tileTex->findTile(tileId);
 		tileTex->drawTile(gfx, t, (int)(x - t->getWidth() / 2), (int)y, 1.0f, 1.0f);
 	}
