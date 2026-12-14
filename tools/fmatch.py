@@ -15,9 +15,17 @@ OBJDUMP = ROOT / "build" / "binutils" / "powerpc-eabi-objdump"
 REF_UNIT = "Kyojin/node"
 
 
-def compile_cmd(src: Path, out: Path):
-    cmd = subprocess.run(["ninja", "-t", "commands", str((BUILD / "src" / f"{REF_UNIT}.o").relative_to(ROOT))],
-                         cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
+def unit_command(unit):
+    r = subprocess.run(["ninja", "-t", "commands", str((BUILD / "src" / f"{unit}.o").relative_to(ROOT))],
+                       cwd=ROOT, capture_output=True, text=True)
+    lines = r.stdout.strip().splitlines()
+    if r.returncode or not lines or "mwcceppc" not in lines[-1]:
+        return None
+    return lines[-1]
+
+
+def compile_cmd(src: Path, out: Path, unit=REF_UNIT):
+    cmd = unit_command(unit) or unit_command(REF_UNIT)
     cmd = cmd.split(" && ")[0]
     args = shlex.split(cmd)
     i = args.index("-c")
@@ -119,7 +127,7 @@ def score_all(target_obj: Path, a):
     if a.c:
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "draft.o"
-            r = subprocess.run(compile_cmd(Path(a.c).resolve(), out), cwd=ROOT, capture_output=True, text=True)
+            r = subprocess.run(compile_cmd(Path(a.c).resolve(), out, a.unit), cwd=ROOT, capture_output=True, text=True)
             if r.returncode != 0:
                 print((r.stdout + r.stderr).strip()[-4000:])
                 sys.exit("COMPILE ERROR")
@@ -172,7 +180,7 @@ def main():
         return
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "draft.o"
-        r = subprocess.run(compile_cmd(Path(a.c).resolve(), out), cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run(compile_cmd(Path(a.c).resolve(), out, a.unit), cwd=ROOT, capture_output=True, text=True)
         if r.returncode != 0:
             print((r.stdout + r.stderr).strip()[-4000:])
             sys.exit("COMPILE ERROR")
