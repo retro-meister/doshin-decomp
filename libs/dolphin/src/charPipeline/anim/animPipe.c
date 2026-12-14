@@ -8,7 +8,11 @@ static u8 QuatType = 3;
 static u8 EaseType = 3;
 static void Slerp(Quaternion *first, Quaternion *second, Quaternion *result, f32 t)
 {
-	f32 cosine, a, b, angle, invSine;
+	f32 cosine;
+	f32 angle;
+	f32 invSine;
+	f32 a;
+	f32 b;
 	const f32 epsilon = 0.000001f;
 	const f32 halfPi = 1.57079632679f;
 
@@ -17,10 +21,10 @@ static void Slerp(Quaternion *first, Quaternion *second, Quaternion *result, f32
 	if (1.0f + cosine > epsilon) {
 		if (1.0f - cosine > epsilon) {
 			angle = acosf(cosine);
-			t *= angle;
+			cosine = t * angle;
 			invSine = 1.0f / sinf(angle);
-			a = invSine * sinf(angle - t);
-			b = invSine * sinf(t);
+			a = invSine * sinf(angle - cosine);
+			b = invSine * sinf(cosine);
 		} else {
 			a = 1.0f - t;
 			b = t;
@@ -34,9 +38,9 @@ static void Slerp(Quaternion *first, Quaternion *second, Quaternion *result, f32
 		result->y = second->x;
 		result->z = -second->w;
 		result->w = second->z;
-		t *= halfPi;
-		a = sinf(halfPi - t);
-		b = sinf(t);
+		cosine = halfPi * t;
+		a = sinf(halfPi - cosine);
+		b = sinf(cosine);
 		result->x = a * first->x + b * result->x;
 		result->y = a * first->y + b * result->y;
 		result->z = a * first->z + b * result->z;
@@ -78,27 +82,27 @@ static void GetData(u8 type, const void *encoded, f32 *data, u8 count, f32 scale
 		for (i = 0; i < count; ++i) {
 			data[i] = scale * ((const u8 *)encoded)[i];
 		}
-		break;
+		return;
 	case 1:
 		for (i = 0; i < count; ++i) {
 			data[i] = scale * ((const s8 *)encoded)[i];
 		}
-		break;
+		return;
 	case 2:
 		for (i = 0; i < count; ++i) {
 			data[i] = scale * ((const u16 *)encoded)[i];
 		}
-		break;
+		return;
 	case 3:
 		for (i = 0; i < count; ++i) {
 			data[i] = scale * ((const s16 *)encoded)[i];
 		}
-		break;
+		return;
 	case 4:
 		for (i = 0; i < count; ++i) {
 			data[i] = ((const f32 *)encoded)[i];
 		}
-		break;
+		return;
 	}
 }
 
