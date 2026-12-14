@@ -12,7 +12,8 @@ class Water : public Node {
 public:
 	Water()
 	{
-		phase = level = 0;
+		level = 0;
+		phase = 0;
 		alphaF = 0;
 	}
 	virtual void update();
