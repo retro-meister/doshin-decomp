@@ -18,6 +18,12 @@ public:
 	void setState(State s) { state = s; }
 	void setNext(State s) { next = s; }
 
+	virtual void stop()
+	{
+		Animator::stop();
+		state = next = 0;
+	}
+	virtual void stopAnim() { Animator::stop(); }
 	virtual void eventEnd()
 	{
 		if (next) {
@@ -26,12 +32,6 @@ public:
 		next = 0;
 		eventTick();
 	}
-	virtual void stop()
-	{
-		Animator::stop();
-		state = next = 0;
-	}
-	virtual void stopAnim() { Animator::stop(); }
 	virtual void eventTick()
 	{
 		if (state) {
