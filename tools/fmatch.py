@@ -38,7 +38,7 @@ def data_symbols(obj: Path):
     out = {}
     for l in syms.splitlines():
         m = re.match(r"([0-9a-f]{8}) (.{7}) (\S+)\s+([0-9a-f]{8}) (\S+)$", l)
-        if m and m.group(3) not in ("*UND*", ".text") and "F" not in m.group(2) and not m.group(3).startswith("*"):
+        if m and m.group(3) not in ("*UND*", ".text") and "F" not in m.group(2) and "w" not in m.group(2) and not m.group(3).startswith("*"):
             sec = m.group(3).lstrip(".")
             out[m.group(5)] = (sec, int(m.group(1), 16))
     return out
