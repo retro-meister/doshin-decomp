@@ -56,6 +56,89 @@ def const_values(obj: Path, secs=(".sdata2",)):
     return vals
 
 
+DATA_SECS = (".rodata", ".data", ".sdata", ".sdata2")
+
+
+def dead_local_data(obj: Path, target_obj: Path):
+    kept = {l.split()[-1] for l in subprocess.run([str(OBJDUMP), "-t", str(target_obj)], capture_output=True, text=True).stdout.splitlines() if re.match(r"[0-9a-f]{8} ", l) and "*UND*" not in l}
+    table = subprocess.run([str(OBJDUMP), "-t", str(obj)], capture_output=True, text=True).stdout
+    syms, objs = {}, []
+    for l in table.splitlines():
+        m = re.match(r"([0-9a-f]{8}) (.{7}) (\S+)\s+([0-9a-f]{8}) (\S+)$", l)
+        if not m:
+            continue
+        flags, sec, name = m.group(2), m.group(3), m.group(5)
+        val, size = int(m.group(1), 16), int(m.group(4), 16)
+        syms.setdefault(name, (sec, val))
+        if sec in DATA_SECS and "O" in flags:
+            weak = "w" in flags
+            objs.append((sec, val, max(size, 1), name, flags[0] == "l" and not weak, weak and name not in kept))
+    relocs = []
+    cur = None
+    for l in subprocess.run([str(OBJDUMP), "-r", str(obj)], capture_output=True, text=True).stdout.splitlines():
+        m = re.match(r"RELOCATION RECORDS FOR \[(\S+)\]", l)
+        if m:
+            cur = m.group(1)
+            continue
+        m = re.match(r"([0-9a-f]{8}) (\S+)\s+(\S+)$", l)
+        if m and cur:
+            base, sign, add = re.match(r"([^+-]+)([+-]?)(?:0x)?([0-9a-f]*)", m.group(3)).groups()
+            off = int(add, 16) * (-1 if sign == "-" else 1) if add else 0
+            relocs.append((cur, int(m.group(1), 16), base, off))
+
+    def owner(sec, off):
+        for o in objs:
+            if o[0] == sec and o[1] <= off < o[1] + o[2]:
+                return o
+        return None
+
+    live, todo = set(), []
+    for o in objs:
+        if not o[4] and not o[5]:
+            live.add(o)
+            todo.append(o)
+    objnames = {o[3] for o in objs}
+    dropped = []
+    for l in table.splitlines():
+        m = re.match(r"([0-9a-f]{8}) (.{7}) (\S+)\s+([0-9a-f]{8}) (\S+)$", l)
+        if m and "w" in m.group(2) and "F" in m.group(2) and m.group(5) not in kept:
+            dropped.append((m.group(3), int(m.group(1), 16), int(m.group(4), 16)))
+    for sec, roff, base, off in relocs:
+        if sec in DATA_SECS or base not in syms:
+            continue
+        if any(d[0] == sec and d[1] <= roff < d[1] + d[2] for d in dropped):
+            continue
+        if base not in objnames:
+            for o in objs:
+                if o[0] == syms[base][0] and o not in live and not o[5]:
+                    live.add(o)
+                    todo.append(o)
+            continue
+        o = owner(syms[base][0], syms[base][1] + off)
+        if o and o not in live and not o[5]:
+            live.add(o)
+            todo.append(o)
+    while todo:
+        cur_o = todo.pop()
+        for sec, roff, base, off in relocs:
+            if sec != cur_o[0] or not (cur_o[1] <= roff < cur_o[1] + cur_o[2]) or base not in syms:
+                continue
+            o = owner(syms[base][0], syms[base][1] + off)
+            if o and o not in live and not o[5]:
+                live.add(o)
+                todo.append(o)
+    return [o for o in objs if o not in live and o[4]]
+
+
+def strip_dead(data: dict, dead):
+    out = dict(data)
+    for sec, val, size, *_ in sorted(dead, key=lambda o: -o[1]):
+        k = sec.lstrip(".")
+        if k in out:
+            out[k] = out[k][:val] + out[k][val + size:]
+    return out
+
+
 def disasm(obj: Path, func: str):
     anchors = data_symbols(obj)
     consts = const_values(obj)
@@ -135,8 +218,12 @@ def score_all(target_obj: Path, a):
             for _, n, _ in targets:
                 if n in names:
                     ours[n] = disasm(out, n)
-            data_secs = (".rodata", ".data", ".sdata", ".sdata2")
+            data_secs = DATA_SECS
             want, have = const_values(target_obj, data_secs), const_values(out, data_secs)
+            dead = dead_local_data(out, target_obj)
+            if dead:
+                have = strip_dead(have, dead)
+                print("skipped unreferenced local data (linker strips it): " + ", ".join(o[3] for o in dead))
             for sec in data_secs:
                 k = sec.lstrip(".")
                 w, h = want.get(k, b"").rstrip(b"\0"), have.get(k, b"").rstrip(b"\0")
