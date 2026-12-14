@@ -410,70 +410,76 @@ static void FindParents(u8 *first, u8 *last, Shader *shader)
 	}
 }
 
-typedef union {
-	u8 all[8];
-	struct {
-		u8 alpha[4];
-		u8 color[4];
-	} banks;
-} RegisterAccess;
-
 static void FindOpenRegisters(u8 first, s32 *colors, s32 *alphas)
 {
 	u8 i, j;
-	RegisterAccess open = { { 99, 99, 99, 99, 99, 99, 99, 99 } };
+	u8 colorAccess[4] = { 99, 99, 99, 99 };
+	u8 alphaAccess[4] = { 99, 99, 99, 99 };
 
 	for (i = 0; i < 4; ++i) {
 		if (CurrentColorState[i] == 1) {
-			open.banks.color[i] = 0;
+			colorAccess[i] = 0;
 		}
 		if (CurrentAlphaState[i] == 1) {
-			open.banks.alpha[i] = 0;
+			alphaAccess[i] = 0;
 		}
 	}
 	if (first != 99) {
-		for (i = first; i < CompiledTEVCounter; ++i) {
+		u8 count = CompiledTEVCounter;
+
+		for (i = first; i < count; ++i) {
 			if (HasOperation(&CompiledTEVColorPool[i])) {
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVColorPool[i].args[j];
 
-					if (reg >= 0 && reg <= 3 && open.banks.color[reg] == 99) {
-						open.banks.color[reg] = 0;
-					} else if (reg >= 4 && reg <= 7 && open.banks.color[reg - 4] == 99) {
-						open.banks.color[reg - 4] = 0;
+					if (reg >= 0 && reg <= 3 && colorAccess[reg] == 99) {
+						colorAccess[reg] = 0;
+					} else if (reg >= 4 && reg <= 7 && colorAccess[reg - 4] == 99) {
+						colorAccess[reg - 4] = 0;
 					}
 				}
-				if (open.banks.color[CompiledTEVColorPool[i].output] == 99) {
-					open.banks.color[CompiledTEVColorPool[i].output] = 1;
+				if (colorAccess[CompiledTEVColorPool[i].output] == 99) {
+					colorAccess[CompiledTEVColorPool[i].output] = 1;
 				}
 			}
 			if (HasOperation(&CompiledTEVAlphaPool[i])) {
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
-					if (reg >= 4 && reg <= 7 && open.banks.alpha[reg - 4] == 99) {
-						open.banks.alpha[reg - 4] = 0;
+					if (reg >= 4 && reg <= 7 && alphaAccess[reg - 4] == 99) {
+						alphaAccess[reg - 4] = 0;
 					}
 				}
-				if (open.all[CompiledTEVAlphaPool[i].output] == 99) {
-					open.all[CompiledTEVAlphaPool[i].output] = 1;
+				{
+					s32 output = CompiledTEVAlphaPool[i].output;
+					u8 *slot;
+
+					if (output < 4) {
+						slot = &alphaAccess[output];
+					} else {
+						slot = &colorAccess[output - 4];
+					}
+
+					if (*slot == 99) {
+						*slot = 1;
+					}
 				}
 			}
 		}
-		if (open.banks.color[0] == 99) {
-			open.banks.color[0] = 0;
+		if (colorAccess[0] == 99) {
+			colorAccess[0] = 0;
 		}
-		if (open.banks.alpha[0] == 99) {
-			open.banks.alpha[0] = 0;
+		if (alphaAccess[0] == 99) {
+			alphaAccess[0] = 0;
 		}
 	}
 	for (i = 0; i < 4; ++i) {
-		if (open.banks.color[i] != 0) {
+		if (colorAccess[i] != 0) {
 			colors[i] = 0;
 		} else {
 			colors[i] = 2;
 		}
-		if (open.banks.alpha[i] != 0) {
+		if (alphaAccess[i] != 0) {
 			alphas[i] = 0;
 		} else {
 			alphas[i] = 2;
@@ -492,14 +498,15 @@ static inline BOOL HasOperation(const ShaderTEVStage *stage)
 static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *alphas)
 {
 	u8 i, j;
-	RegisterAccess open = { { 99, 99, 99, 99, 99, 99, 99, 99 } };
+	u8 colorAccess[4] = { 99, 99, 99, 99 };
+	u8 alphaAccess[4] = { 99, 99, 99, 99 };
 
-	for (i = 0; i < 4; ++i) {
+	for (i = 0; i <= 3; ++i) {
 		if (colors[i] != 0) {
-			open.banks.color[i] = 0;
+			colorAccess[i] = 0;
 		}
 		if (alphas[i] != 0) {
-			open.banks.alpha[i] = 0;
+			alphaAccess[i] = 0;
 		}
 	}
 	if (first != 99) {
@@ -509,27 +516,38 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 					s32 reg = CompiledTEVColorPool[i].args[j];
 
 					if (reg >= 0 && reg <= 3) {
-						open.banks.color[reg] = 0;
+						colorAccess[reg] = 0;
 					} else if (reg >= 4 && reg <= 7) {
-						open.banks.color[reg - 4] = 0;
+						colorAccess[reg - 4] = 0;
 					}
 				}
-				open.banks.color[CompiledTEVColorPool[i].output] = 0;
+				colorAccess[CompiledTEVColorPool[i].output] = 0;
 			}
 			if (HasOperation(&CompiledTEVAlphaPool[i])) {
 				for (j = 0; j < 4; ++j) {
 					s32 reg = CompiledTEVAlphaPool[i].args[j];
 
 					if (reg >= 4 && reg <= 7) {
-						open.banks.alpha[reg - 4] = 0;
+						alphaAccess[reg - 4] = 0;
 					}
 				}
-				open.all[CompiledTEVAlphaPool[i].output] = 0;
+				{
+					s32 output = CompiledTEVAlphaPool[i].output;
+					u8 *slot;
+
+					if (output < 4) {
+						slot = &alphaAccess[output];
+					} else {
+						slot = &colorAccess[output - 4];
+					}
+
+					*slot = 0;
+				}
 			}
 		}
 	}
-	for (i = 0; i < 4; ++i) {
-		if (open.banks.color[i] == 99) {
+	for (i = 0; i <= 3; ++i) {
+		if (colorAccess[i] == 99) {
 			remap[0] = i;
 			colors[i] = 2;
 			break;
@@ -538,8 +556,8 @@ static void FindOutputRegs(u8 first, u8 last, s32 remap[8], s32 *colors, s32 *al
 	if (i == 4) {
 		OSPanic("shaderExecute.c", 804, "Cannot find color output register");
 	}
-	for (i = 0; i < 4; ++i) {
-		if (open.banks.alpha[i] == 99) {
+	for (i = 0; i <= 3; ++i) {
+		if (alphaAccess[i] == 99) {
 			remap[4] = i + 4;
 			alphas[i] = 2;
 			break;
