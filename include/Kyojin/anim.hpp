@@ -3,25 +3,23 @@
 
 class Animator {
 public:
+	float mFrame;
+	float mSpeed;
+	int mAnim;
+	int mNumFrames;
+
 	Animator();
-	
-	void start(int p1, float p2);
-	void setAnim(int p1);
-	void play(int p1, float p2);
+	virtual void* getSeq(int) { return 0; }
+	virtual int getNumFrames(int) { return 0; }
+	virtual void update();
+	virtual void stop();
+	virtual void eventStart() {}
+	virtual void eventTick() {}
+	virtual void eventEnd() {}
 
-public:
-	float _0; // 0x0
-	float _4; // 0x4
-	int _8; // 0x8
-	int _C; // 0xC
-
-	virtual float getSeq() {return _0;} // 0x8
-	virtual int getNumFrames(int p1); // 0xC
-	virtual void update(); // 0x10
-	virtual void stop(); // 0x14
-	virtual void eventStart(); // 0x18
-	virtual void eventTick(); // 0x1C
-	virtual void eventEnd(); // 0x20
+	void start(int anim, float speed);
+	void play(int anim, float speed);
+	void setAnim(int anim);
 };
 
 #endif

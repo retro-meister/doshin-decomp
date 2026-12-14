@@ -341,7 +341,7 @@ config.libs = [
             Object(NonMatching, "Kyojin/cubegfx.cpp"),
             Object(NonMatching, "Kyojin/map.cpp"),
             Object(NonMatching, "Kyojin/dosh.cpp"),
-            Object(NonMatching, "Kyojin/anim.cpp"),
+            Object(Matching, "Kyojin/anim.cpp"),
             Object(NonMatching, "Kyojin/human.cpp"),
             Object(NonMatching, "Kyojin/biped.cpp"),
             Object(NonMatching, "Kyojin/water.cpp"),
