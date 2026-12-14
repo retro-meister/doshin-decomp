@@ -14,13 +14,13 @@
 #include "dolphin/os.h"
 #endif
 
+static u8 streamCallCnt = 0;
+static u8 streamCallDelay = 0;
 static STREAM_INFO streamInfo[64];
 static u32 nextPublicID = 0;
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
 static struct streamDefaults streamDefaults;
 #endif
-static u8 streamCallDelay = 0;
-static u8 streamCallCnt = 0;
 
 void streamInit() {
   s32 i;
@@ -37,7 +37,7 @@ void streamInit() {
 }
 
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
-static void SetHWMix(const STREAM_INFO* si) {
+static inline void SetHWMix(const STREAM_INFO* si) {
   hwSetVolume(si->voice, 0, si->vol * (1 / 127.f), (si->pan << 16), (si->span << 16),
               si->auxa * (1 / 127.f), si->auxb * (1 / 127.f));
 }
@@ -529,7 +529,7 @@ SND_STREAMID sndStreamAllocEx(u8 prio, void* buffer, u32 samples, u32 frq, u8 vo
     stid = GeneratePublicID();
     streamInfo[i].stid = stid;
     streamInfo[i].flags = flags;
-    bytes = sndStreamAllocLength(samples, flags);
+    bytes = (0, sndStreamAllocLength(samples, flags));
     streamInfo[i].buffer = (s16*)buffer;
     streamInfo[i].size = samples;
     streamInfo[i].bytes = bytes;
