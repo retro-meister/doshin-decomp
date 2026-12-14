@@ -17,9 +17,8 @@ Material Rain::mat;
 
 static inline unsigned int nextRandom(unsigned int& z, unsigned int& w)
 {
-	z = 36969 * (z & 65535) + (z >> 16);
-	w = 18000 * (w & 65535) + (w >> 16);
-	return (z << 16) + w;
+	return ((z = 36969 * (z & 65535) + (z >> 16)) << 16) +
+	       (w = 18000 * (w & 65535) + (w >> 16));
 }
 
 Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(this)
@@ -28,7 +27,9 @@ Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(th
 	town->_10++;
 	pos = position;
 	wait = 180;
-	vel = Vector3(1.0f, 0.0f, 1.0f);
+	vel.x = 1.0f;
+	vel.y = 0.0f;
+	vel.z = 1.0f;
 	viewDist = 3000.0f;
 	radius = 2000.0f;
 	flags |= 0x42;
@@ -40,7 +41,9 @@ Tornado::Tornado(Town* origin, Vector3& position) : Object('disT'), stateAnim(th
 	mat.flags = 0x12;
 	mat.type = 2;
 	lifetime = 0;
-	heading = (rand() & 4095) * 0.0015339807878856412;
+	char pad[8];
+	float angle = rand() & 4095;
+	heading = angle * 0.0015339807878856412;
 	scale = 10.0f;
 	damage = 0;
 	flags2 = 8;
@@ -90,13 +93,13 @@ void Tornado::s_doit()
 	int count = objMgr->findClosest(pos, reach, "****", nearby, 32);
 	for (int i = 0; i < count; i++) {
 		Object* other = nearby[i];
-		if (other->flags2 && other->viewDist < 10000.0f && !other->held && !other->isType("disT")) {
+		if (other->flags2 && !(other->viewDist >= 10000.0f) && !other->held && !other->isType("disT")) {
 			Vector3 offset = pos;
 			offset -= other->pos;
 			Vector3 force = offset;
 			force.y = 0.0f;
 			float distance = force.length();
-			if (distance < reach * 0.5f) {
+			if (distance < reach / 2.0f) {
 				float x = force.x;
 				force.x = -force.z;
 				force.y = 0.0f;
@@ -106,8 +109,8 @@ void Tornado::s_doit()
 				force.normalize();
 				force.scale(4.0f);
 			}
-			float strength = 1.0 - distance / reach;
 			force.y = -gravity * 3.0;
+			float strength = 1.0 - distance / reach;
 			if (offset.y < -reach) {
 				force.x = 0.0f;
 				force.z = 0.0f;
@@ -130,6 +133,7 @@ void Tornado::s_doit()
 	if (town) {
 		Vector3 steering(0.0f, 0.0f, 0.0f);
 		if (distFrom(town) > 100.0f) {
+			char padFrame[20];
 			Vector3 toTown = town->pos;
 			toTown -= pos;
 			toTown.normalize();
@@ -162,6 +166,7 @@ void Tornado::s_die()
 
 void Tornado::s_dead()
 {
+	char pad[8];
 	if (town) {
 		town->allGive(pos, 1);
 		town->_10--;
@@ -193,7 +198,9 @@ inline RainCloud::RainCloud() : Object('rain'), stateAnim(this)
 	radius = 2000.0f;
 	stateAnim.setState(&RainCloud::s_wait);
 	anim = &stateAnim;
-	animSpeed = 0.5 + (rand() & 255) * 0.001953125f;
+	float sample = rand() & 255;
+	sample *= 0.001953125f;
+	animSpeed = 0.5 + sample;
 	active = true;
 	sun->visible = true;
 }
@@ -262,8 +269,8 @@ void Rain::update()
 	pos.y = groundY;
 	if (pos.y <= water->level) {
 		if (!(rand() & 1)) {
-			unsigned int z = rand();
-			unsigned int w = z;
+			unsigned int w = rand();
+			unsigned int z = w;
 			Vector3 splash = pos;
 			splash.x += (int)(nextRandom(z, w) & 255) - 128;
 			splash.z += (int)(nextRandom(z, w) & 255) - 128;
@@ -275,14 +282,15 @@ void Rain::update()
 		}
 		pos.y = water->level;
 	}
-	unsigned int z = 0x12345678;
 	unsigned int w = 0x12345678;
+	unsigned int z = 0x12345678;
 	rand();
 	for (int i = 0; i < 10; i++) {
 		Vector3 cloudPos = pos;
 		cloudPos.x += (int)(nextRandom(z, w) & 255) - 128;
 		cloudPos.z += (int)(nextRandom(z, w) & 255) - 128;
-		cloudPos.y = pos.y + 200.0f;
+		cloudPos.y = pos.y;
+		cloudPos.y += 200.0f;
 		clouds[i]->moveTo(cloudPos);
 	}
 	if (groundY > 0.0f) {
@@ -324,6 +332,7 @@ void Rain::update()
 
 Volcano::Volcano(Vector3& position) : Object('disV')
 {
+	char pad[16];
 	viewDist = 10000.0f;
 	pos = position;
 	terrainColour = 0;
@@ -332,7 +341,10 @@ Volcano::Volcano(Vector3& position) : Object('disV')
 	eruptionTimer = buildup;
 	lifetime = 7200;
 	effectScale = 0.1f;
-	smoke[0] = smoke[1] = smoke[2] = smoke[3] = 0;
+	smoke[0] = 0;
+	smoke[1] = 0;
+	smoke[2] = 0;
+	smoke[3] = 0;
 	smokeMgr->add(pos, 30, 3);
 	sun->visible = true;
 	update();
@@ -418,6 +430,7 @@ void Volcano::update()
 				effectScale = 4.0f;
 			}
 		} else {
+			char padFrame[64];
 			Object* nearby[32];
 			int count = objMgr->findClosest(pos, 600.0f, "****", nearby, 32);
 			for (int i = 0; i < count; i++) {
@@ -474,7 +487,7 @@ Rock::Rock() : Object('rok1'), stateAnim(this)
 
 void Rock::initGfx(Gfx&)
 {
-	scale = 1.0f + (id & 255) * 0.015625f;
+	scale = 1.0f + (id & 255) / 64.0f;
 	yOffset = 25.0f * scale;
 	viewDist = 40.0f * scale;
 	setRadius(yOffset);
@@ -489,18 +502,19 @@ void Rock::update()
 			friction *= 2.0f;
 		}
 		Vector3 motion(vel.x, 0.0f, vel.z);
+		char padMotion[4];
 		float length = motion.length();
 		if (length > 0.001) {
+			Vector3 axis;
 			Vector3 direction = motion;
 			direction.normalize();
 			Vector3 up(0.0f, 1.0f, 0.0f);
-			Vector3 axis;
 			PSVECCrossProduct(&direction, &up, &axis);
 			Quaternion turn;
 			C_QUATRotAxisRad(&turn, &axis, -length * (0.04 / scale));
 			PSQUATMultiply(&turn, &rotation, &rotation);
 			if (onGround && (flags & 0x10) && pos.y > water->level && length > 5.0f && !(rand() & 15)) {
-				effMgr->add(10, pos, scale * 0.5f, 0);
+				effMgr->add(10, pos, scale / 2.0f, 0);
 			}
 		}
 		stateAnim.update();
@@ -548,14 +562,28 @@ void Rock::s_dead()
 
 void Rock::genMatrix()
 {
-	mtx.identity();
-	mtx.translate(pos.x, pos.y + yOffset, pos.z);
+	char padUpper[24];
+	Matrix trans;
 	Matrix orient;
+	Matrix tilt;
+	Matrix offset;
+	Matrix size;
+	char padLower[16];
+	mtx.identity();
+	float height = pos.y + yOffset;
+	PSMTXTrans(trans.m, pos.x, height, pos.z);
+	PSMTXConcat(mtx.m, trans.m, mtx.m);
 	PSMTXQuat(orient.m, &rotation);
 	PSMTXConcat(mtx.m, orient.m, mtx.m);
-	mtx.rotate('x', -1.5705f);
-	mtx.translate(0.0f, 0.0f, -yOffset);
-	mtx.scale(scale);
+	PSMTXRotRad(tilt.m, 'x', -1.5705f);
+	PSMTXConcat(mtx.m, tilt.m, mtx.m);
+	float shiftZ = -yOffset;
+	float shiftY = 0.0f;
+	float shiftX = shiftY;
+	PSMTXTrans(offset.m, shiftX, shiftY, shiftZ);
+	PSMTXConcat(mtx.m, offset.m, mtx.m);
+	PSMTXScale(size.m, scale, scale, scale);
+	PSMTXConcat(mtx.m, size.m, mtx.m);
 }
 
 Fire::Fire(Vector3& position, Town* town) : Object('disF')
@@ -608,7 +636,8 @@ void Fire::update()
 		lightMgr->addLight(&light);
 		if (isEvery(1)) {
 			Object* nearby[32];
-			int count = objMgr->findClosest(pos, 300.0f, "****", nearby, 32);
+			float reach = 300.0f;
+			int count = objMgr->findClosest(pos, reach, "****", nearby, 32);
 			for (int i = 0; i < count; i++) {
 				if (!nearby[i]->held) {
 					nearby[i]->procEvent(3);
