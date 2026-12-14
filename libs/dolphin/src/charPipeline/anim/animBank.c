@@ -72,9 +72,9 @@ void ANIMGet(ANIMBank **bank, char *name)
 
 	ANIMSequence *sequences;
 	ANIMTrack *tracks;
-	Ptr record;
-	u32 i;
 	ANIMKeyFrame *frames;
+	u32 i;
+	Ptr record;
 
 	if (loaded->version != 0x7B7960) {
 		_error("ANIMGet: Incompatible version number");
