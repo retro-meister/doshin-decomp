@@ -34,5 +34,6 @@ struct StreamError {
 };
 
 struct NoSpaceError : public StreamError {};
+struct CorruptError : public StreamError {};
 
 #endif
