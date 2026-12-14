@@ -15,7 +15,8 @@ public:
 	float bottom;
 	float left;
 	float right;
-	int pad80[6];
+	Vector3 pos;
+	Vector3 target;
 
 	void setOrtho(float t, float b, float l, float r)
 	{

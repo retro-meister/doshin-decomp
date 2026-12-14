@@ -3,6 +3,14 @@
 
 class Colour {
 public:
+	Colour() {}
+	Colour(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha)
+	{
+		r = red;
+		g = green;
+		b = blue;
+		a = alpha;
+	}
 	void set(unsigned int red, unsigned int green, unsigned int blue, unsigned int alpha)
 	{
 		r = red;

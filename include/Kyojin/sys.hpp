@@ -57,6 +57,8 @@ public:
 	virtual TxtStream* getLog(int) = 0;
 	virtual void mountCards(bool);
 	virtual Controller* getController(int);
+
+	int frame;
 };
 
 extern Sys* sys;

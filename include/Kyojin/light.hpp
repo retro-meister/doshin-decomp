@@ -3,6 +3,7 @@
 
 #include "Kyojin/colour.hpp"
 #include "Kyojin/matrix.hpp"
+#include "Kyojin/node.hpp"
 
 class Light {
 public:
@@ -18,7 +19,7 @@ public:
 	int pad64[4];
 };
 
-class LightMgr {
+class LightMgr : public Node {
 public:
 	Light* getClosest(Vector3&);
 };

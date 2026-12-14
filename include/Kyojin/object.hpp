@@ -31,8 +31,12 @@ public:
 	Vector3 pos;
 	char pad78[0x34];
 	float dist;
-	char padB0[0x48];
+	char padB0[0x8];
+	float radius;
+	char padBC[0x3C];
 	int flags;
+	char padFC[0x10];
+	int lodIdx;
 };
 
 #endif
