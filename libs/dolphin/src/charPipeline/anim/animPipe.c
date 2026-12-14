@@ -471,25 +471,36 @@ static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame 
 	CTRLSetQuat(state->control, value.x, value.y, value.z, value.w);
 }
 
-#pragma dont_inline on
+static inline void DoMatrixAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
+{
+	f32 scale;
+	u32 i;
+
+	scale = 1.0f / (1 << (state->track->quantization & 15));
+	for (i = 0; i < 12; ++i) {
+		((f32 *)first->value)[i] *= scale;
+	}
+	CTRLSetMatrix(state->control, (MtxPtr)first->value);
+}
+
+static inline void Ticktime(ANIMState *state)
+{
+	state->time += state->speed;
+	if (state->time > state->track->duration) {
+		state->time -= state->track->duration;
+	}
+}
+
 void ANIMTick(ANIMState *state)
 {
 	ANIMKeyFrame *current, *next;
-	u32 i;
-	f32 scale;
 
 	if (state == NULL) {
 		return;
 	}
 	ANIMGetKeyFrameFromTrack(state->track, state->time, &current, &next);
 	if (state->track->type & ANIM_MATRIX) {
-		ANIMKeyFrame *matrixFrame = current;
-
-		scale = 1.0f / (1 << (state->track->quantization & 15));
-		for (i = 0; i < 12; ++i) {
-			((f32 *)current->value)[i] *= scale;
-		}
-		CTRLSetMatrix(state->control, (MtxPtr)matrixFrame->value);
+		DoMatrixAnimation(state, current, next);
 		return;
 	}
 	if (state->track->type & ANIM_SCALE) {
@@ -503,13 +514,8 @@ void ANIMTick(ANIMState *state)
 	if (state->track->type & ANIM_TRANSLATION) {
 		DoTranslationAnimation(state, current, next);
 	}
-	state->time += state->speed;
-	if (state->time > state->track->duration) {
-		state->time -= state->track->duration;
-	}
+	Ticktime(state);
 }
-
-#pragma dont_inline reset
 
 void ANIMSetSpeed(ANIMState *state, f32 speed)
 {
