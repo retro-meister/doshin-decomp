@@ -227,7 +227,9 @@ void OSResetSystem(int reset, unsigned long resetCode, int forceMenu)
 	memset(OSPhysicalToCached(0xF4), 0, 0xF8 - 0xF4);
 	memset(OSPhysicalToCached(0x3000), 0, 0xC0);
 	memset(OSPhysicalToCached(0x30C8), 0, 0xD4 - 0xC8);
+#ifdef VERSION_PAL
 	memset(&OS_REBOOT_BOOL, 0, 1);
+#endif
 	__PADDisableRecalibration(padThing);
 }
 

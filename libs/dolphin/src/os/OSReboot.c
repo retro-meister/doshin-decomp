@@ -87,7 +87,11 @@ void __OSReboot(u32 resetCode, u32 bootDol)
 
 	OSDisableInterrupts();
 
+#ifdef VERSION_PAL
 	UNK_817FFFFC      = 0;
+#else
+	UNK_817FFFFC      = resetCode;
+#endif
 	UNK_817FFFF8      = 0;
 	OS_REBOOT_BOOL    = TRUE;
 	BOOT_REGION_START = SaveStart;

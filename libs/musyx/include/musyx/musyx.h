@@ -151,7 +151,9 @@ typedef struct SND_CROSSFADE {
 bool sndPushGroup(void* prj_data, SND_GROUPID gid, void* samples, void* sampdir, void* pool);
 bool sndPopGroup(void);
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void sndSetSampleDataUploadCallback(void* (*callback)(u32 offset, u32 bytes), u32 chunkSize);
+#endif
 
 typedef struct SND_HOOKS {
   void* (*malloc)(size_t addr);
@@ -176,9 +178,11 @@ void sndSetHooksEx(SND_HOOKS_EX* hooks);
 
 #define SND_FLAGS_DEFAULT 0x00000000
 #define SND_FLAGS_DEFAULT_STUDIO_DPL2 0x00000001 // Use DPL2 encoding for default studio
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 #define SND_FLAGS_EMITTERGROUPSUSEMAXVOICES                                                        \
   0x00000002 // define this to enable usage of max. voices from FX table for
              // emitter group start management
+#endif
 
 // Platform dependend flags : PC
 
@@ -388,6 +392,7 @@ u32 sndStreamCallbackFrq(u32 msTime);
 
 // --------------------------------------------------------
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 #define SND_VIRTUALSAMPLE_DEFAULT 0x00000000
 
 bool sndVirtualSampleAllocateBuffers(u8 numInstances, u32 numSamples, u32 flags);
@@ -436,6 +441,7 @@ void sndVirtualSampleEndPlayback(SND_INSTID instID, bool sampleEndedNormally
                                  u32 numLastGoodSamples
 #endif
 );
+#endif
 
 #define SND_AUX_BLOCKSIZE 160 // Size of block passed to the AUX FX hanler (in samples)
 
@@ -757,7 +763,9 @@ typedef struct SND_EMITTER {
 
   u8 studio;
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u8 maxVoices; // Max. voices of the assigned FX
+#endif
 
   u16 VolLevelCnt; // Used during continous emitter allocation process
   f32 fade;        // Used to fade-in of continous emitters
@@ -793,9 +801,11 @@ typedef struct SND_EMITTER {
 #define SND_EMITTER_HARDSTART                                                                      \
   0x00000020 // By default continous emitters are quickly faded in at startup to
              // avoid pop sounds at restart. This disables this behavior
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 #define SND_EMITTER_NOSILENTSTART                                                                  \
   0x00000040 // Do not start emitter if the volume would be zero (it will be
              // removed from the active list in this case)
+#endif
 
 typedef void* (*SND_S3D_OCCLUSION_CALLBACK)(SND_EMITTER* emitter, const SND_FVECTOR* listenerPos,
                                             const SND_FVECTOR* listenerHeading,
@@ -853,6 +863,7 @@ bool sndAddListener(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FV
                     const SND_LISTENER_EXPARAMETER* exPara
 #endif
 );
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 bool sndAddListenerEx(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FVECTOR* heading,
                       SND_FVECTOR* up, f32 front_sur, f32 back_sur, f32 soundSpeed,
                       f32 volPosOffset, u32 flags, u8 vol,
@@ -862,6 +873,7 @@ bool sndAddListenerEx(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_
                       const SND_LISTENER_EXPARAMETER* exPara
 #endif
 );
+#endif
 bool sndUpdateListener(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FVECTOR* heading,
                        SND_FVECTOR* up, u8 vol, SND_ROOM* room);
 bool sndRemoveListener(SND_LISTENER* li);

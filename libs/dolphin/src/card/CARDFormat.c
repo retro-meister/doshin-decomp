@@ -5,6 +5,10 @@
 #include "../os/__os.h"
 #include "__card.h"
 
+#ifdef VERSION_JP
+#define formatStep mountStep
+#endif
+
 // functions
 static void FormatCallback(s32 chan, s32 result);
 

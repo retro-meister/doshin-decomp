@@ -83,15 +83,22 @@ void hwRemoveSample(void* header, void* data
                     ARAMInfo* aramInfo
 #endif
 );
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 u32 hwGetVirtualSampleState(u32 voice);
 bool hwVoiceInStartup(u32 v);
+#endif
+#if MUSY_VERSION < MUSY_VERSION_CHECK(1, 5, 2)
+void hwRelease(u32 v);
+#endif
 void hwBreak(s32 vid);
 u32 hwGetPos(u32 v);
 void hwInitSampleMem(u32 baseAddr, u32 length);
 void hwExitSampleMem();
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 void hwSetVirtualSampleLoopBuffer(u32 voice, void* addr, u32 len);
 u16 hwGetSampleID(u32 voice);
 u8 hwGetSampleType(u32 voice);
+#endif
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
 void* hwGetSampleExtraData(u32 voice);
 #endif
@@ -99,7 +106,9 @@ void hwChangeStudioMix(u8 studio, u32 isMaster);
 void hwSetStreamLoopPS(u32 voice, u8 ps);
 void hwFlushStream(void* base, u32 offset, u32 bytes, u8 hwStreamHandle, void (*callback)(size_t),
                    u32 user);
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void hwSetSaveSampleCallback(ARAMUploadCallback callback, unsigned long chunckSize);
+#endif
 void hwSyncSampleMem();
 void hwSetAUXProcessingCallbacks(u8 studio, SND_AUX_CALLBACK auxA, void* userA,
                                  SND_AUX_CALLBACK auxB, void* userB);
@@ -129,7 +138,9 @@ void hwSetAUXProcessingCallbacks(u8 studio, SND_AUX_CALLBACK auxA, void* userA,
                                  SND_AUX_CALLBACK auxB, void* userB);
 u8 hwInitStream(u32 len);
 u8 hwGetTimeOffset();
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 u32 hwGetVirtualSampleID(u32 v);
+#endif
 void hwIRQEnterCritical();
 void hwIRQLeaveCritical();
 void hwSetADSR(u32 v, void* _adsr, u8 mode);
@@ -160,7 +171,9 @@ unsigned long aramGetZeroBuffer();
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
 u32 aramGetAvailableBytes(ARAMInfo* ai);
 #endif
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void aramSetUploadCallback(ARAMUploadCallback callback, u32 chunckSize);
+#endif
 void aramSyncTransferQueue();
 #elif MUSY_TARGET == MUSY_TARGET_PC
   void aramInit(unsigned long length);

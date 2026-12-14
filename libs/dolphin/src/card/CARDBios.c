@@ -579,6 +579,21 @@ s32 CARDFreeBlocks(s32 chan, s32* byteNotUsed, s32* filesNotUsed)
 	return __CARDPutControlBlock(card, CARD_RESULT_READY);
 }
 
+#ifdef VERSION_JP
+s32 CARDGetSectorSize(s32 chan, u32* size)
+{
+	CARDControl* card;
+	s32 result;
+
+	result = __CARDGetControlBlock(chan, &card);
+	if (result < CARD_RESULT_READY) {
+		return result;
+	}
+	*size = card->sectorSize;
+	return __CARDPutControlBlock(card, CARD_RESULT_READY);
+}
+#endif
+
 s32 __CARDSync(s32 chan)
 {
 	CARDControl* block;

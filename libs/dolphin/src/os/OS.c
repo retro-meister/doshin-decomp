@@ -70,13 +70,17 @@ static BOOL AreWeInitialized;
 typedef void (*OSExceptionHandler)(u8, struct OSContext*);
 static OSExceptionHandler* OSExceptionTable;
 
+#ifdef VERSION_PAL
 static void* __OSSavedRegionEnd;
 static void* __OSSavedRegionStart;
-static BOOL __OSInIPL;
+#endif
 OSTime __OSStartTime;
+BOOL __OSInIPL;
 
+#ifdef VERSION_PAL
 static DVDDriveInfo DriveInfo __attribute__((aligned(0x20)));
 static DVDCommandBlock DriveBlock;
+#endif
 
 // functions
 static asm void __OSInitFPRs(void);
@@ -184,9 +188,15 @@ volatile u16 __OSDeviceCode AT_ADDRESS(0x800030E6);
 
 static void ClearArena()
 {
+#ifdef VERSION_JP
+	void* __OSSavedRegionStart;
+	void* __OSSavedRegionEnd;
+#endif
 	if (OSGetResetCode() != -0x80000000) {
+#ifdef VERSION_PAL
 		__OSSavedRegionStart = NULL;
 		__OSSavedRegionEnd   = NULL;
+#endif
 		memset(OSGetArenaLo(), 0, (u8*)OSGetArenaHi() - (u8*)OSGetArenaLo());
 		return;
 	}
@@ -216,6 +226,7 @@ static void ClearArena()
 	}
 }
 
+#ifdef VERSION_PAL
 static void InquiryCallback(s32 result, struct DVDCommandBlock* block)
 {
 	switch (block->state) {
@@ -227,6 +238,7 @@ static void InquiryCallback(s32 result, struct DVDCommandBlock* block)
 		break;
 	}
 }
+#endif
 
 void OSInit()
 {
@@ -239,10 +251,15 @@ void OSInit()
 	AreWeInitialized = 1;
 	__OSStartTime    = __OSGetSystemTime();
 	OSDisableInterrupts();
+#ifdef VERSION_PAL
 	PPCDisableSpeculation();
 	PPCSetFpNonIEEEMode();
 	BootInfo              = (struct OSBootInfo_s*)OSPhysicalToCached(0);
 	BI2DebugFlag          = NULL;
+#else
+	BI2DebugFlag = NULL;
+	BootInfo     = (struct OSBootInfo_s*)OSPhysicalToCached(0);
+#endif
 	__DVDLongFileNameFlag = 0;
 	bi2DebugInfo          = (BI2Debug*)*(BI2Debug**)OS_BI2_DEBUG_ADDRESS;
 	if (bi2DebugInfo != NULL) {
@@ -287,8 +304,13 @@ void OSInit()
 		__OSInitMemoryProtection();
 	}
 
+#ifdef VERSION_PAL
 	OSReport("\nDolphin OS $Revision: 52 $.\n");
 	OSReport("Kernel built : %s %s\n", "Apr 16 2002", "02:09:06");
+#else
+	OSReport("\nDolphin OS $Revision: 49 $.\n");
+	OSReport("Kernel built : %s %s\n", "Dec 17 2001", "18:46:45");
+#endif
 
 	OSReport("Console Type : ");
 
@@ -327,11 +349,13 @@ void OSInit()
 	}
 	ClearArena();
 	OSEnableInterrupts();
+#ifdef VERSION_PAL
 	if (__OSInIPL == 0) {
 		DVDInit();
 		DCInvalidateRange(&DriveInfo, 0x20);
 		DVDInquiryAsync(&DriveBlock, &DriveInfo, InquiryCallback);
 	}
+#endif
 }
 
 static u32 __OSExceptionLocations[] = {

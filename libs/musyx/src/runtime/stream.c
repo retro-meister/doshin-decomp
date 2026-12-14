@@ -50,7 +50,9 @@ void streamHandle() {
   SAMPLE_INFO newsmp; // r1+0x8
   STREAM_INFO* si;    // r31
   float f;            // f31
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u32 v;
+#endif
 
   if (streamCallCnt != 0) {
     --streamCallCnt;
@@ -90,8 +92,12 @@ void streamHandle() {
 #endif
         break;
       }
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
       v = si->voice;
       hwInitSamplePlayback(v, -1, &newsmp, 1, -1, synthVoice[v].id, 1, 1);
+#else
+      hwInitSamplePlayback(si->voice, -1, &newsmp, 1, -1, -1, 1, 1);
+#endif
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
       if (si->lpfEnable == 0) {
         hwSetFilter(si->voice, 0, 0, 0);
@@ -449,12 +455,21 @@ void sndStreamARAMUpdate(u32 stid, u32 off1, u32 len1, u32 off2, u32 len2) {
 }
 
 static void CheckOutputMode(u8* pan, u8* span) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   if (synthFlags & 1) {
     *pan = 64;
     *span = 0;
   } else if (!(synthFlags & 2)) {
     *span = 0;
   }
+#else
+  if (synthIsMono) {
+    *pan = 64;
+    *span = 0;
+  } else if (!synthHasSurround) {
+    *span = 0;
+  }
+#endif
 }
 
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
@@ -865,7 +880,13 @@ void sndStreamDeactivate(u32 stid) {
   i = GetPrivateIndex(stid);
   if (i != -1) {
     if (streamInfo[i].state == 1 || streamInfo[i].state == 2) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
       voiceUnblock(streamInfo[i].voice);
+#else
+      if (streamInfo[i].state == 2) {
+        voiceUnblock(streamInfo[i].voice);
+      }
+#endif
       streamInfo[i].state = 3;
     }
 

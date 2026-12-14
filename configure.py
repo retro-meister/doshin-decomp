@@ -300,7 +300,6 @@ def DolphinLib(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
     }
 
 
-# mtx and thp were not
 def DolphinLibUnpatched(lib_name: str, objects: List[Object]) -> Dict[str, Any]:
     return {
         "lib": lib_name,
@@ -325,6 +324,14 @@ def MatchingFor(*versions):
 def LibObject(completed: bool, name: str, lib: str, source: str, **options: Any) -> Object:
     return Object(completed, name, src_dir=f"libs/{lib}/src", source=source, **options)
 
+
+MtxLib = DolphinLib if config.version == "GKDJ01" else DolphinLibUnpatched
+
+musyx_version_flags = [
+    "-DMUSY_VERSION_MAJOR=1",
+    "-DMUSY_VERSION_MINOR=5",
+    "-DMUSY_VERSION_PATCH=1" if config.version == "GKDJ01" else "-DMUSY_VERSION_PATCH=3",
+]
 
 config.warn_missing_config = True
 config.warn_missing_source = False
@@ -366,9 +373,7 @@ config.libs = [
             Object(Matching, "Kyojin/sound.cpp", extra_cflags=[
                 "-i libs/musyx/include",
                 "-DMUSY_TARGET=1",
-                "-DMUSY_VERSION_MAJOR=1",
-                "-DMUSY_VERSION_MINOR=5",
-                "-DMUSY_VERSION_PATCH=3",
+                *musyx_version_flags,
             ]),
             Object(Matching, "Kyojin/overlay.cpp"),
             Object(MatchingFor("GKDP01"), "Kyojin/titles.cpp"),
@@ -453,7 +458,7 @@ config.libs = [
             LibObject(Matching, "MSL_C/mem_funcs.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/mem_funcs.c"),
             LibObject(Matching, "MSL_C/misc_io.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/misc_io.c"),
             LibObject(Matching, "MSL_C/locale.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/locale.c"),
-            LibObject(MatchingFor("GKDP01"), "MSL_C/printf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/printf.c"),
+            LibObject(Matching, "MSL_C/printf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/printf.c"),
             LibObject(Matching, "MSL_C/rand.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/rand.c"),
             LibObject(Matching, "MSL_C/scanf.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/scanf.c"),
             LibObject(Matching, "MSL_C/signal.c", "PowerPC_EABI_Support", "Msl/MSL_C/MSL_Common/signal.c"),
@@ -482,46 +487,44 @@ config.libs = [
     },
     {
         "lib": "musyx",
-        "mw_version": "GC/1.2.5n",
+        "mw_version": "GC/1.2.5" if config.version == "GKDJ01" else "GC/1.2.5n",
         "cflags": [
             *cflags_dolphin,
             "-i libs/musyx/include",
             "-Cpp_exceptions on",
-            "-DMUSY_VERSION_MAJOR=1",
-            "-DMUSY_VERSION_MINOR=5",
-            "-DMUSY_VERSION_PATCH=3",
+            *musyx_version_flags,
         ],
         "progress_category": "lib",
         "objects": [
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/seq.c", "musyx", "runtime/seq.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/synth.c", "musyx", "runtime/synth.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/seq_api.c", "musyx", "runtime/seq_api.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/snd_synthapi.c", "musyx", "runtime/snd_synthapi.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/stream.c", "musyx", "runtime/stream.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/synthdata.c", "musyx", "runtime/synthdata.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/synthmacros.c", "musyx", "runtime/synthmacros.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/synthvoice.c", "musyx", "runtime/synthvoice.c"),
+            LibObject(Matching, "musyx/runtime/seq.c", "musyx", "runtime/seq.c"),
+            LibObject(Matching, "musyx/runtime/synth.c", "musyx", "runtime/synth.c"),
+            LibObject(Matching, "musyx/runtime/seq_api.c", "musyx", "runtime/seq_api.c"),
+            LibObject(Matching, "musyx/runtime/snd_synthapi.c", "musyx", "runtime/snd_synthapi.c"),
+            LibObject(Matching, "musyx/runtime/stream.c", "musyx", "runtime/stream.c"),
+            LibObject(Matching, "musyx/runtime/synthdata.c", "musyx", "runtime/synthdata.c"),
+            LibObject(Matching, "musyx/runtime/synthmacros.c", "musyx", "runtime/synthmacros.c"),
+            LibObject(Matching, "musyx/runtime/synthvoice.c", "musyx", "runtime/synthvoice.c"),
             LibObject(Matching, "musyx/runtime/synth_ac.c", "musyx", "runtime/synth_ac.c"),
             LibObject(Matching, "musyx/runtime/synth_dbtab.c", "musyx", "runtime/synth_dbtab.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/synth_adsr.c", "musyx", "runtime/synth_adsr.c"),
+            LibObject(Matching, "musyx/runtime/synth_adsr.c", "musyx", "runtime/synth_adsr.c"),
             LibObject(MatchingFor("GKDP01"), "musyx/runtime/synth_vsamples.c", "musyx", "runtime/synth_vsamples.c"),
             LibObject(Matching, "musyx/runtime/s_data.c", "musyx", "runtime/s_data.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/hw_dspctrl.c", "musyx", "runtime/hw_dspctrl.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/hw_volconv.c", "musyx", "runtime/hw_volconv.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/snd3d.c", "musyx", "runtime/snd3d.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/snd_init.c", "musyx", "runtime/snd_init.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/snd_math.c", "musyx", "runtime/snd_math.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/snd_midictrl.c", "musyx", "runtime/snd_midictrl.c"),
+            LibObject(Matching, "musyx/runtime/hw_dspctrl.c", "musyx", "runtime/hw_dspctrl.c"),
+            LibObject(Matching, "musyx/runtime/hw_volconv.c", "musyx", "runtime/hw_volconv.c"),
+            LibObject(Matching, "musyx/runtime/snd3d.c", "musyx", "runtime/snd3d.c"),
+            LibObject(Matching, "musyx/runtime/snd_init.c", "musyx", "runtime/snd_init.c"),
+            LibObject(Matching, "musyx/runtime/snd_math.c", "musyx", "runtime/snd_math.c"),
+            LibObject(Matching, "musyx/runtime/snd_midictrl.c", "musyx", "runtime/snd_midictrl.c"),
             LibObject(Matching, "musyx/runtime/snd_service.c", "musyx", "runtime/snd_service.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/hardware.c", "musyx", "runtime/hardware.c"),
+            LibObject(Matching, "musyx/runtime/hardware.c", "musyx", "runtime/hardware.c"),
             LibObject(Matching, "musyx/runtime/dsp_import.c", "musyx", "runtime/dsp_import.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/hw_aramdma.c", "musyx", "runtime/hw_aramdma.c"),
-            LibObject(MatchingFor("GKDP01"), "musyx/runtime/hw_dolphin.c", "musyx", "runtime/hw_dolphin.c"),
+            LibObject(Matching, "musyx/runtime/hw_aramdma.c", "musyx", "runtime/hw_aramdma.c"),
+            LibObject(Matching, "musyx/runtime/hw_dolphin.c", "musyx", "runtime/hw_dolphin.c"),
             LibObject(Matching, "musyx/runtime/hw_memory.c", "musyx", "runtime/hw_memory.c"),
         ],
     },
     DolphinLibUnpatched("thp", [
-        LibObject(MatchingFor("GKDP01"), "dolphin/thp/THPDec.c", "dolphin", "thp/THPDec.c"),
+        LibObject(Matching, "dolphin/thp/THPDec.c", "dolphin", "thp/THPDec.c"),
         LibObject(Matching, "dolphin/thp/THPAudio.c", "dolphin", "thp/THPAudio.c"),
     ]),
     DolphinLib("vi", [
@@ -538,14 +541,14 @@ config.libs = [
         LibObject(Matching, "dolphin/base/PPCArch.c", "dolphin", "base/PPCArch.c"),
     ]),
     DolphinLib("card", [
-        LibObject(MatchingFor("GKDP01"), "dolphin/card/CARDBios.c", "dolphin", "card/CARDBios.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/card/CARDUnlock.c", "dolphin", "card/CARDUnlock.c"),
+        LibObject(Matching, "dolphin/card/CARDBios.c", "dolphin", "card/CARDBios.c"),
+        LibObject(Matching, "dolphin/card/CARDUnlock.c", "dolphin", "card/CARDUnlock.c"),
         LibObject(Matching, "dolphin/card/CARDRdwr.c", "dolphin", "card/CARDRdwr.c"),
         LibObject(Matching, "dolphin/card/CARDBlock.c", "dolphin", "card/CARDBlock.c"),
         LibObject(Matching, "dolphin/card/CARDDir.c", "dolphin", "card/CARDDir.c"),
         LibObject(Matching, "dolphin/card/CARDCheck.c", "dolphin", "card/CARDCheck.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/card/CARDFormat.c", "dolphin", "card/CARDFormat.c"),
+        LibObject(Matching, "dolphin/card/CARDMount.c", "dolphin", "card/CARDMount.c"),
+        LibObject(Matching, "dolphin/card/CARDFormat.c", "dolphin", "card/CARDFormat.c"),
         LibObject(Matching, "dolphin/card/CARDOpen.c", "dolphin", "card/CARDOpen.c"),
         LibObject(Matching, "dolphin/card/CARDCreate.c", "dolphin", "card/CARDCreate.c"),
         LibObject(Matching, "dolphin/card/CARDRead.c", "dolphin", "card/CARDRead.c"),
@@ -566,7 +569,7 @@ config.libs = [
     DolphinLib("dvd", [
         LibObject(Matching, "dolphin/dvd/dvdlow.c", "dolphin", "dvd/dvdlow.c"),
         LibObject(Matching, "dolphin/dvd/dvdfs.c", "dolphin", "dvd/dvdfs.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/dvd/dvd.c", "dolphin", "dvd/dvd.c"),
+        LibObject(Matching, "dolphin/dvd/dvd.c", "dolphin", "dvd/dvd.c"),
         LibObject(Matching, "dolphin/dvd/dvdqueue.c", "dolphin", "dvd/dvdqueue.c"),
         LibObject(Matching, "dolphin/dvd/dvderror.c", "dolphin", "dvd/dvderror.c"),
         LibObject(Matching, "dolphin/dvd/fstload.c", "dolphin", "dvd/fstload.c"),
@@ -590,10 +593,10 @@ config.libs = [
         LibObject(Matching, "dolphin/gx/GXPerf.c", "dolphin", "gx/GXPerf.c"),
     ]),
     DolphinLib("hio", [
-        LibObject(MatchingFor("GKDP01"), "dolphin/hio/hio.c", "dolphin", "hio/hio.c"),
+        LibObject(Matching, "dolphin/hio/hio.c", "dolphin", "hio/hio.c"),
     ]),
-    DolphinLibUnpatched("mtx", [
-        LibObject(MatchingFor("GKDP01"), "dolphin/mtx/mtx.c", "dolphin", "mtx/mtx.c"),
+    MtxLib("mtx", [
+        LibObject(Matching, "dolphin/mtx/mtx.c", "dolphin", "mtx/mtx.c"),
         LibObject(Matching, "dolphin/mtx/mtxvec.c", "dolphin", "mtx/mtxvec.c"),
         LibObject(Matching, "dolphin/mtx/mtx44.c", "dolphin", "mtx/mtx44.c"),
         LibObject(Matching, "dolphin/mtx/vec.c", "dolphin", "mtx/vec.c"),
@@ -601,7 +604,7 @@ config.libs = [
         LibObject(Matching, "dolphin/mtx/psmtx.c", "dolphin", "mtx/psmtx.c"),
     ]),
     DolphinLib("os", [
-        LibObject(MatchingFor("GKDP01"), "dolphin/os/OS.c", "dolphin", "os/OS.c"),
+        LibObject(Matching, "dolphin/os/OS.c", "dolphin", "os/OS.c"),
         LibObject(Matching, "dolphin/os/OSAlarm.c", "dolphin", "os/OSAlarm.c"),
         LibObject(Matching, "dolphin/os/OSAlloc.c", "dolphin", "os/OSAlloc.c"),
         LibObject(Matching, "dolphin/os/OSArena.c", "dolphin", "os/OSArena.c"),
@@ -610,19 +613,19 @@ config.libs = [
         LibObject(Matching, "dolphin/os/OSContext.c", "dolphin", "os/OSContext.c"),
         LibObject(Matching, "dolphin/os/OSError.c", "dolphin", "os/OSError.c"),
         LibObject(Matching, "dolphin/os/OSFont.c", "dolphin", "os/OSFont.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/os/OSInterrupt.c", "dolphin", "os/OSInterrupt.c"),
+        LibObject(Matching, "dolphin/os/OSInterrupt.c", "dolphin", "os/OSInterrupt.c"),
         LibObject(Matching, "dolphin/os/OSLink.c", "dolphin", "os/OSLink.c"),
         LibObject(Matching, "dolphin/os/OSMemory.c", "dolphin", "os/OSMemory.c"),
         LibObject(Matching, "dolphin/os/OSMutex.c", "dolphin", "os/OSMutex.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/os/OSReboot.c", "dolphin", "os/OSReboot.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/os/OSReset.c", "dolphin", "os/OSReset.c"),
+        LibObject(Matching, "dolphin/os/OSReboot.c", "dolphin", "os/OSReboot.c"),
+        LibObject(Matching, "dolphin/os/OSReset.c", "dolphin", "os/OSReset.c"),
         LibObject(Matching, "dolphin/os/OSResetSW.c", "dolphin", "os/OSResetSW.c"),
         LibObject(Matching, "dolphin/os/OSRtc.c", "dolphin", "os/OSRtc.c"),
         LibObject(Matching, "dolphin/os/OSStopwatch.c", "dolphin", "os/OSStopwatch.c"),
         LibObject(Matching, "dolphin/os/OSSync.c", "dolphin", "os/OSSync.c"),
         LibObject(Matching, "dolphin/os/OSThread.c", "dolphin", "os/OSThread.c"),
         LibObject(Matching, "dolphin/os/OSTime.c", "dolphin", "os/OSTime.c"),
-        LibObject(MatchingFor("GKDP01"), "dolphin/os/__start.c", "dolphin", "os/__start.c"),
+        LibObject(Matching, "dolphin/os/__start.c", "dolphin", "os/__start.c"),
         LibObject(Matching, "dolphin/os/__ppc_eabi_init.cpp", "dolphin", "os/__ppc_eabi_init.cpp"),
     ]),
     DolphinLib("pad", [
@@ -680,7 +683,7 @@ config.libs = [
             LibObject(Matching, "libjpeg/jcmaster.c", "libjpeg", "jcmaster.c"),
             LibObject(Matching, "libjpeg/jcomapi.c", "libjpeg", "jcomapi.c"),
             LibObject(Matching, "libjpeg/jcparam.c", "libjpeg", "jcparam.c"),
-            LibObject(MatchingFor("GKDP01"), "libjpeg/jcphuff.c", "libjpeg", "jcphuff.c"),
+            LibObject(Matching, "libjpeg/jcphuff.c", "libjpeg", "jcphuff.c"),
             LibObject(Matching, "libjpeg/jcprepct.c", "libjpeg", "jcprepct.c"),
             LibObject(Matching, "libjpeg/jcsample.c", "libjpeg", "jcsample.c"),
             LibObject(Matching, "libjpeg/jdapimin.c", "libjpeg", "jdapimin.c"),
@@ -730,7 +733,7 @@ config.libs = [
         LibObject(Matching, "dolphin/odenotstub/odenotstub.c", "dolphin", "odenotstub/odenotstub.c"),
     ]),
     DolphinLib("exi", [
-        LibObject(MatchingFor("GKDP01"), "dolphin/exi/EXIBios.c", "dolphin", "exi/EXIBios.c"),
+        LibObject(Matching, "dolphin/exi/EXIBios.c", "dolphin", "exi/EXIBios.c"),
         LibObject(Matching, "dolphin/exi/EXIUart.c", "dolphin", "exi/EXIUart.c"),
     ]),
     DolphinLib("si", [

@@ -232,9 +232,11 @@ static void InsertFXTab(unsigned short gid, FX_DATA* fd) { dataInsertFX(gid, fd-
 
 static void RemoveFXTab(unsigned short gid) { dataRemoveFX(gid); }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void sndSetSampleDataUploadCallback(void* (*callback)(u32, u32), u32 chunckSize) {
   hwSetSaveSampleCallback(callback, chunckSize);
 }
+#endif
 
 bool sndPushGroup(void* prj_data, u16 gid, void* samples, void* sdir, void* pool) {
   GROUP_DATA* g; // r31

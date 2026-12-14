@@ -15,7 +15,9 @@ static SND_DOOR* s3dDoorRoot;
 static u32 snd_used_studios;
 static u8 snd_base_studio;
 static u8 snd_max_studios;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 static u8 s3dUseMaxVoices;
+#endif
 
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
 static void UpdateRoomDistances() {
@@ -383,20 +385,27 @@ typedef struct START_GROUP {
   unsigned long id;          // offset 0x0, size 0x4
   struct START_LIST* list;   // offset 0x4, size 0x4
   struct RUN_LIST* running;  // offset 0x8, size 0x4
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   unsigned short numRunning; // offset 0xC, size 0x2
+#endif
 } START_GROUP;
 
 static SND_EMITTER tmp_em;
-static START_GROUP startGroup[64]; // size: 0x400
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
+#define START_GROUP_SIZE 64
+#else
+#define START_GROUP_SIZE 32
+#endif
+static START_GROUP startGroup[START_GROUP_SIZE];
 
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0) //
-#define RUN_LIST_SIZE 64
+#define RUN_LIST_SIZE START_GROUP_SIZE
 #else
 #define RUN_LIST_SIZE 128
 #endif
 
 static u8 startGroupNum;                // size: 0x1
-static START_LIST startListNum[64];     // size: 0x700
+static START_LIST startListNum[START_GROUP_SIZE];
 static u8 startListNumnum;              // size: 0x1
 static RUN_LIST runList[RUN_LIST_SIZE]; // size: 0x300
 static u8 runListNum;                   // size: 0x1
@@ -443,9 +452,15 @@ static void CalcEmitter(SND_EMITTER* em, f32* vol, f32* doppler, f32* xPan, f32*
   pan.x = pan.y = pan.z = 0.f;
 
   for (n = 0, li = s3dListenerRoot; li != NULL; li = li->next, ++n) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     d.x = em->pos.x - (li->pos.x + li->heading.x * li->volPosOff);
     d.y = em->pos.y - (li->pos.y + li->heading.y * li->volPosOff);
     d.z = em->pos.z - (li->pos.z + li->heading.z * li->volPosOff);
+#else
+    d.x = em->pos.x - li->pos.x;
+    d.y = em->pos.y - li->pos.y;
+    d.z = em->pos.z - li->pos.z;
+#endif
 
     distance = salSqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 
@@ -755,8 +770,13 @@ static SND_VOICEID AddEmitter(SND_EMITTER* em_buffer, SND_FVECTOR* pos, SND_FVEC
   em->dir = *dir;
   em->maxDis = maxDis;
   em->fxid = fxid;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   em->maxVol = maxVol * (1.f / 127.f);
   em->minVol = minVol * (1.f / 127.f);
+#else
+  em->maxVol = maxVol / 127.f;
+  em->minVol = minVol / 127.f;
+#endif
   em->volPush = comp;
   em->group = groupid;
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
@@ -811,7 +831,9 @@ static SND_VOICEID AddEmitter(SND_EMITTER* em_buffer, SND_FVECTOR* pos, SND_FVEC
     em->vid = -1;
     em->VolLevelCnt = 0;
     em->flags |= 0x30000;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     em->maxVoices = synthFXGetMaxVoices(em->fxid);
+#endif
   }
 
   hwEnableIrq();
@@ -1007,10 +1029,14 @@ bool sndUpdateListener(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND
   return FALSE;
 }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 bool sndAddListenerEx(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FVECTOR* heading,
                       SND_FVECTOR* up, f32 front_sur, f32 back_sur, f32 soundSpeed,
                       f32 volPosOffset, u32 flags, u8 vol,
-
+#else
+bool sndAddListener(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FVECTOR* heading,
+                    SND_FVECTOR* up, f32 front_sur, f32 back_sur, f32 soundSpeed, u32 flags, u8 vol,
+#endif
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
                       SND_ROOM* room
 #else
@@ -1033,7 +1059,9 @@ bool sndAddListenerEx(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_
     li->surroundDisFront = front_sur;
     li->surroundDisBack = back_sur;
     li->soundSpeed = soundSpeed;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     li->volPosOff = volPosOffset;
+#endif
     MakeListenerMatrix(li);
     li->flags = flags;
     li->vol = vol / 127.f;
@@ -1056,6 +1084,7 @@ bool sndAddListenerEx(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_
   return FALSE;
 }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 bool sndAddListener(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FVECTOR* heading,
                     SND_FVECTOR* up, f32 front_sur, f32 back_sur, f32 soundSpeed, u32 flags, u8 vol,
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
@@ -1073,6 +1102,7 @@ bool sndAddListener(SND_LISTENER* li, SND_FVECTOR* pos, SND_FVECTOR* dir, SND_FV
 #endif
   );
 }
+#endif
 
 bool sndRemoveListener(SND_LISTENER* li) {
   if (sndActive) {
@@ -1128,12 +1158,16 @@ void AddRunningEmitter(SND_EMITTER* em, f32 vol) {
     START_GROUP* group = &startGroup[i];
     group->list = NULL;
     group->running = NULL;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     group->numRunning = 0;
+#endif
     group->id = em->group;
     ++startGroupNum;
   }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   ++startGroup[i].numRunning;
+#endif
 
   lrl = NULL;
   for (rl = startGroup[i].running; rl != NULL; rl = rl->next) {
@@ -1171,19 +1205,21 @@ bool AddStartingEmitter(SND_EMITTER* em, f32 vol, f32 xPan, f32 yPan, f32 zPan, 
 
   if (i == startGroupNum) {
     START_GROUP* group;
-    if (startGroupNum == 64) {
+    if (startGroupNum == START_GROUP_SIZE) {
       return FALSE;
     }
 
     group = &startGroup[i];
     group->list = NULL;
     group->running = NULL;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     group->numRunning = 0;
+#endif
     group->id = em->group;
     ++startGroupNum;
   }
 
-  if (startListNumnum == 64) {
+  if (startListNumnum == START_GROUP_SIZE) {
     return FALSE;
   }
 
@@ -1224,9 +1260,13 @@ void StartContinousEmitters() {
 
     for (i = 0; i < startGroupNum; ++i) {
       for (sl = startGroup[i].list; sl != NULL; sl = sl->next) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
         if ((startGroup[i].running != NULL) &&
             !(((s3dUseMaxVoices != '\0' && ((startGroup[i].id & 0x80000000) != 0)) &&
                (startGroup[i].numRunning < startGroup[i].list->em->maxVoices)))) {
+#else
+        if (startGroup[i].running != NULL) {
+#endif
 
           dv = sl->vol - (startGroup[i].running)->vol;
           if (dv <= 0.08f) {
@@ -1276,7 +1316,9 @@ void StartContinousEmitters() {
         SetFXParameters(em, sl->vol, sl->xPan, sl->yPan, sl->zPan, sl->pitch, sl->lpfFactor);
 #endif
           em->flags &= ~0x20000;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
           ++startGroup[i].numRunning;
+#endif
           if (startGroup[i].running != NULL) {
             startGroup[i].running = startGroup[i].running->next;
           }
@@ -1549,7 +1591,11 @@ void sndGet3DParameters(SND_3DINFO* info, SND_FVECTOR* pos, SND_FVECTOR* dir, f3
   hwEnableIrq();
 }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void s3dInit(u32 flags) {
+#else
+void s3dInit(void) {
+#endif
   s3dEmitterRoot = NULL;
   s3dListenerRoot = NULL;
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
@@ -1560,7 +1606,9 @@ void s3dInit(u32 flags) {
   snd_base_studio = 1;
   snd_max_studios = 3;
   s3dCallCnt = 0;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   s3dUseMaxVoices = ((flags & 2) != 0);
+#endif
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)
   s3dUseLegacyLogic = ((flags & 4) != 0);
 #endif

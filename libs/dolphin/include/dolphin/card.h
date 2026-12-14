@@ -53,8 +53,13 @@ typedef struct CARDControl {
 	/*0x14*/ s32 latency;
 	/*0x18*/ u8 id[12];
 	/*0x24*/ int mountStep;
+#ifdef VERSION_PAL
 	int formatStep;
 	u32 scramble;
+#else
+	u32 scramble;
+	int formatStep;
+#endif
 	DSPTaskInfo task;
 	void* workArea;
 	/*0x84*/ CARDDir* currentDir;
@@ -219,6 +224,9 @@ typedef struct CARDID {
 void CARDInit(void);
 s32 CARDGetResultCode(s32 chan);
 s32 CARDCheckAsync(s32 chan, CARDCallback callback);
+#ifdef VERSION_JP
+s32 CARDGetSectorSize(s32 chan, u32* size);
+#endif
 s32 CARDFreeBlocks(s32 chan, s32* byteNotUsed, s32* filesNotUsed);
 s32 CARDRenameAsync(s32 chan, const char* oldName, const char* newName,
                     CARDCallback callback);

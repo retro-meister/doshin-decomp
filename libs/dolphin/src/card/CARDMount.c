@@ -22,6 +22,7 @@ static void DoUnmount(s32 chan, s32 result);
 
 u8 GameChoice AT_ADDRESS(OS_BASE_CACHED | 0x30E3);
 
+#ifdef VERSION_PAL
 static BOOL IsCard(u32 id)
 {
 	u32 size;
@@ -57,6 +58,9 @@ static BOOL IsCard(u32 id)
 
 	return TRUE;
 }
+#else
+#define IsCard(id) (((id) == 0x80000004 && __CARDVendorID != 0xFFFF) || (!((id) & 0xFFFF0000) && !((id) & 3)))
+#endif
 
 BOOL CARDProbe(s32 chan)
 {
@@ -147,9 +151,35 @@ static s32 DoMount(s32 chan)
 
 		card->cid = id;
 
-		card->size       = (u16)(id & 0xFC);
+		card->size = (u16)(id & 0xFC);
+#ifdef VERSION_JP
+		switch (card->size) {
+		case 4:
+		case 8:
+		case 16:
+		case 32:
+		case 64:
+		case 128:
+			break;
+		default:
+			result = CARD_RESULT_WRONGDEVICE;
+			goto error;
+		}
+#endif
 		card->sectorSize = SectorSizeTable[(id & 0x00003800) >> 11];
+#ifdef VERSION_JP
+		if (card->sectorSize == 0) {
+			result = CARD_RESULT_WRONGDEVICE;
+			goto error;
+		}
+#endif
 		card->cBlock = (u16)((card->size * 1024 * 1024 / 8) / card->sectorSize);
+#ifdef VERSION_JP
+		if (card->cBlock < 8) {
+			result = CARD_RESULT_WRONGDEVICE;
+			goto error;
+		}
+#endif
 		card->latency = LatencyTable[(id & 0x00000700) >> 8];
 
 		result = __CARDClearStatus(chan);

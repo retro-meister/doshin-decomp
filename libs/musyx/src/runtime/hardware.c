@@ -98,9 +98,11 @@ static void snd_handle_irq() {
   streamHandle();
   // sndProfStopPMC(&prof.streaming);
   hwIRQLeaveCritical();
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
   hwIRQEnterCritical();
   vsSampleUpdates();
   hwIRQLeaveCritical();
+#endif
   // sndProfUpdateMisc(&prof);
 
   // if (sndProfUserCallback) {
@@ -199,10 +201,26 @@ void hwInitSamplePlayback(u32 v, u16 smpID, void* newsmp, u32 set_defadsr, u32 p
   hwSetITDMode(v, itdMode);
 }
 
+#if MUSY_VERSION < MUSY_VERSION_CHECK(1, 5, 2)
+void hwRelease(u32 v) {
+  switch (dspVoice[v].adsr.mode) {
+  case 0:
+    dspVoice[v].adsr.data.linear.rTime = 10;
+    dspVoice[v].changed[salTimeOffset] |= 0x40;
+    break;
+  case 1:
+    dspVoice[v].adsr.data.dls.rTime = 10;
+    dspVoice[v].changed[salTimeOffset] |= 0x40;
+    break;
+  }
+}
+#endif
 void hwBreak(s32 vid) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   if (dspVoice[vid].state == 1 && salTimeOffset == 0) {
     dspVoice[vid].startupBreak = 1;
   }
+#endif
 
   dspVoice[vid].changed[salTimeOffset] |= 0x20;
 }
@@ -249,6 +267,7 @@ void hwSetADSR(u32 v, void* _adsr, u8 mode) {
   dspVoice[v].changed[0] |= 0x10;
 }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 void hwSetVirtualSampleLoopBuffer(u32 voice, void* addr, u32 len) {
   dspVoice[voice].vSampleInfo.loopBufferAddr = addr;
   dspVoice[voice].vSampleInfo.loopBufferLength = len;
@@ -259,6 +278,7 @@ u32 hwGetVirtualSampleState(u32 voice) { return dspVoice[voice].vSampleInfo.inLo
 u8 hwGetSampleType(u32 voice) { return dspVoice[voice].smp_info.compType; }
 
 u16 hwGetSampleID(u32 voice) { return dspVoice[voice].smp_id; }
+#endif
 
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
 void* hwGetSampleExtraData(u32 voice) { return dspVoice[voice].smp_info.extraData; }
@@ -580,9 +600,11 @@ u32 hwGetAvailableSampleMemory(ARAMInfo* ai) { return aramGetAvailableBytes(ai);
 #endif
 
 // TODO: Platform specific audio memory handling
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void hwSetSaveSampleCallback(ARAMUploadCallback callback, unsigned long chunckSize) {
   aramSetUploadCallback(callback, chunckSize);
 }
+#endif
 
 // TODO: Platform specific audio memory handling
 void hwRemoveSample(void* header, void* data
@@ -643,6 +665,7 @@ void hwEnableCompressor() { dspCompressorOn = TRUE; }
 void hwDisableCompressor() { dspCompressorOn = FALSE; }
 #endif
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 u32 hwGetVirtualSampleID(u32 v) {
   if (dspVoice[v].state == 0) {
     return 0xFFFFFFFF;
@@ -652,3 +675,4 @@ u32 hwGetVirtualSampleID(u32 v) {
 }
 
 bool hwVoiceInStartup(u32 v) { return dspVoice[v].state == 1; }
+#endif

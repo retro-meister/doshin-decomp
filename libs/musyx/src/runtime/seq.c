@@ -417,13 +417,19 @@ u32 seqStartPlay(PAGE* norm, PAGE* drum, MIDISETUP* midiSetup, u32* song, SND_PL
 
   bpm = arr->info & 0x0fffffff;
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   if (!(arr->info & 0x40000000)) {
     bpm <<= 10;
   }
+#endif
 
   for (i = 0; i < 16; ++i) {
     nseq->section[i].bpm = bpm;
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     synthSetBpm(bpm >> 10, seqId, i);
+#else
+    synthSetBpm(bpm, seqId, i);
+#endif
 
     if (arr->mTrack != 0) {
       nseq->section[i].mTrack.base = ARR_GET(arr, arr->mTrack);
@@ -494,11 +500,19 @@ u32 seqStartPlay(PAGE* norm, PAGE* drum, MIDISETUP* midiSetup, u32* song, SND_PL
 }
 
 static void SetTickDelta(SEQ_SECTION* section, u32 deltaTime) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   float tickDelta = (float)section->bpm * (float)deltaTime * (1.f / (40960000.f));
   tickDelta *= section->speed * (1.f / 256.f);
 
   section->tickDelta[section->timeIndex].low = salFmod(tickDelta * 65536.f, 65536.f);
   section->tickDelta[section->timeIndex].high = floorf(tickDelta);
+#else
+  u32 tickDelta = (deltaTime << 8) / 1000;
+  tickDelta = (tickDelta * ((section->bpm * 384 * 8) / 60)) >> 3;
+  tickDelta = (tickDelta * section->speed) >> 8;
+  section->tickDelta[section->timeIndex].low = tickDelta & 0xFFFF;
+  section->tickDelta[section->timeIndex].high = tickDelta >> 16;
+#endif
 }
 
 static void HandleMasterTrack(u8 secIndex) {
@@ -511,12 +525,16 @@ static void HandleMasterTrack(u8 secIndex) {
         break;
       }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
       if ((cseq->arrbase->info & 0x40000000) != 0) {
         synthSetBpm((section->bpm = section->mTrack.addr->bpm) >> 10, curSeqId, secIndex);
       } else {
         synthSetBpm(section->mTrack.addr->bpm, curSeqId, secIndex);
         section->bpm = section->mTrack.addr->bpm << 10;
       }
+#else
+      synthSetBpm(section->bpm = section->mTrack.addr->bpm, curSeqId, secIndex);
+#endif
 
       ++section->mTrack.addr;
     }
@@ -910,12 +928,18 @@ static u8* GetStreamValue(u8* stream, u16* deltaTime, s16* deltaData) {
 static void InitStream(SEQ_STREAM* stream, u32 streamDataOffset) {
   u16 delta; // r1+0x10
   if (streamDataOffset != 0) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     if ((stream->nextAddr = GetStreamValue(ARR_GET(cseq->arrbase, streamDataOffset), &delta,
                                            &stream->nextDelta)) != NULL) {
       stream->nextTime = delta;
     } else {
       stream->nextTime = 0x7fffffff;
     }
+#else
+    stream->nextAddr =
+        GetStreamValue(ARR_GET(cseq->arrbase, streamDataOffset), &delta, &stream->nextDelta);
+    stream->nextTime = delta;
+#endif
   } else {
     stream->nextTime = 0x7fffffff;
   }
@@ -925,11 +949,16 @@ static u16 HandleStream(SEQ_STREAM* stream) {
   u16 delta; // r1+0xC
   stream->value += stream->nextDelta;
   if (stream->nextAddr != NULL) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     if ((stream->nextAddr = GetStreamValue(stream->nextAddr, &delta, &stream->nextDelta)) != NULL) {
       stream->nextTime += delta;
     } else {
       stream->nextTime = 0x7fffffff;
     }
+#else
+    stream->nextAddr = GetStreamValue(stream->nextAddr, &delta, &stream->nextDelta);
+    stream->nextTime += delta;
+#endif
   } else {
     stream->nextTime = 0x7fffffff;
   }
@@ -1247,7 +1276,9 @@ static void InitTrackEventsSection(u8 secIndex) {
 static bool HandleTrackEvents(u8 secIndex, u32 deltaTime) {
   SEQ_EVENT* ev;        // r29
   bool loopFlag;        // r1+0x10
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u8 padding[1];
+#endif
   SEQ_SECTION* section; // r31
 
   section = &cseq->section[secIndex];
@@ -1286,7 +1317,11 @@ void seqHandle(u32 deltaTime) {
   SEQ_INSTANCE* si;     // r30
   SEQ_INSTANCE* nextSi; // r27
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u8 padding[20];
+#else
+  u8 padding[4];
+#endif
 
   if (deltaTime == 0) {
     return;

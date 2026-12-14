@@ -1,3 +1,6 @@
+#ifdef VERSION_JP
+#include <stdlib.h>
+#endif
 #include <dolphin.h>
 #include <dolphin/card.h>
 #include <macros.h>
@@ -140,6 +143,7 @@ static s32 ReadArrayUnlock(s32 chan, u32 data, void* rbuf, s32 rlen, s32 mode)
 	return err ? CARD_RESULT_NOCARD : CARD_RESULT_READY;
 }
 
+#ifdef VERSION_PAL
 static u32 next = 1;
 
 static int CARDRand(void)
@@ -149,6 +153,10 @@ static int CARDRand(void)
 }
 
 static void CARDSrand(unsigned int seed) { next = seed; }
+#else
+#define CARDRand rand
+#define CARDSrand srand
+#endif
 
 static u32 GetInitVal(void)
 {

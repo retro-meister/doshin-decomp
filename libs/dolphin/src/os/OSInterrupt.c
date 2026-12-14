@@ -73,7 +73,11 @@ _disable:
 	rlwinm  r5, r4, 0, 17, 15
 _restore:
 	mtmsr   r5
+#ifdef VERSION_PAL
 	rlwinm  r3, r4, 17, 31, 31
+#else
+	rlwinm  r4, r4, 17, 31, 31
+#endif
 	blr
 #endif // clang-format on
 }

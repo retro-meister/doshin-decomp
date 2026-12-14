@@ -27,12 +27,14 @@ typedef struct ARAMTransferJob {
   unsigned long user;    // offset 0x24, size 0x4
 } ARAMTransferJob;
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 typedef struct ARAMTransferQueue {
   // total size: 0x284
   ARAMTransferJob queue[16]; // offset 0x0, size 0x280
   volatile u8 write;                 // offset 0x280, size 0x1
   volatile u8 valid;                 // offset 0x281, size 0x1
 } ARAMTransferQueue;
+#endif
 
 static u32 aramTop; // size: 0x4
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
@@ -42,11 +44,19 @@ static u32 aramWrite; // size: 0x4
 #define ARAM_WRITE ai->aramWrite
 #endif
 static u32 aramStream;                        // size: 0x4
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 static void* (*aramUploadCallback)(u32, u32); // size: 0x4
 static u32 aramUploadChunkSize;               // size: 0x4
+#endif
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 static ARAMTransferQueue aramQueueLo;
 static ARAMTransferQueue aramQueueHi;
+#else
+static ARAMTransferJob aramQueue[16];
+static volatile u8 aramQueueWrite;
+static volatile u8 aramQueueValid;
+#endif
 
 static STREAM_BUFFER aramStreamBuffers[64];
 static STREAM_BUFFER* aramUsedStreamBuffers;
@@ -55,6 +65,7 @@ static STREAM_BUFFER* aramIdleStreamBuffers;
 
 static void InitStreamBuffers();
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
 static void aramQueueInit() {
   aramQueueLo.write = aramQueueLo.valid = 0;
   aramQueueHi.write = aramQueueHi.valid = 0;
@@ -119,6 +130,53 @@ void aramSyncTransferQueue() {
   while (aramQueueLo.valid != 0) {
   }
 }
+#else
+static void aramQueueInit() { aramQueueWrite = aramQueueValid = 0; }
+
+static void aramQueueCallback(unsigned long ptr) {
+  u32 i;
+  for (i = 0; i < 16; ++i) {
+    if ((ARQRequest*)ptr == &aramQueue[i].arq && aramQueue[i].callback) {
+      aramQueue[i].callback(aramQueue[i].user);
+    }
+  }
+  --aramQueueValid;
+}
+
+void aramUploadData(void* mram, unsigned long aram, unsigned long len, unsigned long highPrio,
+                    void (*callback)(unsigned long), unsigned long user) {
+  int old;
+
+  while (aramQueueValid >= 16) {
+  }
+  old = OSDisableInterrupts();
+  aramQueue[aramQueueWrite].arq.owner = 42;
+  aramQueue[aramQueueWrite].arq.type = 0;
+  aramQueue[aramQueueWrite].arq.priority = highPrio != 0 ? 1 : 0;
+  aramQueue[aramQueueWrite].arq.source = (u32)mram;
+  aramQueue[aramQueueWrite].arq.dest = aram;
+  aramQueue[aramQueueWrite].arq.length = len;
+  aramQueue[aramQueueWrite].arq.callback = aramQueueCallback;
+  aramQueue[aramQueueWrite].callback = callback;
+  aramQueue[aramQueueWrite].user = user;
+  ARQPostRequest(&aramQueue[aramQueueWrite].arq,
+                 aramQueue[aramQueueWrite].arq.owner,
+                 aramQueue[aramQueueWrite].arq.type,
+                 aramQueue[aramQueueWrite].arq.priority,
+                 aramQueue[aramQueueWrite].arq.source,
+                 aramQueue[aramQueueWrite].arq.dest,
+                 aramQueue[aramQueueWrite].arq.length,
+                 aramQueue[aramQueueWrite].arq.callback);
+  ++aramQueueValid;
+  aramQueueWrite = (aramQueueWrite + 1) % 16;
+  OSRestoreInterrupts(old);
+}
+
+void aramSyncTransferQueue() {
+  while (aramQueueValid != 0) {
+  }
+}
+#endif
 
 void aramInit(unsigned long length) {
   signed short* tmpMem;   // r30
@@ -154,7 +212,9 @@ void aramInit(unsigned long length) {
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
   aramWrite = aramBase + sizeof(s16) * 640;
 #endif
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   aramUploadCallback = NULL;
+#endif
   InitStreamBuffers();
   MUSY_DEBUG("MusyX ARAM handler initialized\n");
 }
@@ -169,6 +229,7 @@ unsigned long aramGetFirstUserAddress() { return ARGetBaseAddress() + 0x500; }
 unsigned long aramGetUserBytes(unsigned long totalBytes) { return totalBytes - 0x500; }
 #endif
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 void aramSetUploadCallback(void* (*callback)(unsigned long, unsigned long),
                            unsigned long chunckSize) {
   unsigned long acs; // r30
@@ -181,6 +242,7 @@ void aramSetUploadCallback(void* (*callback)(unsigned long, unsigned long),
 
   aramUploadCallback = callback;
 }
+#endif
 
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 2)
 u32 aramGetAvailableBytes(ARAMInfo* ai) {
@@ -198,8 +260,10 @@ void* aramStoreData(void* src, unsigned long len
 #endif
 ) {
   unsigned long addr;    // r26
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   void* buffer;          // r27
   unsigned long blkSize; // r30
+#endif
   len = (len + 31) & ~31;
 #if MUSY_VERSION <= MUSY_VERSION_CHECK(2, 0, 0)
 #line 266
@@ -220,6 +284,7 @@ void* aramStoreData(void* src, unsigned long len
     }
   }
 #endif
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   addr = ARAM_WRITE;
   if (aramUploadCallback == NULL) {
 #line 276
@@ -247,6 +312,17 @@ void* aramStoreData(void* src, unsigned long len
   }
 
   return (void*)addr;
+#else
+#ifdef MUSY_BUILD_DEBUG
+  MUSY_DEBUG("Uploading %d bytes to ARAM from %08x to %08x...\n", len, src, aramWrite);
+#endif
+  MUSY_ASSERT_MSG(!((u32)src & 31), "MRAM address is not aligned properly");
+  DCFlushRange(src, len);
+  aramUploadData(src, aramWrite, len, 0, NULL, 0);
+  addr = aramWrite;
+  aramWrite += len;
+  return (void*)addr;
+#endif
 }
 
 void aramRemoveData(void* aram, unsigned long len

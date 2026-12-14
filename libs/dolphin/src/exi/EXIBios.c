@@ -205,10 +205,14 @@ BOOL EXISync(s32 chan)
 				CompleteTransfer(chan);
 				if (__OSGetDIConfig() != 0xff || exi->immLen != 4
 				    || (REG(chan, 0) & 0x00000070) != (EXI_FREQ_1M << 4)
+#ifdef VERSION_PAL
 				    || (REG(chan, 4) != EXI_USB_ADAPTER
 				        && REG(chan, 4) != EXI_IS_VIEWER
 				        && REG(chan, 4) != 0x04220001)
 				    || __OSDeviceCode == 0x8200) {
+#else
+				    || REG(chan, 4) != EXI_USB_ADAPTER) {
+#endif
 					rc = TRUE;
 				}
 			}

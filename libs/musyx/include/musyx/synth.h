@@ -169,7 +169,7 @@ typedef struct SYNTH_VOICE {
   u8 midi;      // offset 0x121, size 0x1
   u8 midiSet;   // offset 0x122, size 0x1
   u8 section;   // offset 0x123, size 0x1
-#if MUSY_VERSION <= MUSY_VERSION_CHECK(1, 5, 0)
+#if MUSY_VERSION < MUSY_VERSION_CHECK(1, 5, 2)
   void* sAddr;
 #endif
   u32 sInfo;   // offset 0x124, size 0x4
@@ -182,7 +182,9 @@ typedef struct SYNTH_VOICE {
   u8 orgNote;              // offset 0x12F, size 0x1
   u8 lastNote;             // offset 0x130, size 0x1
   u8 portType;             // offset 0x131, size 0x1
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u16 portLastCtrlState;   // offset 0x132, size 0x2
+#endif
   u32 portDuration;        // offset 0x134, size 0x4
   u32 portCurPitch;        // offset 0x138, size 0x4
   u32 portTime;            // offset 0x13C, size 0x4
@@ -273,17 +275,28 @@ typedef struct synthITDInfo {
 #pragma pop
 typedef void (*SYNTH_MESSAGE_CALLBACK)(u32, s32);
 
-extern SND_AUX_CALLBACK synthAuxACallback[8];
-extern u8 synthAuxAMIDI[8];
-extern u8 synthAuxAMIDISet[8];
-extern void* synthAuxAUser[8];
-extern SND_AUX_CALLBACK synthAuxBCallback[8];
-extern u8 synthAuxBMIDI[8];
-extern u8 synthAuxBMIDISet[8];
-extern void* synthAuxBUser[8];
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
+#define SYNTH_STUDIO_NUM 8
+#else
+#define SYNTH_STUDIO_NUM 4
+#endif
 
-extern synthITDInfo synthITDDefault[8];
+extern SND_AUX_CALLBACK synthAuxACallback[SYNTH_STUDIO_NUM];
+extern u8 synthAuxAMIDI[SYNTH_STUDIO_NUM];
+extern u8 synthAuxAMIDISet[SYNTH_STUDIO_NUM];
+extern void* synthAuxAUser[SYNTH_STUDIO_NUM];
+extern SND_AUX_CALLBACK synthAuxBCallback[SYNTH_STUDIO_NUM];
+extern u8 synthAuxBMIDI[SYNTH_STUDIO_NUM];
+extern u8 synthAuxBMIDISet[SYNTH_STUDIO_NUM];
+extern void* synthAuxBUser[SYNTH_STUDIO_NUM];
+
+extern synthITDInfo synthITDDefault[SYNTH_STUDIO_NUM];
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 extern u32 synthFlags;
+#else
+extern u8 synthIsMono;
+extern u8 synthHasSurround;
+#endif
 extern SYNTH_VOICE* synthVoice;
 extern u8 sndActive;
 extern u8 synthIdleWaitActive;
@@ -329,7 +342,9 @@ u32 synthStartSound(u16 id, u8 prio, u8 max,
 bool synthIsFadeOutActive(u8 vGroup);
 void synthActivateStudio(u8 studio, u32 isMaster, SND_STUDIO_TYPE type);
 void synthDeactivateStudio(u8 studio);
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 u8 synthFXGetMaxVoices(u16 fid);
+#endif
 void synthPauseVolume(u8 volume, u16 time, u8 vGroup);
 void synthKillAllVoices(bool8 musiconly);
 void synthKeyStateUpdate(SYNTH_VOICE* svoice);

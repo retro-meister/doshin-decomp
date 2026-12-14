@@ -742,7 +742,11 @@ void voiceKill(u32 vi) {
     streamKill(vi);
   }
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   hwBreak(vi);
+#else
+  hwRelease(vi);
+#endif
 }
 
 s32 voiceKillSound(u32 voiceid) {
@@ -778,6 +782,7 @@ void synthKillAllVoices(unsigned char musiconly) {
 }
 
 void synthKillVoicesByMacroReferences(u16* ref) {
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u32 i;  // r31
   u16 id; // r29
 
@@ -808,6 +813,22 @@ void synthKillVoicesByMacroReferences(u16* ref) {
       ++ref;
     }
   }
+#else
+  u32 i;
+
+  while (*ref != 0xFFFF) {
+    for (i = 0; i < synthInfo.voiceNum; ++i) {
+      if (synthVoice[i].addr != NULL) {
+        if (*ref == synthVoice[i].macroId) {
+          voiceKill(i);
+        }
+      } else {
+        voiceKill(i);
+      }
+    }
+    ++ref;
+  }
+#endif
 }
 
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)

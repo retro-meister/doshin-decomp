@@ -7,8 +7,8 @@
 
 static s32 Chan = -1;
 static u32 Dev;
-static HIOCallback ExiCallback;
 static HIOCallback TxCallback;
+static HIOCallback ExiCallback;
 static HIOCallback RxCallback;
 
 static void ExtHandler(s32 chan, OSContext* context)
@@ -61,6 +61,7 @@ static void RxHandler(s32 chan, OSContext* context)
 	}
 }
 
+#ifdef VERSION_PAL
 static inline BOOL CheckConsoleType(void)
 {
 	if (__OSGetDIConfig() == 0xFF) {
@@ -72,6 +73,9 @@ static inline BOOL CheckConsoleType(void)
 	}
 	return TRUE;
 }
+#else
+#define CheckConsoleType() (__OSGetDIConfig() != 0xFF)
+#endif
 
 BOOL HIOEnumDevices(HIOEnumCallback callback)
 {
