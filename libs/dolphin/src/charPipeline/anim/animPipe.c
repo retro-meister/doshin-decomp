@@ -191,8 +191,8 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 {
 	ANIMTrack *track = state->track;
 	f32 scale = 1.0f / (1 << (track->quantization & 15));
-	u8 type = track->quantization >> 4;
 	u32 size;
+	u8 type = track->quantization >> 4;
 	u32 offset;
 	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
 	f32 easeIn, easeOut;
@@ -214,10 +214,9 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 	GetData(type, second->value + offset, to, 3, scale);
 
 	t = FrameFraction(state, first, second);
-	track = state->track;
 	offset = 0;
-	if (track->type & ANIM_SCALE) {
-		u32 mode = (u32)(track->interpolation >> 2) & 3;
+	if (state->track->type & ANIM_SCALE) {
+		u32 mode = (u32)(state->track->interpolation >> 2) & 3;
 
 		if (mode == 2) {
 			offset = 2 * size;
@@ -226,8 +225,8 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 			offset = 2 * size + 4;
 		}
 	}
-	if (track->type & ANIM_QUAT) {
-		u32 mode = (u32)(track->interpolation >> 4) & 7;
+	if (state->track->type & ANIM_QUAT) {
+		u32 mode = (u32)(state->track->interpolation >> 4) & 7;
 
 		if (mode == 4) {
 			offset += 16;
@@ -235,18 +234,17 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		if (mode == 5) {
 			offset += 20;
 		}
-	} else if (track->type & ANIM_ROTATION) {
-		u32 mode = (u32)(track->interpolation >> 4) & 7;
+	} else if (state->track->type & ANIM_ROTATION) {
+		u32 mode = (u32)(state->track->interpolation >> 4) & 7;
 
 		if (mode == 2) {
 			offset += 2 * size;
 		}
 		if (mode == 3) {
-			offset += 2 * size;
-			offset += 4;
+			offset += 2 * size + 4;
 		}
 	}
-	switch (track->interpolation & 3) {
+	switch (state->track->interpolation & 3) {
 	case 0:
 		value[0] = from[0];
 		value[1] = from[1];
