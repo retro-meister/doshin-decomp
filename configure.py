@@ -287,6 +287,7 @@ cflags_game = [
 ]
 
 config.linker_version = "GC/1.2.5"
+config.extra_clang_flags = ["-fdeclspec"]
 
 
 # Most of the SDK was built with the 1.2.5n patch
