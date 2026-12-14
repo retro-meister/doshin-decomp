@@ -2,6 +2,8 @@
 #define KYOJIN_GAME_HPP
 
 #include "Kyojin/gamemode.hpp"
+#include "Kyojin/light.hpp"
+#include "Kyojin/material.hpp"
 #include "Kyojin/object.hpp"
 
 class NodeDrawer : public Node {
@@ -28,14 +30,44 @@ public:
 class DoshShock : public Object {
 public:
 	DoshShock(float);
-	char pad1CC[0x80];
+	virtual ~DoshShock() {}
+	virtual void update();
+	virtual void draw(Gfx&);
+	virtual float applyForce(Vector3, Object*) { return 0.0f; }
+
 	static void loadTextures(Gfx&);
+	static Texture* tex;
+
+	int life;
+	int frame;
+	bool extraParticles;
+	Light light;
+};
+
+class Feeling {
+public:
+	Feeling() {}
+
+	Vector3 pos;
+	Vector3 vel;
+	float size;
+	float dist;
+	int icon;
+	int age;
+	int nearFrames;
+	int giveFrames;
 };
 
 class FeelingMgr : public Node {
 public:
 	FeelingMgr();
-	char pad1C[0x3F0];
+	virtual ~FeelingMgr() {}
+	virtual void update();
+	virtual void draw(Gfx&);
+
+	void add(Vector3&, int);
+
+	Feeling feelings[21];
 };
 
 class Stars : public Node {
@@ -46,10 +78,28 @@ public:
 
 class ParticleMgr : public Node {
 public:
+	class Particle {
+	public:
+		Particle() {}
+
+		Vector3 pos;
+		Vector3 vel;
+		int life;
+	};
+
 	ParticleMgr();
-	char pad1C[0x164C];
+	virtual ~ParticleMgr();
+	virtual void update();
+	virtual void draw(Gfx&);
+
+	void add(Vector3&);
+
+	Material mat;
+	Particle particles[200];
+	int numActive;
 };
 
+extern ParticleMgr* partMgr;
 extern Window* v1;
 extern Window* v2;
 extern Menu* pauseMenu;

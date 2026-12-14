@@ -3,6 +3,12 @@
 
 #include <dolphin/mtx.h>
 
+class Vector2 {
+public:
+	float x;
+	float y;
+};
+
 class Vector3 : public Vec {
 public:
 	Vector3() {}

@@ -76,17 +76,31 @@ public:
 class DoshCamera : public Camera {
 public:
 	DoshCamera();
+	void update();
 	void setDefaultMode(int, class Object*);
 	void setMode(int, class Object*);
 
-	class Doshin* subject;
-	char pad9C[0x30];
+	class Object* subject;
+	Object* defaultFocus;
+	float pitch;
+	float yaw;
+	float distance;
+	float sweep;
+	float tilt;
+	float sweepSpeed;
+	int holdFrames;
+	int townIndex;
+	float wantedPitch;
+	float wantedYaw;
+	float wantedDistance;
 	int currentMode;
-	char padD0[8];
+	int defaultMode;
+	int modeFrames;
 	int mode;
 	bool outside;
 	bool underwater;
-	char padDE[0x86];
+	Object* towns[32];
+	int townCount;
 };
 
 extern DoshCamera* doshCam;

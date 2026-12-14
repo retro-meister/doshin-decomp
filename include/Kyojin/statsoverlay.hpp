@@ -25,4 +25,6 @@ public:
 	Texture* texture;
 };
 
+extern StatsOverlay* statsPage;
+
 #endif

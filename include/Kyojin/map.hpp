@@ -31,6 +31,8 @@ public:
 	int getObjectSearch(Vector3&, float, Object**);
 	bool inWater(float, float);
 	int getVertex(float, float);
+	int getVertexIndex(float, float);
+	void moveRadius(float, float, float, float);
 	void moveVertex(float, float, float);
 	void colourVertex(int, int, int, int);
 	Object* createObject(int, float, float);
@@ -72,7 +74,9 @@ public:
 	Light light;
 	char pad98[0xB1];
 	bool visible;
-	char pad14A[0xE8];
+	char pad14A[0xDA];
+	Vector3 sunPos;
+	char pad230[2];
 	bool _232;
 	bool _233;
 };

@@ -67,6 +67,7 @@ public:
 class DoshinOverlay : public Overlay {
 public:
 	DoshinOverlay();
+	bool canGive(int);
 	virtual void initGfx(Gfx&);
 	virtual void draw(Gfx&);
 
