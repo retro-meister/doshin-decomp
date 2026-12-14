@@ -187,6 +187,7 @@ HTML_PAGE = r"""<!doctype html>
   .stat { text-align:right; }
   .stat .val { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
   .stat .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  button.pill { color:var(--text); cursor:pointer; font:inherit; font-size:12px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; background:#1c2430; border:1px solid var(--border); }
   .dot { width:8px; height:8px; border-radius:50%; background:#56d364; }
   .dot.off { background:#d29922; }
@@ -250,8 +251,9 @@ HTML_PAGE = r"""<!doctype html>
   </div>
   <div class="stats">
     <div class="stat"><div class="val" id="s-game">—</div><div class="lbl">Game Code Matched</div></div>
-    <div class="stat"><div class="val" id="s-all">—</div><div class="lbl">All Code Matched</div></div>
-    <div class="stat"><div class="val" id="s-funcs">—</div><div class="lbl">Functions</div></div>
+    <div class="stat"><div class="val" id="s-funcs">—</div><div class="lbl">Game Functions</div></div>
+    <div class="stat"><div class="val" id="s-units">—</div><div class="lbl">Game Units Linked</div></div>
+    <button class="pill" id="snd" title="Play a sound when a new function matches"></button>
     <div class="pill"><span class="dot" id="live-dot"></span><span id="live-txt">Live</span></div>
   </div>
 </header>
@@ -343,11 +345,11 @@ function squarify(items, x, y, w, h) {
 
 function render() {
   if (!state) return;
-  const t = state.total, cats = state.categories;
+  const cats = state.categories;
   const game = cats.find(c => c.id === "game");
   $("s-game").textContent = pct(game.matched_code, game.total_code).toFixed(2) + "%";
-  $("s-all").textContent = pct(t.matched_code, t.total_code).toFixed(2) + "%";
-  $("s-funcs").textContent = `${t.matched_functions} / ${t.total_functions}`;
+  $("s-funcs").textContent = `${game.matched_functions} / ${game.total_functions}`;
+  $("s-units").textContent = `${game.complete_units} / ${game.total_units}`;
   $("bar").style.width = pct(game.matched_code, game.total_code).toFixed(3) + "%";
   $("sub").textContent = "Updated " + new Date(state.updated_at * 1000).toLocaleTimeString();
   $("cats").innerHTML = cats.map(c => {
@@ -390,7 +392,7 @@ function render() {
   const gu = state.units.filter(u => u.cat === "game").map(u => {
     const tot = u.functions.reduce((a, f) => a + f.s, 0), done = u.functions.filter(f => f.p >= 100).reduce((a, f) => a + f.s, 0);
     return {u, tot, done, p: pct(done, tot)};
-  }).sort((a, b) => b.p - a.p || b.tot - a.tot);
+  }).sort((a, b) => a.p - b.p || b.tot - a.tot);
   $("u-count").textContent = `${gu.filter(x => x.u.complete).length}/${gu.length} linked`;
   $("ulist").innerHTML = gu.map(x => `<div class="urow" data-unit="${esc(x.u.name)}">
       <span>${x.u.complete ? "✓ " : ""}${esc(x.u.name.replace(/^Kyojin\//, ""))} <span class="num">${fmtK(x.tot)}</span></span>
@@ -453,8 +455,31 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape") { $("modal
 $("view").onchange = () => { focus = null; render(); };
 addEventListener("resize", render);
 
+let soundOn = localStorage.getItem("doshin-sound") === "1", actx = null, lastMatched = null;
+function sndLabel() { $("snd").textContent = soundOn ? "🔔 Sound on" : "🔕 Sound off"; }
+function chime() {
+  if (!soundOn) return;
+  actx = actx || new AudioContext();
+  if (actx.state === "suspended") actx.resume();
+  const t0 = actx.currentTime;
+  [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => {
+    const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.09;
+    o.type = "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.55);
+  });
+}
+$("snd").onclick = () => { soundOn = !soundOn; localStorage.setItem("doshin-sound", soundOn ? "1" : "0"); sndLabel(); chime(); };
+document.addEventListener("pointerdown", () => { if (soundOn && !actx) { actx = new AudioContext(); } }, {once: true});
+sndLabel();
 let lastSse = 0;
-function apply(text) { state = JSON.parse(text); render(); }
+function apply(text) {
+  state = JSON.parse(text);
+  const m = state.categories.find(c => c.id === "game").matched_functions;
+  if (lastMatched !== null && m > lastMatched) chime();
+  lastMatched = m;
+  render();
+}
 async function poll() {
   try { const r = await fetch("/api/state", {cache: "no-store"}); apply(await r.text()); } catch (e) {}
 }

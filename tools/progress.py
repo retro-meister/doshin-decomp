@@ -1,4 +1,4 @@
-"""Render docs/progress-map.svg (function treemap grouped by game / SDK / middleware) from objdiff's report.json."""
+"""Render docs/progress-map.svg (game code treemap by translation unit) from objdiff's report.json."""
 
 import argparse
 import json
@@ -13,12 +13,7 @@ TEXT = "#e6edf3"
 MUTED = "#8b949e"
 BORDER = "#30363d"
 
-# (category id, region label, matched color, unmatched color)
-REGIONS = [
-    ("game", "Game (Kyojin)", "#3fb950", "#da3633"),
-    ("sdk", "Dolphin SDK · MSL · Runtime · TRK", "#3fb950", "#da3633"),
-    ("lib", "MusyX · libjpeg · charPipeline", "#3fb950", "#da3633"),
-]
+CATEGORIES = ("game", "sdk", "lib")
 
 
 def squarify(items, x, y, w, h):
@@ -85,46 +80,69 @@ def category_of(unit):
     return "sdk"
 
 
-def load_functions(report_path):
+def colour(p):
+    if p >= 100:
+        return "#3fb950"
+    if p <= 0:
+        return "#da3633"
+    a, b = (138, 42, 38), (210, 153, 34)
+    t = p / 100
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def load_units(report_path):
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    funcs = {cat: [] for cat, *_ in REGIONS}
+    units = {cat: [] for cat in CATEGORIES}
     for unit in report["units"]:
-        cat = category_of(unit)
+        fns = []
         for fn in unit.get("functions", []):
             size = int(fn.get("size", 0))
             if size <= 0:
                 continue
             meta = fn.get("metadata", {})
-            funcs[cat].append({
+            fns.append({
                 "name": meta.get("demangled_name") or fn["name"],
-                "unit": unit["name"].split("/", 1)[-1],
                 "size": size,
-                "matched": fn.get("fuzzy_match_percent", 0.0) == 100.0,
+                "pct": float(fn.get("fuzzy_match_percent", 0.0)),
             })
-    for lst in funcs.values():
-        lst.sort(key=lambda f: f["size"], reverse=True)
-    return funcs
+        if not fns:
+            continue
+        fns.sort(key=lambda f: f["size"], reverse=True)
+        total = sum(f["size"] for f in fns)
+        done = sum(f["size"] for f in fns if f["pct"] >= 100)
+        units[category_of(unit)].append({
+            "name": unit["name"].split("/", 1)[-1],
+            "complete": bool(unit.get("metadata", {}).get("complete")),
+            "functions": fns,
+            "size": total,
+            "done": done,
+        })
+    for lst in units.values():
+        lst.sort(key=lambda u: u["size"], reverse=True)
+    game = next((c["measures"] for c in report.get("categories", []) if c["id"] == "game"), {})
+    units["linked"] = (int(game.get("complete_units", 0)), int(game.get("total_units", 0)))
+    return units
 
 
-def stats(funcs):
-    total = sum(f["size"] for f in funcs)
-    done = sum(f["size"] for f in funcs if f["matched"])
-    return done, total, sum(1 for f in funcs if f["matched"]), len(funcs)
+def stats(units):
+    fns = [f for u in units for f in u["functions"]]
+    total = sum(f["size"] for f in fns)
+    done = sum(f["size"] for f in fns if f["pct"] >= 100)
+    return done, total, sum(1 for f in fns if f["pct"] >= 100), len(fns)
 
 
-def render(funcs, title):
+def render(units, title):
     width, pad = 1200, 14
     inner_w = width - 2 * pad
-    header_h, tile_h, label_h, bottom = 108, 520.0, 20, 14
+    header_h, tile_h, bottom = 108, 640.0, 14
     total_h = int(header_h + tile_h + bottom)
+    game = units["game"]
 
-    g_done, g_total, g_fdone, g_fn = stats(funcs["game"])
-    everything = [f for lst in funcs.values() for f in lst]
-    a_done, a_total, a_fdone, a_fn = stats(everything)
-    l_done, l_total, _, _ = stats(funcs["sdk"] + funcs["lib"])
+    g_done, g_total, g_fdone, g_fn = stats(game)
+    l_done, l_total, _, _ = stats(units["sdk"] + units["lib"])
     g_pct = g_done / g_total * 100 if g_total else 0
-    a_pct = a_done / a_total * 100 if a_total else 0
     l_pct = l_done / l_total * 100 if l_total else 0
+    linked, unit_count = units["linked"]
     stats_x = pad + round(len(f"{g_pct:.2f}% game matched") * 12.1) + 14
 
     out = [
@@ -132,36 +150,42 @@ def render(funcs, title):
         f'<rect width="{width}" height="{total_h}" fill="{BG}"/>',
         f'<text x="{pad}" y="34" fill="{TEXT}" font-size="24" font-weight="700">{escape(title)}</text>',
         f'<text x="{pad}" y="62" fill="#3fb950" font-size="20" font-weight="700">{g_pct:.2f}% game matched</text>',
-        f'<text x="{stats_x}" y="62" fill="{MUTED}" font-size="14">{g_done:,} / {g_total:,} bytes · {g_fdone:,} / {g_fn:,} functions</text>',
-        f'<text x="{pad}" y="88" fill="{MUTED}" font-size="14">Libraries {l_pct:.2f}% · whole DOL {a_pct:.2f}% ({a_done:,} / {a_total:,} bytes · {a_fdone:,} / {a_fn:,} functions)</text>',
+        f'<text x="{stats_x}" y="62" fill="{MUTED}" font-size="14">{g_done:,} / {g_total:,} bytes · {g_fdone:,} / {g_fn:,} functions · {linked} / {unit_count} units linked</text>',
+        f'<text x="{pad}" y="88" fill="{MUTED}" font-size="14">Game code by translation unit, sized by bytes · SDK and middleware {l_pct:.2f}%</text>',
     ]
-    legend = [("matched", "#3fb950"), ("asm", "#da3633")]
+    legend = [("matched", "#3fb950"), ("partial", colour(60)), ("asm", "#da3633")]
     lx = width - pad - 4
     for name, _ in reversed(legend):
         lx -= 20 + len(name) * 7.9 + 16
     for name, col in legend:
-        out.append(f'<rect x="{lx:.0f}" y="48" width="14" height="14" rx="2" fill="{col}"/>')
-        out.append(f'<text x="{lx + 20:.0f}" y="60" fill="{TEXT}" font-size="13">{name}</text>')
+        out.append(f'<rect x="{lx:.0f}" y="76" width="14" height="14" rx="2" fill="{col}"/>')
+        out.append(f'<text x="{lx + 20:.0f}" y="88" fill="{TEXT}" font-size="13">{name}</text>')
         lx += 20 + len(name) * 7.9 + 16
 
-    regions = [(sum(f["size"] for f in funcs[cat]), (cat, label, mc, uc)) for cat, label, mc, uc in REGIONS if funcs[cat]]
-    for rx, ry, rw, rh, (cat, label, mc, uc) in squarify(regions, pad, header_h, inner_w, tile_h):
-        done, total, _, _ = stats(funcs[cat])
-        pct = done / total * 100 if total else 0
-        out.append(f'<rect x="{rx:.2f}" y="{ry:.2f}" width="{rw:.2f}" height="{label_h}" fill="#161b22"/>')
-        out.append(
-            f'<text x="{rx + 6:.2f}" y="{ry + 14:.2f}" fill="{TEXT}" font-size="12" font-weight="700">{escape(label)}'
-            f'<tspan fill="{MUTED}" font-weight="400">  {pct:.2f}%</tspan></text>'
-        )
-        tiles = squarify([(f["size"], f) for f in funcs[cat]], rx, ry + label_h, rw, rh - label_h)
-        for tx, ty, tw, th, fn in tiles:
-            status = "matched" if fn["matched"] else "asm"
-            tip = escape(f"{fn['name']}  ·  {fn['unit']}  ·  {fn['size']:,} bytes  ·  {status}")
+    labels = []
+    for ux, uy, uw, uh, u in squarify([(u["size"], u) for u in game], pad, header_h, inner_w, tile_h):
+        pct = u["done"] / u["size"] * 100
+        for fx, fy, fw, fh, fn in squarify([(f["size"], f) for f in u["functions"]], ux, uy, uw, uh):
+            status = "matched" if fn["pct"] >= 100 else f"{fn['pct']:.1f}%"
+            tip = escape(f"{fn['name']}  ·  {u['name']}  ·  {fn['size']:,} bytes  ·  {status}")
             out.append(
-                f'<rect x="{tx:.2f}" y="{ty:.2f}" width="{tw:.2f}" height="{th:.2f}" '
-                f'fill="{mc if fn["matched"] else uc}" stroke="{BG}" stroke-width="0.4"><title>{tip}</title></rect>'
+                f'<rect x="{fx:.2f}" y="{fy:.2f}" width="{fw:.2f}" height="{fh:.2f}" '
+                f'fill="{colour(fn["pct"])}" stroke="{BG}" stroke-width="0.4"><title>{tip}</title></rect>'
             )
-        out.append(f'<rect x="{rx:.2f}" y="{ry:.2f}" width="{rw:.2f}" height="{rh:.2f}" fill="none" stroke="{BORDER}" stroke-width="2"/>')
+        out.append(f'<rect x="{ux:.2f}" y="{uy:.2f}" width="{uw:.2f}" height="{uh:.2f}" fill="none" stroke="{BG}" stroke-width="2"/>')
+        name = u["name"].replace("Kyojin/", "").rsplit(".", 1)[0]
+        label = f"{name} {pct:.0f}%"
+        if uw > 40 and uh > 16:
+            fit = int((uw - 8) / 7.2)
+            if len(label) > fit:
+                label = name[:fit] if fit >= 3 else ""
+            if label:
+                labels.append(
+                    f'<text x="{ux + 4:.2f}" y="{uy + 13:.2f}" fill="#fff" font-size="12" font-weight="700" '
+                    f'stroke="{BG}" stroke-width="3" paint-order="stroke">{escape(label)}</text>'
+                )
+    out.extend(labels)
+    out.append(f'<rect x="{pad}" y="{header_h}" width="{inner_w}" height="{tile_h}" fill="none" stroke="{BORDER}" stroke-width="2"/>')
     out.append("</svg>\n")
     return "\n".join(out)
 
@@ -175,7 +199,7 @@ def main():
     if not report.is_file():
         raise SystemExit(f"{report} not found; run ninja first")
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(render(load_functions(report), f"Doshin the Giant ({args.version})"), encoding="utf-8")
+    OUT.write_text(render(load_units(report), f"Doshin the Giant ({args.version})"), encoding="utf-8")
     print(OUT.relative_to(ROOT))
 
 
