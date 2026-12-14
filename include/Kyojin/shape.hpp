@@ -35,7 +35,7 @@ public:
 	virtual void syncLoad() {}
 	virtual bool checkLoad() { return true; }
 
-	static void badShape();
+	void badShape();
 	void setFlag1() { flags |= 1; }
 	void setFlag2() { flags |= 2; }
 	bool isShared() { return refs >= 0; }
