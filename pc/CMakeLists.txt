@@ -55,7 +55,7 @@ else ()
   add_compile_options(-fsigned-char)
 endif ()
 
-file(GLOB GAME CONFIGURE_DEPENDS "${ROOT}/src/Kyojin/*.cpp")
+file(GLOB GAME CONFIGURE_DEPENDS "${ROOT}/src/*.cpp")
 file(GLOB_RECURSE PIPELINE CONFIGURE_DEPENDS "${ROOT}/libs/dolphin/src/charPipeline/*.c")
 file(GLOB JPEG CONFIGURE_DEPENDS "${ROOT}/libs/libjpeg/src/*.c")
 list(FILTER PIPELINE EXCLUDE REGEX "/skinning/(GQRSetup|SKNControl|SKNMath)\\.c$")

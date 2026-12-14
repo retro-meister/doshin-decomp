@@ -338,6 +338,7 @@ config.warn_missing_source = False
 config.libs = [
     {
         "lib": "Kyojin",
+        "strip_prefix": "Kyojin/",
         "mw_version": config.linker_version,
         "cflags": cflags_game,
         "progress_category": "game",

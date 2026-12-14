@@ -41,7 +41,7 @@ the order tools/vtables.py prints.
 Context you can read:
 - config/GKDP01/symbols.txt has the official names of every symbol (from the retail debug ELF), including
   other methods, vtables (__vt__), RTTI and globals. Mangled method names give you parameter types.
-- include/Kyojin/*.hpp and src/Kyojin/*.cpp are matched code with the project's style (node.cpp, stream.cpp).
+- include/Kyojin/*.hpp and src/*.cpp are matched code with the project's style (node.cpp, stream.cpp).
   libs/dolphin/include has the Dolphin SDK headers (#include <dolphin.h> style as used by the matched files).
 - Virtual calls (lwz r12,0(r3); lwz r12,N(r12); mtlr; blrl) use vtable slot N; derive class layouts from offsets.
 
