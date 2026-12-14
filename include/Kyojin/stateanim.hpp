@@ -18,6 +18,14 @@ public:
 	void setState(State s) { state = s; }
 	void setNext(State s) { next = s; }
 
+	virtual void eventEnd()
+	{
+		if (next) {
+			state = next;
+		}
+		next = 0;
+		eventTick();
+	}
 	virtual void stop()
 	{
 		Animator::stop();
@@ -34,14 +42,6 @@ public:
 	{
 		int seq = (int)getSeq(n);
 		return owner->shape ? owner->shape->numFrames(seq) : 0;
-	}
-	virtual void eventEnd()
-	{
-		if (next) {
-			state = next;
-		}
-		next = 0;
-		eventTick();
 	}
 
 	State state;
