@@ -736,6 +736,16 @@ bool MainGameMode::init(int mode)
 	v2->scene = new Node;
 	addModeObjects(v1->scene, v2->scene);
 	overlay->addOverlay(doshOverlay);
+#ifdef TARGET_PC
+	overlay->addOverlay(new TownOverlay);
+	overlay->addOverlay(new MapOverlay);
+	overlay->addOverlay(new Info1Overlay);
+	overlay->addOverlay(new Info2Overlay);
+	overlay->addOverlay(new Info3Overlay);
+	overlay->addOverlay(new Info4Overlay);
+	overlay->addOverlay(new SodoruDebugOverlay);
+	overlay->addOverlay(editOverlay);
+#endif
 	v1->initGfx();
 	v2->initGfx();
 	sys->stopMemTrack(3);

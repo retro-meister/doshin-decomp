@@ -34,6 +34,16 @@ void TestNode::draw(Gfx& gfx)
 	Node::draw(gfx);
 }
 
+#ifdef TARGET_PC
+SodoruDebugOverlay::SodoruDebugOverlay() : Overlay("Sodoru") {}
+TownOverlay::TownOverlay() : Overlay("Town") { disaster = 0; }
+MapOverlay::MapOverlay() : Overlay("Map") {}
+Info1Overlay::Info1Overlay() : Overlay("Info 1") {}
+Info2Overlay::Info2Overlay() : Overlay("Info 2") {}
+Info3Overlay::Info3Overlay() : Overlay("Info 3") {}
+Info4Overlay::Info4Overlay() : Overlay("Info 4") {}
+
+#endif
 void SodoruDebugOverlay::draw(Gfx& gfx)
 {
 	Overlay::draw(gfx);
