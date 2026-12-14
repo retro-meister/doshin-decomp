@@ -432,16 +432,16 @@ HTML_PAGE = r"""<!doctype html>
   </section>
   <div class="side">
     <section class="card">
+      <div class="card-head"><span>Recent matches</span><span class="num" id="m-count"></span></div>
+      <div class="feed" id="feed"></div>
+    </section>
+    <section class="card">
       <div class="card-head"><span>Agents</span><span class="num" id="a-count"></span></div>
       <div class="ulist" id="alist"></div>
     </section>
     <section class="card">
       <div class="card-head"><span>Game units</span><span class="num" id="u-count"></span></div>
       <div class="ulist" id="ulist"></div>
-    </section>
-    <section class="card">
-      <div class="card-head"><span>Recent matches</span><span class="num" id="m-count"></span></div>
-      <div class="feed" id="feed"></div>
     </section>
   </div>
 </main>
