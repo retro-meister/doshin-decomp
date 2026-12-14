@@ -7,7 +7,7 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/../build/pc-${presetName}",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "DOSHIN_VERSION": "GKDP01" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "DOSHIN_VERSION": "GKDP01" }
     },
     { "name": "macos", "inherits": "base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" } },
     { "name": "linux", "inherits": "base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" } },

@@ -1,8 +1,10 @@
 #include <aurora/aurora.h>
 #include <aurora/dvd.h>
+#include <aurora/event.h>
 #include <aurora/main.h>
 #include <dolphin/dvd.h>
 #include <musyx/musyx.h>
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,13 +51,103 @@ void doshin_quit(void)
 	exit(EXIT_SUCCESS);
 }
 
+#ifdef VERSION_PAL
+#define DISC_NAME "Doshin the Giant (Europe, " DOSHIN_VERSION ")"
+#else
+#define DISC_NAME "Kyojin no Doshin (Japan, " DOSHIN_VERSION ")"
+#endif
+
+typedef struct {
+	SDL_AtomicInt done;
+	char path[4096];
+} DiscPick;
+
+static bool openDisc(const char* path)
+{
+	if (!path[0] || !aurora_dvd_open(path))
+		return false;
+	const DVDDiskID* id = DVDGetCurrentDiskID();
+	if (!memcmp(id->gameName, DOSHIN_VERSION, 4) && !memcmp(id->company, &DOSHIN_VERSION[4], 2))
+		return true;
+	aurora_dvd_close();
+	return false;
+}
+
+static void discSetting(const char* userPath, char* file, size_t size)
+{
+	char* pref = userPath ? NULL : SDL_GetPrefPath(NULL, "Doshin the Giant");
+	SDL_snprintf(file, size, "%sdisc-" DOSHIN_VERSION ".txt", userPath ? userPath : pref ? pref : "");
+	SDL_free(pref);
+}
+
+static bool loadDiscSetting(const char* file, char* path, size_t size)
+{
+	size_t length;
+	char* data = SDL_LoadFile(file, &length);
+	if (!data)
+		return false;
+	SDL_strlcpy(path, data, size);
+	SDL_free(data);
+	path[strcspn(path, "\r\n")] = 0;
+	return path[0] != 0;
+}
+
+static void SDLCALL discPicked(void* user, const char* const* files, int filter)
+{
+	DiscPick* pick = user;
+	if (files && files[0])
+		SDL_strlcpy(pick->path, files[0], sizeof(pick->path));
+	SDL_SetAtomicInt(&pick->done, 1);
+}
+
+static bool pickDisc(char* path, size_t size)
+{
+	static const SDL_DialogFileFilter filters[] = {
+		{ "GameCube disc images", "iso;gcm;rvz;wia;wbfs;ciso;gcz;nfs;tgc" },
+	};
+	DiscPick pick = { 0 };
+	SDL_PropertiesID props = SDL_CreateProperties();
+	SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_FILTERS_POINTER, (void*)filters);
+	SDL_SetNumberProperty(props, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, SDL_arraysize(filters));
+	SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_TITLE_STRING, "Select your " DISC_NAME " disc image");
+	SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFILE, discPicked, &pick, props);
+	SDL_DestroyProperties(props);
+	while (!SDL_GetAtomicInt(&pick.done)) {
+		for (const AuroraEvent* event = aurora_update(); event && event->type != AURORA_NONE; event++) {
+			if (event->type == AURORA_EXIT)
+				return false;
+		}
+		SDL_Delay(10);
+	}
+	SDL_strlcpy(path, pick.path, size);
+	return path[0] != 0;
+}
+
+static bool findDisc(const char* arg, const char* userPath, bool headless)
+{
+	if (arg)
+		return openDisc(arg);
+	char file[4096];
+	char path[4096];
+	discSetting(userPath, file, sizeof(file));
+	if (loadDiscSetting(file, path, sizeof(path)) && openDisc(path))
+		return true;
+	if (openDisc("orig/" DOSHIN_VERSION "/disc.rvz"))
+		return true;
+	while (!headless && pickDisc(path, sizeof(path))) {
+		if (openDisc(path)) {
+			SDL_strlcat(path, "\n", sizeof(path));
+			SDL_SaveFile(file, path, SDL_strlen(path));
+			return true;
+		}
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Doshin the Giant",
+		                         "That file is not a " DISC_NAME " disc image.", NULL);
+	}
+	return false;
+}
+
 static int runGame(void)
 {
-	const DVDDiskID* id = DVDGetCurrentDiskID();
-	if (memcmp(id->gameName, DOSHIN_VERSION, 4) || memcmp(id->company, &DOSHIN_VERSION[4], 2)) {
-		fprintf(stderr, "Expected " DOSHIN_VERSION ", got %.4s%.2s.\n", id->gameName, id->company);
-		return EXIT_FAILURE;
-	}
 #ifdef VERSION_JP
 	if (!loadEmbeddedTextures()) {
 		fprintf(stderr, "Could not read the Japanese logo and message textures.\n");
@@ -90,10 +182,11 @@ int main(int argc, char* argv[])
 	if (getenv("DOSHIN_HEADLESS") && atoi(getenv("DOSHIN_HEADLESS")))
 		config.surface.type = AURORA_SURFACE_HEADLESS;
 	aurora_initialize(argc, argv, &config);
-	if (path ? !aurora_dvd_open(path) :
-	    !aurora_dvd_open("orig/" DOSHIN_VERSION "/disc.rvz") && !aurora_dvd_open(DOSHIN_DEFAULT_DVD)) {
-		fprintf(stderr, "Cannot open %s. Use --dvd <disc image> for " DOSHIN_VERSION ".\n",
-		        path ? path : DOSHIN_DEFAULT_DVD);
+	if (!findDisc(path, config.userPath, config.surface.type == AURORA_SURFACE_HEADLESS)) {
+		if (path)
+			fprintf(stderr, "%s is not a " DISC_NAME " disc image.\n", path);
+		else
+			fprintf(stderr, "No " DISC_NAME " disc image selected. Use --dvd <disc image>.\n");
 		aurora_shutdown();
 		return EXIT_FAILURE;
 	}
