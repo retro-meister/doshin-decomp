@@ -1,0 +1,10 @@
+CompileFlags:
+  Add:
+    - -Wno-writable-strings
+Diagnostics:
+  Suppress:
+    - different_return_type_for_overriding_virtual_function
+    - lvalue_reference_bind_to_temporary
+    - ovl_no_viable_function_in_call
+    - ovl_no_viable_member_function_in_call
+    - ovl_no_viable_oper
