@@ -318,9 +318,9 @@ bool Doshin::give(Vector2& from, int type, float size)
 static inline void projectOntoGround(Vector3& v, Vector3& normal)
 {
 	float rise = v.dot(normal);
-	v.x -= rise * normal.x;
-	v.y -= rise * normal.y;
-	v.z -= rise * normal.z;
+	v.x = v.x - rise * normal.x;
+	v.y = v.y - rise * normal.y;
+	v.z = v.z - rise * normal.z;
 }
 
 void Doshin::checkFall()
@@ -354,8 +354,32 @@ static inline void finishLight(Doshin& giant, Colour& current)
 	Colour target;
 	target = giant.lightTo;
 	current = target;
-	giant.lightFrom = target;
+	giant.lightFrom = current;
 	giant.lightFrame = 0;
+}
+
+static inline void getLightColour(Doshin& giant, Colour& colour)
+{
+	int dr, dg, db, da;
+	Colour current;
+	if (giant.lightFrame < 100) {
+		giant.lightFrame++;
+		float frac = giant.lightFrame / 100.0f;
+		dr = giant.lightTo.r - giant.lightFrom.r;
+		current.r = frac * dr + giant.lightFrom.r;
+		dg = giant.lightTo.g - giant.lightFrom.g;
+		current.g = frac * dg + giant.lightFrom.g;
+		db = giant.lightTo.b - giant.lightFrom.b;
+		current.b = frac * db + giant.lightFrom.b;
+		da = giant.lightTo.a - giant.lightFrom.a;
+		current.a = frac * da + giant.lightFrom.a;
+	} else {
+		finishLight(giant, current);
+	}
+	colour.r = current.r;
+	colour.g = current.g;
+	colour.b = current.b;
+	colour.a = current.a;
 }
 
 static inline void setLightTarget(Doshin& giant, Colour& colour)
@@ -386,14 +410,8 @@ void Doshin::updateLight()
 			}
 		}
 		Colour colour;
-		Colour current;
-		if (lightFrame < 100) {
-			lightFrame++;
-			current = ColourRamp::lerp(lightFrom, lightTo, lightFrame / 100.0f);
-		} else {
-			finishLight(*this, current);
-		}
-		colour.set(current.r, current.g, current.b, current.a);
+		char padColour[1];
+		getLightColour(*this, colour);
 		light.colour = colour;
 		light.type = 2;
 		light.pos = pos;
@@ -516,6 +534,43 @@ void Doshin::checkNA()
 	}
 }
 
+static inline void offsetSpawn(float radius, float& dx, float& dz)
+{
+	float angle = 0.0015339807878856412 * (float)(rand() & 4095);
+	float s = sinf(angle);
+	float c = cosf(angle);
+	dx = radius * -s;
+	dz = radius * c;
+}
+
+static inline void bonePosition(Shape* shape, int bone, Vector3& pos)
+{
+	Matrix* mtx = shape->getBoneMtx(bone);
+	mtx->getPos(pos);
+}
+
+static inline void splashHand(Doshin& giant, Vector3& hand, float splash, float dropSize)
+{
+	if (hand.y < 0.0f && hand.y > -splash) {
+		if (giant.birdFlightMode == 5) {
+			effMgr->add(5, hand, dropSize, 0);
+		}
+		waterSplash->add(hand, giant.moveVec, splash);
+	}
+}
+
+static inline void updateSpeed(Doshin& giant)
+{
+	float stride;
+	float growth = (giant.scale - 5.0) / 25.0;
+	stride = 0.01 + -0.004 * growth;
+	float turn = 0.08 + -0.04 * growth;
+	float run = 3.0f * stride;
+	giant.walkSpeed = stride * giant._320;
+	giant.turnSpeed = turn * giant._320;
+	giant._1F0 = run * giant._320;
+}
+
 void Doshin::update()
 {
 	niceMap->addIcon(angry ? 1 : 0, pos, rotY);
@@ -534,8 +589,8 @@ void Doshin::update()
 				_370 = 1;
 			}
 			Vector3 gift = pos;
-			gift.x += 2000.0 * ((rand() & 255) * (1.0f / 256.0f) - 0.5);
-			gift.z += 2000.0 * ((rand() & 255) * (1.0f / 256.0f) - 0.5);
+			gift.x += 2000.0 * ((float)(rand() & 255) / 256.0f - 0.5);
+			gift.z += 2000.0 * ((float)(rand() & 255) / 256.0f - 0.5);
 			gift.y += 5000.0f;
 			int kind = 'box1';
 			if (!objMgr->find("man*|wom*", (Object*)0)) {
@@ -564,7 +619,10 @@ void Doshin::update()
 		}
 	}
 	if (growFrame) {
-		scale += (doshScales[heightIndex + 1] - doshScales[heightIndex]) / 180.0f;
+		float nextSize = doshScales[heightIndex + 1];
+		float size = doshScales[heightIndex];
+		float growth = (nextSize - size) / 180.0f;
+		scale += growth;
 		growFrame++;
 		if (growFrame > 180) {
 			heightIndex++;
@@ -608,24 +666,22 @@ void Doshin::update()
 		_90 = 0.0f;
 	}
 	if (flockMgr->numFish < 16) {
-		float angle = (rand() & 4095) * 0.0015339807878856412;
-		float s = sinf(angle);
-		float c = cosf(angle);
+		float dx, dz;
+		offsetSpawn(4000.0f, dx, dz);
 		Vector3 spawn = pos;
-		spawn.x += -s * 4000.0f;
-		spawn.z += c * 4000.0f;
+		spawn.x += dx;
+		spawn.z += dz;
 		spawn.y = map->getHeight(spawn.x, spawn.z, 0);
 		if (spawn.y < -100.0f) {
 			flockMgr->add('fish', spawn);
 		}
 	}
 	if (flockMgr->numBirds < 32 && (rand() & 3) == 0) {
-		float angle = (rand() & 4095) * 0.0015339807878856412;
-		float s = sinf(angle);
-		float c = cosf(angle);
+		float dx, dz;
+		offsetSpawn(5000.0f, dx, dz);
 		Vector3 spawn = pos;
-		spawn.x += -s * 5000.0f;
-		spawn.z += c * 5000.0f;
+		spawn.x += dx;
+		spawn.z += dz;
 		Tree* tree = (Tree*)objMgr->findClosest(spawn, 1000.0f, 'tr**', 0);
 		if (tree) {
 			spawn = tree->bushPos();
@@ -639,9 +695,8 @@ void Doshin::update()
 		if (_350 > limit) {
 			_350 = limit;
 		}
-		limit = -limit;
-		if (_350 < limit) {
-			_350 = limit;
+		if (_350 < -limit) {
+			_350 = -limit;
 		}
 		rotY += _350;
 		_350 *= 0.8;
@@ -651,14 +706,14 @@ void Doshin::update()
 	}
 	if (shape->hasAnim()) {
 		if (angry) {
-			shape->getBoneMtx(31)->getPos(leftHand);
+			bonePosition(shape, 31, leftHand);
 		} else {
-			shape->getBoneMtx(28)->getPos(leftHand);
+			bonePosition(shape, 28, leftHand);
 		}
-		shape->getBoneMtx(17)->getPos(rightHand);
-		shape->getBoneMtx(38)->getPos(leftFoot);
-		shape->getBoneMtx(34)->getPos(rightFoot);
-		shape->getBoneMtx(7)->getPos(birdHelpPos);
+		bonePosition(shape, 17, rightHand);
+		bonePosition(shape, 38, leftFoot);
+		bonePosition(shape, 34, rightFoot);
+		bonePosition(shape, 7, birdHelpPos);
 		grabPos = leftHand;
 		grabPos += rightHand;
 		grabPos.scale(0.5f);
@@ -677,7 +732,9 @@ void Doshin::update()
 	if (pos.y < waterHeight) {
 		float head = birdHelpPos.y - waterHeight;
 		float feet = pos.y - waterHeight;
-		pace = 1.0 - 0.5 * (1.0 - head / (head - feet));
+		float height = head - feet;
+		pace = head / height;
+		pace = 1.0 - 0.5 * (1.0 - pace);
 		if (pace > 1.0f) {
 			pace = 1.0f;
 		}
@@ -686,7 +743,9 @@ void Doshin::update()
 		}
 		float splash = 10.0f * scale;
 		float dropSize = scale / 10.0f;
-		float leftY = leftHand.y;
+		Vector3 surface = pos;
+		surface.y = leftHand.y;
+		float leftY = surface.y;
 		if (leftY < 0.0f && birdHelpPos.y > 0.0f) {
 			waterSplash->add(birdHelpPos, moveVec, 2.0f * splash);
 		}
@@ -696,18 +755,8 @@ void Doshin::update()
 		if (leftY > 0.0f && rightFoot.y < 0.0f) {
 			waterSplash->add(rightFoot, moveVec, splash);
 		}
-		if (leftHand.y < 0.0f && leftHand.y > -splash) {
-			if (birdFlightMode == 5) {
-				effMgr->add(5, leftHand, dropSize, 0);
-			}
-			waterSplash->add(leftHand, moveVec, splash);
-		}
-		if (rightHand.y < 0.0f && rightHand.y > -splash) {
-			if (birdFlightMode == 5) {
-				effMgr->add(5, rightHand, dropSize, 0);
-			}
-			waterSplash->add(rightHand, moveVec, splash);
-		}
+		splashHand(*this, leftHand, splash, dropSize);
+		splashHand(*this, rightHand, splash, dropSize);
 		if (vel.length() > 10.0f && birdHelpPos.y > 0.0f && (rand() & 1)) {
 			Vector3 spray = pos;
 			spray.x += (rand() & 31) - 15;
@@ -717,7 +766,8 @@ void Doshin::update()
 	}
 	if (_324) {
 		_324++;
-		_320 = 1.0 - _324 / 1200.0f;
+		float fatigue = _324 / 1200.0f;
+		_320 = 1.0 - fatigue;
 		if (_320 > 1.0f) {
 			_320 = 1.0f;
 		}
@@ -727,21 +777,20 @@ void Doshin::update()
 	} else {
 		_320 = pace;
 	}
-	float growth = (scale - 5.0) / 25.0;
-	float stride = 0.01 + -0.004 * growth;
-	walkSpeed = stride * _320;
-	turnSpeed = (float)(0.08 + -0.04 * growth) * _320;
-	_1F0 = 3.0f * stride * _320;
+	updateSpeed(*this);
 	if (angry) {
 		Sodoru::trigger(4);
 		walkSpeed *= 1.2f;
 		_1F0 *= 1.2f;
 	}
 	birdFlightMode = 0;
-	if (morphFrame && --morphFrame == 0) {
-		angry = !angry;
-		shape = angry ? jashinShape : doshShape;
-		_201 = angry;
+	if (morphFrame) {
+		morphFrame--;
+		if (morphFrame == 0) {
+			angry = !angry;
+			shape = angry ? jashinShape : doshShape;
+			_201 = angry;
+		}
 	}
 	Biped::update();
 	if (pos.y > 5000.0f) {
@@ -764,8 +813,15 @@ static inline void tryJump(Doshin& giant)
 {
 	if (giant.controller->buttons & 32) {
 		Sodoru::trigger(24);
-		int level = giant.heightIndex;
-		sndMgr->playFX(level >= 10 ? 12 : level >= 5 ? 10 : 11, false, &giant);
+		int sound;
+		if (giant.heightIndex >= 10) {
+			sound = 12;
+		} else if (giant.heightIndex >= 5) {
+			sound = 10;
+		} else {
+			sound = 11;
+		}
+		sndMgr->playFX(sound, false, &giant);
 		giant.stateAnim.setState(&Doshin::s_jumpStart);
 		stats->add(14, 1);
 	}
@@ -817,7 +873,15 @@ static inline bool tryMorph(Doshin& giant)
 		sun->_148 = giant.angry ^ 1;
 		if (giant.angry) {
 			Sodoru::trigger(39);
-			sndMgr->playFX(giant.heightIndex >= 10 ? 72 : giant.heightIndex >= 5 ? 71 : 25, false, &giant);
+			int sound;
+			if (giant.heightIndex >= 10) {
+				sound = 72;
+			} else if (giant.heightIndex >= 5) {
+				sound = 71;
+			} else {
+				sound = 25;
+			}
+			sndMgr->playFX(sound, false, &giant);
 		} else {
 			Sodoru::trigger(38);
 			sndMgr->playFX(giant.heightIndex >= 10 ? 70 : giant.heightIndex >= 5 ? 69 : 24, false, &giant);
@@ -825,6 +889,18 @@ static inline bool tryMorph(Doshin& giant)
 		return true;
 	}
 	return false;
+}
+
+static inline int carryAnim(Doshin& giant, int seq)
+{
+	if (giant.heldObj) {
+		if (giant.heavy) {
+			seq += 2;
+		} else {
+			seq++;
+		}
+	}
+	return seq;
 }
 
 void Doshin::s_stand()
@@ -839,14 +915,7 @@ void Doshin::s_stand()
 	if (absf(turn) > 0.0f) {
 		walkSound = 0;
 		stateAnim.setState(&Doshin::s_walk);
-		seq = 3;
-		if (heldObj) {
-			if (heavy) {
-				seq = 5;
-			} else {
-				seq = 4;
-			}
-		}
+		seq = carryAnim(*this, 3);
 		stateAnim.play(seq, 1.0f);
 		return;
 	}
@@ -906,12 +975,35 @@ void Doshin::s_stand()
 	}
 }
 
+static inline void playStep(Doshin& giant, int sound)
+{
+	if (giant.heightIndex >= 10) {
+		sys->getController(0)->setRumble(2, 4);
+	}
+	sndMgr->playFX(sound, true, &giant);
+	stats->add(3, 1);
+}
+
+static inline int walkStep(Animator& anim)
+{
+	int frame = anim.mFrame;
+	int step = 0;
+	if (frame > 60 && frame < 70) {
+		step = 1;
+	}
+	if (frame > 110 && frame < 120) {
+		step = 2;
+	}
+	return step;
+}
+
 void Doshin::s_walk()
 {
 	birdFlightMode = 2;
 	_334 = 0;
+	int seq;
 	if (absf(turn) >= 1.2f) {
-		int seq = 6;
+		seq = 6;
 		if (heldObj) {
 			if (heavy) {
 				seq = 8;
@@ -922,7 +1014,7 @@ void Doshin::s_walk()
 		stateAnim.setAnim(seq);
 	} else {
 		_D4 &= ~0x100;
-		int seq = 3;
+		seq = 3;
 		if (heldObj) {
 			if (heavy) {
 				seq = 5;
@@ -962,30 +1054,15 @@ void Doshin::s_walk()
 			rightStep = heightIndex >= 10 ? 6 : heightIndex >= 5 ? 5 : 4;
 			leftStep = heightIndex >= 10 ? 60 : heightIndex >= 5 ? 59 : 58;
 		}
-		int step = 0;
-		int frame = stateAnim.mFrame;
-		if ((int)stateAnim.mFrame > 60 && frame < 70) {
-			step = 1;
-		}
-		if (frame > 110 && frame < 120) {
-			step = 2;
-		}
+		int step = walkStep(stateAnim);
 		if (step != walkSound) {
 			walkSound = step;
 			switch (walkSound) {
 			case 1:
-				if (heightIndex >= 10) {
-					sys->getController(0)->setRumble(2, 4);
-				}
-				sndMgr->playFX(leftStep, true, this);
-				stats->add(3, 1);
+				playStep(*this, leftStep);
 				break;
 			case 2:
-				if (heightIndex >= 10) {
-					sys->getController(0)->setRumble(2, 4);
-				}
-				sndMgr->playFX(rightStep, true, this);
-				stats->add(3, 1);
+				playStep(*this, rightStep);
 				break;
 			}
 		}
@@ -1397,7 +1474,7 @@ static inline void tryPickup(Doshin& giant)
 {
 	Object* object = giant.facePickup(true);
 	if (object) {
-		float pickupHeight = (giant.birdHelpPos.y + giant.pos.y) * 0.5f;
+		float pickupHeight = (giant.birdHelpPos.y + giant.pos.y) / 2.0f;
 		if (absf(object->pos.y - pickupHeight) < 100.0f && pickupHeight <= water->level) {
 			giant.stateAnim.setState(&Doshin::s_pickupWater);
 			return;
