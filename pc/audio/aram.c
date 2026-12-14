@@ -98,3 +98,22 @@ void aramUploadData(void* src, size_t dst, unsigned long len, unsigned long prio
 }
 
 void aramSyncTransferQueue(void) {}
+
+uint8_t* pcAramMemory(size_t* size) {
+  *size = sizeof(memory);
+  return memory;
+}
+
+uint32_t pcAramSamples(void) { return cursor; }
+
+size_t pcAramStreams(PcAramRegion* regions, size_t max) {
+  size_t count = 0;
+  for (unsigned i = 0; i < SYNTH_MAX_VOICES; ++i) {
+    if (streams[i].size) {
+      if (count < max)
+        regions[count] = (PcAramRegion){streams[i].start, streams[i].size};
+      ++count;
+    }
+  }
+  return count;
+}

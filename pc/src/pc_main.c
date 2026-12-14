@@ -161,6 +161,7 @@ static int runGame(void)
 
 int main(int argc, char* argv[])
 {
+	doshin_state_fixed_image(argv);
 	const char* path = NULL;
 	for (int i = 1; i < argc; ++i) {
 		if (strcmp(argv[i], "--dvd") == 0 && i + 1 < argc)
@@ -193,6 +194,7 @@ int main(int argc, char* argv[])
 		return EXIT_FAILURE;
 	}
 	doshin_debug_init();
+	doshin_state_init();
 	int result = runGame();
 	shutdownGame();
 	return result;

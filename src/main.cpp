@@ -252,7 +252,11 @@ int main()
 	gameFile.optionsOnly = false;
 	gameFile.loadedCardID = -1;
 	tmpSaveSize = gameFile.getSectionSize(1);
+#ifdef TARGET_PC
+	tmpSaveBuf = doshin_array<unsigned char>(tmpSaveSize);
+#else
 	tmpSaveBuf = new unsigned char[tmpSaveSize];
+#endif
 
 #ifdef VERSION_PAL
 	sys->changeDir("/doshin");

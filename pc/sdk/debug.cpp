@@ -23,6 +23,8 @@ static FILE* timing;
 static AuroraReadbackStream reader;
 static u32 pending, width, height;
 static std::thread writer;
+static std::vector<u32> stateSaves, stateLoads;
+static u32 stateLoaded;
 bool doshin_uncapped;
 
 static u32 option(const char* name, u32 fallback = 0)
@@ -37,6 +39,34 @@ static u32 option(const char* name, u32 fallback = 0)
 		std::exit(EXIT_FAILURE);
 	}
 	return static_cast<u32>(n);
+}
+
+static std::vector<u32> frameList(const char* name)
+{
+	std::vector<u32> frames;
+	const char* value = std::getenv(name);
+	while (value && *value) {
+		char* end;
+		unsigned long n = std::strtoul(value, &end, 10);
+		if (end == value || *value == '-' || n > UINT32_MAX || (*end && *end != ',')) {
+			std::fprintf(stderr, "Invalid %s value %s\n", name, std::getenv(name));
+			std::exit(EXIT_FAILURE);
+		}
+		frames.push_back(static_cast<u32>(n));
+		value = *end ? end + 1 : end;
+	}
+	return frames;
+}
+
+static bool takeFrame(std::vector<u32>& frames, u32 frame)
+{
+	for (auto it = frames.begin(); it != frames.end(); ++it) {
+		if (*it == frame) {
+			frames.erase(it);
+			return true;
+		}
+	}
+	return false;
 }
 
 static FILE* openFile(const char* path, const char* mode)
@@ -105,6 +135,8 @@ void doshin_debug_init()
 		timing = openFile(path, "w");
 		std::fputs("retrace,ns,updates\n", timing);
 	}
+	stateSaves = frameList("DOSHIN_STATE_SAVE");
+	stateLoads = frameList("DOSHIN_STATE_LOAD");
 	shots = std::getenv("DOSHIN_SHOTS");
 	interval = option("DOSHIN_SHOT_INTERVAL", DOSHIN_HZ);
 	if (shots && interval) {
@@ -133,17 +165,20 @@ void doshin_capture()
 		pending = frame;
 }
 
-static void writeShot(std::vector<u8> pixels, u32 frame, u32 w, u32 h)
+static void writeShot(std::vector<u8> pixels, u32 frame, u32 w, u32 h, u32 generation)
 {
 	char path[1024];
+	char suffix[16] = "";
+	if (generation)
+		std::snprintf(suffix, sizeof(suffix), "-%u", generation);
 	for (std::size_t i = 3; i < pixels.size(); i += 4)
 		pixels[i] = 0xFF;
 	SDL_Surface* image = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, pixels.data(), w * 4);
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-	std::snprintf(path, sizeof(path), "%s/%06u.png", shots, frame);
+	std::snprintf(path, sizeof(path), "%s/%06u%s.png", shots, frame, suffix);
 	bool ok = image && SDL_SavePNG(image, path);
 #else
-	std::snprintf(path, sizeof(path), "%s/%06u.bmp", shots, frame);
+	std::snprintf(path, sizeof(path), "%s/%06u%s.bmp", shots, frame, suffix);
 	bool ok = image && SDL_SaveBMP(image, path);
 #endif
 	if (!ok)
@@ -160,7 +195,7 @@ static void saveShot()
 		return;
 	if (writer.joinable())
 		writer.join();
-	writer = std::thread(writeShot, std::move(pixels), pending, width, height);
+	writer = std::thread(writeShot, std::move(pixels), pending, width, height, stateLoaded);
 	pending = 0;
 }
 
@@ -175,6 +210,8 @@ void doshin_debug_shutdown()
 }
 
 void doshin_count_update() { ++updates; }
+
+void doshin_debug_state_loaded() { ++stateLoaded; }
 
 void doshin_debug_frame(unsigned frame)
 {
@@ -191,6 +228,10 @@ void doshin_debug_frame(unsigned frame)
 			ticks -= DOSHIN_HZ;
 		}
 	}
+	if (takeFrame(stateSaves, frame))
+		doshin_state_request(1);
+	if (takeFrame(stateLoads, frame))
+		doshin_state_request(2);
 	if (limit && frame >= limit)
 		doshin_quit();
 }

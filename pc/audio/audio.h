@@ -24,6 +24,17 @@ bool pcAudioPlaying(void);
 int16_t* pcAudioDmaBuffer(void);
 void pcAudioTick(int16_t* stereo);
 
+typedef struct {
+  uint32_t offset;
+  uint32_t size;
+} PcAramRegion;
+
+uint8_t* pcAramMemory(size_t* size);
+uint32_t pcAramSamples(void);
+size_t pcAramStreams(PcAramRegion* regions, size_t max);
+void* pcAudioDmaState(size_t* size);
+void pcAudioSetAllocator(void* (*allocate)(size_t), void (*release)(void*));
+
 #ifdef __cplusplus
 }
 #endif

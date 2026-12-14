@@ -11,6 +11,9 @@ else ()
 endif ()
 
 add_library(doshin_audio STATIC ${RUNTIME} aram.c groups.c mixer.c output.c)
+if (DEFINED GAME_SECTIONS_FLAGS)
+  set_source_files_properties(${RUNTIME} aram.c groups.c mixer.c PROPERTIES COMPILE_OPTIONS "${GAME_SECTIONS_FLAGS}")
+endif ()
 target_compile_definitions(doshin_audio PUBLIC TARGET_PC=1 ${DOSHIN_VERSION_DEFINE}
   MUSY_TARGET=0 MUSY_VERSION_MAJOR=1 MUSY_VERSION_MINOR=5 MUSY_VERSION_PATCH=${PATCH})
 target_include_directories(doshin_audio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${MUSYX_ROOT}/include"

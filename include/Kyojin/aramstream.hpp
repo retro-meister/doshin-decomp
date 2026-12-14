@@ -2,9 +2,15 @@
 #define KYOJIN_ARAMSTREAM_HPP
 
 #include "Kyojin/stream.hpp"
+#ifdef TARGET_PC
+#include "pc_heap.hpp"
+#endif
 
 class ARAMStream : public Stream {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	ARAMStream(unsigned int address, unsigned int size);
 #ifdef TARGET_PC
 	virtual void* getBuffer();

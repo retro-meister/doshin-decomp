@@ -3810,7 +3810,11 @@ void CubeGfx::loadTextures()
 	waterTex->setWrap(true, true);
 	specTex = loadTexture("/doshin/textures/spec2.tpl");
 	specTex->setWrap(false, false);
+#ifdef TARGET_PC
+	char* buf = doshin_array<char>(256);
+#else
 	char* buf = new char[256];
+#endif
 	for (int i = 0; i < 256; i++) {
 		buf[i] = -1;
 	}
@@ -3847,7 +3851,11 @@ void CubeGfx::init()
 #else
 	setRenderMode(1);
 #endif
+#ifdef TARGET_PC
+	fifoBuf = doshin_array<u8>(0x40000);
+#else
 	fifoBuf = new u8[0x40000];
+#endif
 	GXInit(fifoBuf, 0x40000);
 #ifdef TARGET_PC
 	AuroraSetDrawsBlocking(true);
@@ -3862,7 +3870,11 @@ void CubeGfx::init()
 	frameBuffer[1] = new FrameBuffer(fbSize);
 	drawFB = frameBuffer[0];
 	dispFB = drawFB;
+#ifdef TARGET_PC
+	dlBuf = doshin_array<u8>(0x1F4000);
+#else
 	dlBuf = new u8[0x1F4000];
+#endif
 	dlPos = 0;
 	for (int i = 0; i < 8; i++) {
 		lights[i] = 0;
@@ -3894,9 +3906,17 @@ void CubeGfx::init()
 	debugDrawReady = true;
 #ifdef VERSION_PAL
 	if (OSGetFontEncode() == OS_FONT_ENCODE_SJIS) {
+#ifdef TARGET_PC
+		fontHeader = (OSFontHeader*)doshin_array<u8>(OS_FONT_SIZE_SJIS);
+#else
 		fontHeader = (OSFontHeader*)new u8[OS_FONT_SIZE_SJIS];
+#endif
 	} else {
+#ifdef TARGET_PC
+		fontHeader = (OSFontHeader*)doshin_array<u8>(OS_FONT_SIZE_ANSI);
+#else
 		fontHeader = (OSFontHeader*)new u8[OS_FONT_SIZE_ANSI];
+#endif
 	}
 	if (!OSInitFont(fontHeader)) {
 		sys->getLog(1)->printf("Cant load font");

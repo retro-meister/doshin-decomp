@@ -64,9 +64,22 @@ if (DOSHIN_VERSION STREQUAL "GKDJ01")
   list(FILTER GAME EXCLUDE REGEX "/msgdata(EU)?\\.cpp$")
 endif ()
 
-add_executable(doshin src/pc_main.c sdk/debug.cpp sdk/heap.cpp sdk/font.cpp sdk/input.cpp sdk/os.c sdk/stubs.c sdk/vi.c
-  ${ROOT}/libs/dolphin/src/support/List.c ${ROOT}/libs/dolphin/src/support/Tree.c
-  ${ROOT}/libs/dolphin/src/support/string.c ${GAME} ${PIPELINE} ${JPEG})
+set(SUPPORT ${ROOT}/libs/dolphin/src/support/List.c ${ROOT}/libs/dolphin/src/support/Tree.c
+  ${ROOT}/libs/dolphin/src/support/string.c)
+set(GAME_SECTIONS "${CMAKE_CURRENT_SOURCE_DIR}/sdk/game_sections.h")
+if (MSVC)
+  set(GAME_SECTIONS_FLAGS "/FI${GAME_SECTIONS}")
+else ()
+  set(GAME_SECTIONS_FLAGS -include "${GAME_SECTIONS}")
+endif ()
+set_source_files_properties(${GAME} ${PIPELINE} ${JPEG} ${SUPPORT} PROPERTIES COMPILE_OPTIONS "${GAME_SECTIONS_FLAGS}")
+if (MSVC)
+  set_source_files_properties(${GAME} PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+    COMPILE_OPTIONS "/FIcmath;${GAME_SECTIONS_FLAGS}")
+endif ()
+
+add_executable(doshin src/pc_main.c sdk/debug.cpp sdk/heap.cpp sdk/font.cpp sdk/input.cpp sdk/os.c sdk/rand.c
+  sdk/savestate.cpp sdk/stubs.c sdk/vi.c ${SUPPORT} ${GAME} ${PIPELINE} ${JPEG})
 target_sources(doshin PRIVATE sdk/gx.cpp)
 if (DOSHIN_VERSION STREQUAL "GKDP01")
   set(font "${CMAKE_CURRENT_SOURCE_DIR}/assets/font_western.bin")
@@ -87,7 +100,7 @@ if (MSVC)
 else ()
   target_compile_options(doshin PRIVATE -Werror=return-type -Wno-write-strings)
 endif ()
-target_link_libraries(doshin PRIVATE aurora::core aurora::gx aurora::vi aurora::pad aurora::os
+target_link_libraries(doshin PRIVATE xxHash::xxhash aurora::core aurora::gx aurora::vi aurora::pad aurora::os
   aurora::main aurora::mtx aurora::dvd aurora::card aurora::thp)
 aurora_copy_runtime_dlls(doshin)
 if (APPLE)

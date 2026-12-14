@@ -22,9 +22,16 @@ struct Actor;
 class FileStream;
 
 struct FrameBuffer {
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	FrameBuffer(int sz)
 	{
+#ifdef TARGET_PC
+		ptr = doshin_array<u8>(sz);
+#else
 		ptr = new u8[sz];
+#endif
 		size = sz;
 	}
 

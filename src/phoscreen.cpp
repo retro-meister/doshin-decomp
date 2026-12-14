@@ -69,7 +69,11 @@ void Photo::grab(Gfx& gfx)
 	sys->getLog(0)->printf("Grabbing photo %dx%d.\n", width, height);
 	int x;
 	int iconY, iconX;
+#ifdef TARGET_PC
+	unsigned char* dst = doshin_array<unsigned char>(width * height * 3);
+#else
 	unsigned char* dst = new unsigned char[width * height * 3];
+#endif
 	rawData = dst;
 	int y;
 	int columnStep;
@@ -188,7 +192,11 @@ void Photo::readJPEG(Stream& stream, int size)
 void Photo::free()
 {
 	if (rawData) {
+#ifdef TARGET_PC
+		doshin_free(rawData);
+#else
 		delete[] rawData;
+#endif
 		rawData = 0;
 	}
 }

@@ -888,7 +888,9 @@ static inline void initHeaps()
 	void* lo = (void*)OSRoundUp32B(OSGetArenaLo());
 	void* hi = (void*)OSRoundUp32B(OSGetArenaHi());
 	OSSetArenaLo(OSInitAlloc(lo, hi, 3));
-#ifdef VERSION_PAL
+#ifdef TARGET_PC
+	cubeSys.sysHeap.init("Sys", 0x600000);
+#elif defined(VERSION_PAL)
 	cubeSys.sysHeap.init("Sys", 0x500000);
 #else
 	cubeSys.sysHeap.init("Sys", 0x400000);

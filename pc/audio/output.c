@@ -98,6 +98,11 @@ void AIStopDMA(void) {
 }
 
 s16* pcAudioDmaBuffer(void) { return dma.data; }
+
+void* pcAudioDmaState(size_t* size) {
+  *size = sizeof(dma);
+  return &dma;
+}
 u32 AIGetDMALength(void) { return dma.frames * 4; }
 u32 AIGetDMABytesLeft(void) { return (dma.frames - dma.pos) * 4; }
 BOOL AIGetDMAEnableFlag(void) { return dma.playing; }

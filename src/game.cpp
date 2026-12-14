@@ -889,6 +889,7 @@ int MainGameMode::go()
 			state = 1;
 			break;
 		}
+		doshin_state_point(&fastForward, &checkedSave, &cooldown);
 #endif
 		if (!paused) {
 			int extra;

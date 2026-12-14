@@ -3,6 +3,7 @@
 
 #include "Kyojin/filestream.hpp"
 #ifdef TARGET_PC
+#include "pc_heap.hpp"
 #include <atomic>
 #endif
 
@@ -102,6 +103,9 @@ public:
 
 class MusyxMgr {
 public:
+#ifdef TARGET_PC
+	DOSHIN_HEAP_OBJECT
+#endif
 	void init();
 	void update();
 	void pause();

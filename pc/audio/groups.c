@@ -12,6 +12,26 @@ typedef struct {
 
 static Group groups[128];
 static unsigned groupCount;
+static void* (*allocHook)(size_t);
+static void (*freeHook)(void*);
+
+void pcAudioSetAllocator(void* (*allocate)(size_t), void (*release)(void*)) {
+  allocHook = allocate;
+  freeHook = release;
+}
+
+static void* allocate(size_t size) {
+  return allocHook ? allocHook(size) : malloc(size);
+}
+
+static void release(void* ptr) {
+  if (!ptr)
+    return;
+  if (freeHook)
+    freeHook(ptr);
+  else
+    free(ptr);
+}
 
 static u16 read16(const u8* p) {
   return (u16)(p[0] << 8 | p[1]);
@@ -136,9 +156,11 @@ static SDIR_DATA* sampleDir(const u8* data, size_t size, size_t sampleSize) {
     ++count;
   if (!count || count * 32 + 4 > size)
     return NULL;
-  SDIR_DATA* dir = calloc(count + 1, sizeof(SDIR_DATA) + sizeof(SNDADPCMinfo));
+  size_t dirSize = (count + 1) * (sizeof(SDIR_DATA) + sizeof(SNDADPCMinfo));
+  SDIR_DATA* dir = allocate(dirSize);
   if (!dir)
     return NULL;
+  memset(dir, 0, dirSize);
   SNDADPCMinfo* info = (SNDADPCMinfo*)(dir + count + 1);
   for (size_t i = 0; i < count; ++i) {
     const u8* p = data + i * 32;
@@ -174,14 +196,14 @@ static SDIR_DATA* sampleDir(const u8* data, size_t size, size_t sampleSize) {
   dir[count].id = 0xffff;
   return dir;
 fail:
-  free(dir);
+  release(dir);
   return NULL;
 }
 
 static void freeGroup(Group g) {
-  free(g.project);
-  free(g.pool);
-  free(g.dir);
+  release(g.project);
+  release(g.pool);
+  release(g.dir);
 }
 
 void pcFreeGroups(void) {
@@ -193,7 +215,7 @@ bool pcPushGroup(u16 id, const void* project, size_t projectSize, const void* po
                  const void* dir, size_t dirSize, const void* samples, size_t sampleSize) {
   if (!project || !pool || !dir || !samples || groupCount == 128)
     return false;
-  Group g = {malloc(projectSize), malloc(poolSize), sampleDir(dir, dirSize, sampleSize)};
+  Group g = {allocate(projectSize), allocate(poolSize), sampleDir(dir, dirSize, sampleSize)};
   if (!g.project || !g.pool || !g.dir)
     goto fail;
   memcpy(g.project, project, projectSize);

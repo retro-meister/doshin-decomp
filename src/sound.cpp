@@ -90,7 +90,11 @@ inline ARAMStream::ARAMStream(unsigned int address, unsigned int size)
 	base = address;
 	length = size;
 	position = 0;
+#ifdef TARGET_PC
+	buffer = doshin_array<unsigned char>(1024);
+#else
 	buffer = new unsigned char[1024];
+#endif
 }
 
 #ifdef TARGET_PC
@@ -99,13 +103,17 @@ static void* sndAlloc(size_t size)
 static void* sndAlloc(unsigned long size)
 #endif
 {
+#ifdef TARGET_PC
+	return doshin_array<unsigned char>(size);
+#else
 	return new unsigned char[size];
+#endif
 }
 
 static void sndFree(void* ptr)
 {
 #ifdef TARGET_PC
-	delete[] static_cast<unsigned char*>(ptr);
+	doshin_free(ptr);
 #else
 	::operator delete(ptr);
 #endif
@@ -472,7 +480,11 @@ void SndStream::init()
 	file = 0;
 	volumeFile = 0;
 	state = Idle;
+#ifdef TARGET_PC
+	volumeBlocks = reinterpret_cast<VolumeBlock*>(doshin_array<unsigned char>(256));
+#else
 	volumeBlocks = reinterpret_cast<VolumeBlock*>(new unsigned char[256]);
+#endif
 	volumeBlockCount = 0;
 	partner = 0;
 	targetVolume = 127;
@@ -482,8 +494,13 @@ void SndStream::init()
 	samples = bufLen / 8 * 14;
 	halfBytes = bufLen / 2;
 	halfSamples = samples / 2;
+#ifdef TARGET_PC
+	header = doshin_array<DSPHeader>(1);
+	buf = doshin_array<unsigned char>(bufLen + 4);
+#else
 	header = new DSPHeader;
 	buf = new unsigned char[bufLen + 4];
+#endif
 	buf[bufLen] = 0x69;
 	buf[bufLen + 1] = 0x69;
 	sys->getLog(0)->printf("init %d %d\n", bufLen, samples);

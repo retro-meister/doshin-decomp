@@ -32,8 +32,14 @@ static void handleEvent(const AuroraEvent* event)
 		doshin_quit();
 		break;
 	case AURORA_SDL_EVENT:
-		if (event->sdl.type == SDL_EVENT_KEY_DOWN && !event->sdl.key.repeat && event->sdl.key.scancode == SDL_SCANCODE_TAB)
+		if (event->sdl.type != SDL_EVENT_KEY_DOWN || event->sdl.key.repeat)
+			break;
+		if (event->sdl.key.scancode == SDL_SCANCODE_TAB)
 			toggleFastForward();
+		else if (event->sdl.key.key == SDLK_F1)
+			doshin_state_request(1);
+		else if (event->sdl.key.key == SDLK_F2)
+			doshin_state_request(2);
 		break;
 	case AURORA_CONTROLLER_ADDED:
 		fprintf(stderr, "Controller connected: %s\n", SDL_GetJoystickNameForID(event->controller));
@@ -54,6 +60,8 @@ VIRetraceCallback VISetPreRetraceCallback(VIRetraceCallback cb)
 }
 
 u32 VIGetRetraceCount(void) { return retraces; }
+unsigned doshin_get_retraces(void) { return retraces; }
+void doshin_set_retraces(unsigned count) { retraces = count; }
 
 void VIWaitForRetrace(void)
 {
@@ -69,6 +77,7 @@ void VIWaitForRetrace(void)
 			next = now;
 		next += SDL_NS_PER_SECOND / DOSHIN_HZ;
 	}
+	doshin_state_frame();
 	doshin_debug_frame(retraces);
 	do {
 		const AuroraEvent* event = aurora_update();
