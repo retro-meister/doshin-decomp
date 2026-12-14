@@ -1,0 +1,88 @@
+--- a/lib/dolphin/card.cpp
++++ b/lib/dolphin/card.cpp
+@@ -644,7 +644,7 @@
+   const auto res = card->getStatus(fileNo, kabuStat);
+   if (res == aurora::card::ECardResult::READY)
+     CopyKabuStatsToDolphin(kabuStat, stat);
+-  else
++  else if (res != aurora::card::ECardResult::NOFILE)
+     Log.error("Failed to get status of file at idx: {}", fileNo);
+
+   return static_cast<s32>(res);
+@@ -692,7 +692,7 @@
+   const auto res = card->openFile(fileName, handle);
+   if (res == aurora::card::ECardResult::READY)
+     CopyKabuFileHandleToDolphin(chan, handle, fileInfo);
+-  else
++  else if (res != aurora::card::ECardResult::NOFILE)
+     Log.error("Failed to open file: {}", fileName);
+
+   return static_cast<s32>(res);
+--- a/lib/card/CardGciFolder.cpp
++++ b/lib/card/CardGciFolder.cpp
+@@ -178,6 +178,8 @@
+   }
+
+   File header{filename};
++  header.m_reserved = UINT8_MAX;
++  header.m_reserved2 = UINT16_MAX;
+   std::memcpy(header.m_game, m_game, 4);
+   std::memcpy(header.m_maker, m_maker, 2);
+   header.m_modifiedTime = static_cast<uint32_t>(getGCTime());
+@@ -484,10 +486,34 @@
+ void CardGciFolder::getEncoding(uint16_t& encoding) const { encoding = (uint16_t)m_encoding; }
+
+ ECardResult CardGciFolder::format(ECardSlot deviceId, ECardSize size, EEncoding encoding) {
++  if (m_folderPath.empty()) {
++    return ECardResult::IOERROR;
++  }
++  std::error_code ec;
++  std::filesystem::path backup;
++  if (std::filesystem::is_directory(m_folderPath, ec)) {
++    backup = m_folderPath;
++    backup += ".backup";
++    for (unsigned i = 1; std::filesystem::exists(backup, ec); ++i) {
++      backup = m_folderPath;
++      backup += ".backup-" + std::to_string(i);
++    }
++    if (ec) {
++      return ECardResult::IOERROR;
++    }
++    std::filesystem::rename(m_folderPath, backup, ec);
++    if (ec) {
++      return ECardResult::IOERROR;
++    }
++  }
++  if (!io::create_directories(m_folderPath)) {
++    if (!backup.empty()) {
++      std::filesystem::rename(backup, m_folderPath, ec);
++    }
++    return ECardResult::IOERROR;
++  }
++  m_files.clear();
+   m_encoding = encoding;
+-  if (m_folderPath.empty() || !io::create_directories(m_folderPath)) {
+-    return ECardResult::IOERROR;
+-  }
+   return m_error = ECardResult::READY;
+ }
+
+@@ -572,6 +598,10 @@
+
+     File fileData;
+     if (!io::read_exact(file.get(), &fileData, sizeof(File))) {
++      const auto size = SDL_GetIOSize(file.get());
++      if (size >= 0 && size < static_cast<Sint64>(sizeof(File))) {
++        m_error = ECardResult::BROKEN;
++      }
+       Log.warn("Failed to read GCI file '{}'", io::fs_path_to_string(path));
+       return false;
+     }
+@@ -592,6 +622,7 @@
+     const auto fileSize = SDL_GetIOSize(file.get());
+     if (fileSize < static_cast<Sint64>(sizeof(File)) || fileData.m_blockCount == 0 ||
+         fileSize != sizeof(File) + static_cast<size_t>(fileData.m_blockCount) * BlockSize) {
++      m_error = ECardResult::BROKEN;
+       Log.warn("Invalid GCI file size: '{}'", io::fs_path_to_string(path));
+       return false;
+     }

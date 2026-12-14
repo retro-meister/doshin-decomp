@@ -79,7 +79,11 @@ void FileHandler::skipBanner(Stream& s)
 
 void FileHandler::writeBanner(Stream& s)
 {
+#ifdef TARGET_PC
+	char buf[64] = {};
+#else
 	char buf[64];
+#endif
 	strcpy(buf, comment1);
 	strcpy(buf + 32, comment2);
 	s.write(buf, 64);
@@ -98,6 +102,10 @@ bool FileHandler::exists()
 			s->close();
 			return true;
 		}
+#ifdef TARGET_PC
+	} catch (NoFileError&) {
+		return false;
+#endif
 	} catch (StreamError e) {
 		sys->getLog(0)->printf("Cardfile exists error: %d\n", e.error);
 	}
@@ -175,6 +183,12 @@ bool FileHandler::check()
 	try {
 		Stream* s = sys->openCardFile(filename, 'r');
 		if (s) {
+#ifdef TARGET_PC
+			if (s->getLength() != getTotalSize()) {
+				s->close();
+				return false;
+			}
+#endif
 			cardID = sys->getCardID(0);
 			for (int i = 0; i < numSections; i++) {
 				s->resetChecksum();
@@ -203,6 +217,10 @@ bool FileHandler::check()
 			s->close();
 			return sectionValid[0];
 		}
+#ifdef TARGET_PC
+	} catch (NoFileError&) {
+		return false;
+#endif
 	} catch (StreamError e) {
 		sys->getLog(0)->printf("Cardfile check error: %d\n", e.error);
 	}

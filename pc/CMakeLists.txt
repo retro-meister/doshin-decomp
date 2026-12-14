@@ -23,8 +23,8 @@ endif ()
 set(AURORA_ENABLE_DVD ON CACHE BOOL "" FORCE)
 set(AURORA_ENABLE_CARD ON CACHE BOOL "" FORCE)
 set(AURORA_ENABLE_TESTS OFF CACHE BOOL "")
-add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
-include(extern/aurora/cmake/AuroraCopyRuntimeDLLs.cmake)
+include(cmake/Aurora.cmake)
+include("${aurora_patched}/cmake/AuroraCopyRuntimeDLLs.cmake")
 
 if (MSVC)
   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
@@ -45,10 +45,19 @@ endif ()
 add_executable(doshin src/pc_main.c sdk/font.cpp sdk/input.cpp sdk/os.c sdk/stubs.c sdk/vi.c
   ${ROOT}/libs/dolphin/src/support/List.c ${ROOT}/libs/dolphin/src/support/Tree.c
   ${ROOT}/libs/dolphin/src/support/string.c ${GAME} ${PIPELINE} ${JPEG})
+target_sources(doshin PRIVATE sdk/gx.cpp)
+if (DOSHIN_VERSION STREQUAL "GKDP01")
+  set(font "${CMAKE_CURRENT_SOURCE_DIR}/assets/font_western.bin")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${font}")
+  file(READ "${font}" font_hex HEX)
+  string(REGEX REPLACE "(..)" "0x\\1," font_bytes "${font_hex}")
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/font_western.inc" CONTENT "${font_bytes}\n")
+  target_include_directories(doshin PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+endif ()
 add_subdirectory(audio)
 add_subdirectory(loaders)
 target_precompile_headers(doshin PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:<cmath$<ANGLE-R>>")
-target_include_directories(doshin PRIVATE sdk extern/aurora/include
+target_include_directories(doshin PRIVATE sdk "${aurora_patched}/include"
   ${ROOT}/include ${ROOT}/libs/dolphin/include ${ROOT}/libs/libjpeg/include)
 target_compile_definitions(doshin PRIVATE TARGET_PC=1 ${DOSHIN_VERSION_DEFINE} DOSHIN_VERSION="${DOSHIN_VERSION}"
   DOSHIN_DEFAULT_DVD="${ROOT}/orig/${DOSHIN_VERSION}/disc.rvz")

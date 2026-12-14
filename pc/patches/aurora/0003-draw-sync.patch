@@ -1,0 +1,30 @@
+--- a/lib/dolphin/gx/GXManage.cpp
++++ b/lib/dolphin/gx/GXManage.cpp
+@@ -277,8 +277,24 @@
+
+ GXDrawDoneCallback GXSetDrawDoneCallback(GXDrawDoneCallback cb) { return aurora::gx::fifo::set_draw_done_callback(cb); }
+
+-void GXSetDrawSync(u16 token) {}
+-
+-u16 GXReadDrawSync() { return 0; }
++static GXDrawSyncCallback sDrawSyncCallback;
++static u16 sDrawSyncToken;
++
++GXDrawSyncCallback GXSetDrawSyncCallback(GXDrawSyncCallback callback) {
++  const auto previous = sDrawSyncCallback;
++  sDrawSyncCallback = callback;
++  return previous;
++}
++
++void GXSetDrawSync(u16 token) {
++  GXFlush();
++  aurora::gx::fifo::drain();
++  sDrawSyncToken = token;
++  if (sDrawSyncCallback) {
++    sDrawSyncCallback(token);
++  }
++}
++
++u16 GXReadDrawSync() { return sDrawSyncToken; }
+
+ void GXSetMisc(GXMiscToken token, u32 val) {}

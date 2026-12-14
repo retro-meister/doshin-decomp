@@ -7,20 +7,7 @@
 
 #define STUB() do { static bool logged; if (!logged) { logged = true; fprintf(stderr, "[stub] %s\n", __func__); } } while (0)
 
-void GXPeekARGB(u16 x, u16 y, u32* color) { STUB(); *color = 0; }
-void GXPokeARGB(u16 x, u16 y, u32 color) { STUB(); }
-void GXPokeAlphaUpdate(GXBool enable) { STUB(); }
-void GXPokeBlendMode(GXBlendMode mode, GXBlendFactor src, GXBlendFactor dst, GXLogicOp op) { STUB(); }
-void GXPokeZMode(GXBool compare, GXCompare func, GXBool update) { STUB(); }
 void GXReadXfRasMetric(u32* in, u32* out, u32* busy, u32* clocks) { STUB(); *in = *out = *busy = *clocks = 0; }
-GXDrawSyncCallback GXSetDrawSyncCallback(GXDrawSyncCallback callback)
-{
-	static GXDrawSyncCallback current;
-	GXDrawSyncCallback previous = current;
-	current = callback;
-	STUB();
-	return previous;
-}
 void GXWaitDrawDone(void) { GXDrawDone(); }
 void GXAbortFrame(void) { STUB(); }
 

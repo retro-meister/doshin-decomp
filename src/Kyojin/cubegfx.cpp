@@ -3848,6 +3848,9 @@ void CubeGfx::init()
 #endif
 	fifoBuf = new u8[0x40000];
 	GXInit(fifoBuf, 0x40000);
+#ifdef TARGET_PC
+	AuroraSetDrawsBlocking(true);
+#endif
 	VISetPreRetraceCallback(VIPreCallback);
 	GXSetDrawSyncCallback(drawSyncCallback);
 #ifndef TARGET_PC
@@ -4459,8 +4462,12 @@ Colour CubeGfx::getPixel(int x, int y)
 {
 	u32 argb;
 	GXPeekARGB(x, y, &argb);
+#ifdef TARGET_PC
+	return Colour(argb >> 16, argb >> 8, argb, argb >> 24);
+#else
 	char* p = (char*)&argb;
 	return Colour((int)p[1], (int)p[2], (int)p[3], (int)p[0]);
+#endif
 }
 
 void CubeTexture::write(Stream& s)
@@ -4657,6 +4664,12 @@ static inline GXTexFmt getCopyFmt(GXTexFmt fmt)
 void CubeGfx::copyTexture(Texture* tex, int x, int y, int w, int h, int flags)
 {
 	CubeTexture* ct = (CubeTexture*)tex;
+#ifdef TARGET_PC
+	if (tex == cardIcon) {
+		doshin_copy_card_icon(ct->data);
+		return;
+	}
+#endif
 	GXTexFmt fmt = getCopyFmt(GXGetTexObjFmt(&ct->texObj));
 	GXSetTexCopySrc(x, y, w, h);
 	GXSetTexCopyDst(ct->width, ct->height, fmt, (flags & 1) != 0);
@@ -5323,6 +5336,8 @@ void CubeGfx::endFrame()
 #ifdef TARGET_PC
 	drawDoneCallback();
 	VIWaitForRetrace();
+	if (!clearColourBuf)
+		aurora_preserve_frame();
 #else
 	GXSetDrawDone();
 	GXFlush();

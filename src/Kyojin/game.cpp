@@ -229,16 +229,28 @@ void GameMode::checkScreenGrab()
 		GXFlush();
 		GXDrawDone();
 		GXWaitDrawDone();
+#ifdef TARGET_PC
+		if (!doshin_capture_efb()) {
+			doScreenGrab = false;
+			return;
+		}
+#endif
 		unsigned char* row = new unsigned char[640 * 3];
 		for (int y = 0; y < 448; y++) {
 			int n = 0;
 			for (int x = 0; x < 640; x++) {
 				u32 pixel;
 				GXPeekARGB(x, y, &pixel);
+#ifdef TARGET_PC
+				row[n++] = pixel >> 16;
+				row[n++] = pixel >> 8;
+				row[n++] = pixel;
+#else
 				unsigned char* argb = (unsigned char*)&pixel;
 				row[n++] = argb[1];
 				row[n++] = argb[2];
 				row[n++] = argb[3];
+#endif
 			}
 			hio.write(1, row, n);
 		}
@@ -1092,6 +1104,12 @@ int MainGameMode::go()
 			if (cooldown) {
 				cooldown--;
 			}
+#ifdef TARGET_PC
+			if (takePhoto && !doshin_capture_efb()) {
+				takePhoto = false;
+				sys->askMsg(11, 0);
+			}
+#endif
 			if (takePhoto) {
 				cooldown = 60;
 				Photo photo;

@@ -874,7 +874,11 @@ static inline void initHeaps()
 #else
 	cubeSys.sysHeap.init("Sys", 0x400000);
 #endif
+#ifdef TARGET_PC
+	cubeSys.jpegHeap.init("Jpeg", 0x20000);
+#else
 	cubeSys.jpegHeap.init("Jpeg", 0xC800);
+#endif
 	lo = (void*)OSRoundUp32B(OSGetArenaLo());
 #ifdef TARGET_PC
 	cubeSys.mainHeap.init("Main", (char*)hi - (char*)lo);
@@ -1244,7 +1248,12 @@ CardFileInfo Card::getFileInfo(int fileNo)
 	status = 3;
 	int r = CARDGetStatus(chan, fileNo, &stat);
 	if (r >= 0) {
+#ifdef TARGET_PC
+		memcpy(fileInfo.name, stat.fileName, CARD_FILENAME_MAX);
+		fileInfo.name[CARD_FILENAME_MAX] = 0;
+#else
 		strcpy(fileInfo.name, stat.fileName);
+#endif
 		fileInfo.length = stat.length;
 		long long time = stat.time;
 		fileInfo.time = time;

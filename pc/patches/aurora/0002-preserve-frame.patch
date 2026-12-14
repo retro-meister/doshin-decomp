@@ -1,0 +1,92 @@
+--- a/include/aurora/aurora.h
++++ b/include/aurora/aurora.h
+@@ -197,6 +197,9 @@
+ const AuroraEvent* aurora_update();
+ bool aurora_begin_frame();
+ void aurora_end_frame();
++void aurora_end_frame_no_present();
++void aurora_preserve_frame();
++void aurora_wait_for_gpu_progress();
+
+ void aurora_set_log_level(AuroraLogLevel level);
+ void aurora_set_pause_on_focus_lost(bool value);
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -291,7 +291,7 @@
+   return true;
+ }
+
+-void end_frame() noexcept {
++void end_frame(bool present) noexcept {
+   ZoneScoped;
+ #ifdef AURORA_ENABLE_GX
+   gx::fifo::drain();
+@@ -316,7 +316,9 @@
+     rmlOverlay = rmlFrame.overlay;
+   }
+ #endif
+-  gfx::detail::record_xfb_present(std::move(drawData), std::move(rmlBindGroup), rmlOverlay);
++  if (present) {
++    gfx::detail::record_xfb_present(std::move(drawData), std::move(rmlBindGroup), rmlOverlay);
++  }
+   gfx::end_frame([](wgpu::CommandEncoder& encoder, std::vector<gfx::AfterSubmitCallback> callbacks) {
+     constexpr wgpu::CommandBufferDescriptor cmdBufDescriptor{.label = "Redraw command buffer"};
+     const auto commands = encoder.Finish(&cmdBufDescriptor);
+@@ -360,7 +362,14 @@
+ void aurora_shutdown() { aurora::shutdown(); }
+ const AuroraEvent* aurora_update() { return aurora::update(); }
+ bool aurora_begin_frame() { return aurora::begin_frame(); }
+-void aurora_end_frame() { aurora::end_frame(); }
++void aurora_end_frame() { aurora::end_frame(true); }
++void aurora_end_frame_no_present() { aurora::end_frame(false); }
++void aurora_preserve_frame() {
++#ifdef AURORA_ENABLE_GX
++  aurora::gx::fifo::drain();
++  aurora::gfx::preserve_efb();
++#endif
++}
+ SDL_Window* aurora_get_window() { return aurora::window::get_sdl_window(); }
+ AuroraWindowSize aurora_get_window_size() { return aurora::window::get_window_size(); }
+
+--- a/lib/gfx/frame.cpp
++++ b/lib/gfx/frame.cpp
+@@ -717,6 +717,10 @@
+
+ void gpu_synchronize() { render_worker::synchronize(); }
+
++extern "C" void aurora_wait_for_gpu_progress() {
++  wait_for_gpu_progress(std::chrono::milliseconds{1});
++}
++
+ void synchronize() { render_worker::synchronize(); }
+
+ void after_present() noexcept {
+--- a/lib/gfx/recording.hpp
++++ b/lib/gfx/recording.hpp
+@@ -68,6 +68,7 @@
+ };
+
+ void finish();
++void preserve_efb();
+ void begin_color_pass(const ColorPassDescriptor& desc);
+ void end_color_pass();
+ void queue_texture_copy(wgpu::TexelCopyTextureInfo src, wgpu::TexelCopyTextureInfo dst, wgpu::Extent3D size);
+--- a/lib/gfx/recording.cpp
++++ b/lib/gfx/recording.cpp
+@@ -1462,6 +1462,16 @@
+ }
+ #endif
+
++void preserve_efb() {
++  if (!g_recorder.active() || g_recorder.inOffscreen || g_recorder.currentRenderPass != 0) {
++    return;
++  }
++  auto& pass = current_render_passes()[0];
++  if (!pass.hasDraws) {
++    pass.colorAttachments[SceneColorAttachmentIndex].clear = false;
++  }
++}
++
+ void finish() {
+   ZoneScoped;
+   if (!g_recorder.active()) {
