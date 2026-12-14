@@ -4260,7 +4260,8 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetBlendMode(GX_BM_LOGIC, GX_BL_ONE, GX_BL_ZERO, GX_LO_XOR);
 		break;
 	}
-	switch (mat->mode) {
+	int mode = mat->mode;
+	switch (mode) {
 	case 21:
 		GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
 		GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP1, GX_COLOR0A0);
@@ -4417,11 +4418,12 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetTevIndWarp(GX_TEVSTAGE1, GX_INDTEXSTAGE0, GX_TRUE, GX_TRUE, GX_ITM_1);
 		{
 			f32 mtx[2][3];
-			mtx[0][0] = 0.1f;
+			float scale = 0.1f;
+			mtx[0][0] = scale;
 			mtx[0][1] = 0.0f;
 			mtx[0][2] = 0.0f;
 			mtx[1][0] = 0.0f;
-			mtx[1][1] = 0.1f;
+			mtx[1][1] = scale;
 			mtx[1][2] = 0.0f;
 			GXSetIndTexMtx(GX_ITM_1, mtx, 1);
 		}
