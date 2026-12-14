@@ -86,7 +86,13 @@ bool MonumentGameMode::init(int mode)
 		cam->right = 0.5f;
 		cam->type = 0;
 		PSMTXIdentity(cam->view.m);
-		C_MTXFrustum((Mtx44Ptr)cam->proj.m, cam->top, cam->bottom, cam->left, cam->right, cam->nearZ, cam->farZ);
+		const float farZ = cam->farZ;
+		const float nearZ = cam->nearZ;
+		const float right = cam->right;
+		const float left = cam->left;
+		const float bottom = cam->bottom;
+		const float top = cam->top;
+		C_MTXFrustum((Mtx44Ptr)cam->proj.m, top, bottom, left, right, nearZ, farZ);
 		preview->camera = camera;
 		for (int i = 0; i < 16; i++) {
 			love[i] = new ShapeNode(monumentsLove[i + 1]);
@@ -141,20 +147,18 @@ void MonumentGameMode::drawInfo(Gfx& gfx, int index)
 		index = 30;
 
 	Material shade;
-	shade.init();
 	shade.colour.set(0, 0, 0, 150);
 	shade.type = 2;
 	gfx.useMaterial(&shade);
 
-	int height = 385;
-	int width = 490;
-	int y = 45;
-	int x = 75;
+	short height = 385;
+	short width = 490;
+	short y = 45;
+	short x = 75;
 	gfx.drawRectangle(x, y, width, height);
 
 	infoTexture->tile = index;
 	Material text;
-	text.init();
 	text.addTexture(infoTexture);
 	text.mode = 2;
 	text.type = 2;
@@ -246,7 +250,6 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 void MonumentGameMode::drawSelect(Gfx& gfx)
 {
 	Material background;
-	background.init();
 	background.addTexture(selectionTexture);
 	background.mode = 2;
 	background.blend = 0;
@@ -257,7 +260,6 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	Material border;
 	int width = 133;
 	int height = 86;
-	border.init();
 	border.blend = 0;
 	gfx.useMaterial(&border);
 
@@ -265,8 +267,8 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 		int index = i >> 1;
 		int count = monumentCount(index);
 		if (count) {
-			float x = (index & 3) * width + 56;
-			float y = (index >> 2) * height + 50;
+			int x = (index & 3) * width + 56;
+			int y = (index >> 2) * height + 50;
 			if (i == selection)
 				gfx.setColour(Colour::DKGREY);
 			else
@@ -276,7 +278,7 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 			} else {
 				gfx.beginPrim(1, 1, 3);
 				if (i & 1) {
-					float right = x + width;
+					int right = x + width;
 					gfx.primPos(right, y, 0.0f);
 					y += height;
 					gfx.primPos(right, y, 0.0f);
@@ -292,24 +294,27 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	}
 
 	GXSetLineWidth(36, GX_TO_ZERO);
-	float x = (float)(((selection >> 1) & 3) * width + 56) - 3.0f;
-	float y = (float)(((selection >> 1) >> 2) * height + 50) - 3.0f;
+	int index = selection >> 1;
+	int columnX = (index & 3) * width + 56;
+	int rowY = (index >> 2) * height + 50;
+	float x = float(columnX) - 3.0f;
+	float y = float(rowY) - 3.0f;
 	gfx.setColour(Colour::WHITE);
 	if (monumentCount(selection >> 1) <= 1) {
 		gfx.drawFrame(x, y, width, height);
 	} else {
 		gfx.beginPrim(1, 4, 4);
 		if (selection & 1) {
-			float right = x + width;
+			float right = float(columnX + width) - 3.0f;
 			gfx.primPos(right, y, 0.0f);
-			float bottom = y + height;
+			float bottom = float(rowY + height) - 3.0f;
 			gfx.primPos(right, bottom, 0.0f);
 			gfx.primPos(x, bottom, 0.0f);
 			gfx.primPos(right, y, 0.0f);
 		} else {
 			gfx.primPos(x, y, 0.0f);
-			gfx.primPos(x + width, y, 0.0f);
-			gfx.primPos(x, y + height, 0.0f);
+			gfx.primPos(float(columnX + width) - 3.0f, y, 0.0f);
+			gfx.primPos(x, float(rowY + height) - 3.0f, 0.0f);
 			gfx.primPos(x, y, 0.0f);
 		}
 		gfx.endPrim();
@@ -359,7 +364,6 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	}
 
 	Material model;
-	model.init();
 	gfx.useMaterial(&model);
 	preview->w = 133;
 	preview->h = 86;
