@@ -99,6 +99,7 @@ bool FileHandler::exists()
 			return true;
 		}
 	} catch (StreamError e) {
+		char pad[4];
 		sys->getLog(0)->printf("Cardfile exists error: %d\n", e.error);
 	}
 	return false;
@@ -106,16 +107,10 @@ bool FileHandler::exists()
 
 bool FileHandler::create()
 {
-	int total = 0;
-	for (int i = 0; i < numSections; i++) {
-		total += sectionSizes[i];
-	}
+	int total = getTotalSize();
 	sys->getLog(0)->printf("Creating %s (%dk)\n", filename, total / 1024);
 	try {
-		int total2 = 0;
-		for (int i = 0; i < numSections; i++) {
-			total2 += sectionSizes[i];
-		}
+		int total2 = getTotalSize();
 		Stream* s = sys->createCardFile(filename, total2);
 		if (s) {
 			cardID = sys->getCardID(0);
@@ -196,7 +191,7 @@ bool FileHandler::check()
 				}
 				long calc = s->getChecksum();
 				int stored = s->readInt();
-				sectionValid[i] = (stored == calc);
+				sectionValid[i] = (calc == stored);
 				sys->getLog(0)->printf("Section %d : ", i);
 				if (sectionValid[i]) {
 					sys->getLog(0)->printf("OK\n");
@@ -208,6 +203,7 @@ bool FileHandler::check()
 			return sectionValid[0];
 		}
 	} catch (StreamError e) {
+		char pad[8];
 		sys->getLog(0)->printf("Cardfile check error: %d\n", e.error);
 	}
 	return false;
@@ -215,18 +211,21 @@ bool FileHandler::check()
 
 bool FileHandler::loadSection(int sec)
 {
+	char pad[64];
 	try {
+		char pad2[8];
 		Stream* s = sys->openCardFile(filename, 'r');
 		if (s) {
 			for (int i = 0; i < sec; i++) {
-				s->skip(sectionSizes[i]);
+				s->skip(getSectionSize(i) + 4);
 			}
 			sys->getLog(0)->printf("Reading section %d from %s\n", sec, filename);
 			s->resetChecksum();
 			int start = s->getPos();
 			readSection(*s, sec);
 			int end = s->getPos();
-			s->skip(sectionSizes[sec] - 4 - (end - start));
+			int remaining = sectionSizes[sec] - 4 - (end - start);
+			s->skip(remaining);
 			s->getChecksum();
 			s->readInt();
 			s->close();
@@ -235,6 +234,7 @@ bool FileHandler::loadSection(int sec)
 	} catch (CorruptError e) {
 		sys->getLog(0)->printf("Corrupt/Out of date Data\n");
 	} catch (StreamError e) {
+		char pad[8];
 		sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
 	}
 	return false;
@@ -242,39 +242,47 @@ bool FileHandler::loadSection(int sec)
 
 bool FileHandler::saveSection(int sec)
 {
-	try {
-		Stream* s;
-		do {
-			s = sys->openCardFile(filename, 'w');
-		} while (!s);
-		for (int i = 0; i < sec; i++) {
-			s->skip(sectionSizes[i]);
+	for (;;) {
+		try {
+			Stream* s = sys->openCardFile(filename, 'w');
+			if (!s) {
+				continue;
+			}
+			for (int i = 0; i < sec; i++) {
+				s->skip(getSectionSize(i) + 4);
+			}
+			sys->getLog(0)->printf("Writing section %d to %s\n", sec, filename);
+			s->resetChecksum();
+			int start = s->getPos();
+			writeSection(*s, sec);
+			int end = s->getPos();
+			int pad = sectionSizes[sec] - 4 - (end - start);
+			if (pad < 0) {
+				sys->getLog(1)->printf("Section overflow: %d,%d", start, end);
+			}
+			while (pad--) {
+				s->writeByte(0);
+			}
+			long checksum = s->getChecksum();
+			s->writeInt(checksum);
+			s->flush();
+			s->close();
+			sectionValid[sec] = true;
+			return true;
+		} catch (NoFileError& e) {
+			sys->getLog(0)->printf("No file.\n");
+			break;
+		} catch (NoSpaceError e) {
+			sys->getLog(0)->printf("Card full\n");
+			break;
+		} catch (NotReadyError e) {
+			sys->getLog(0)->printf("Insert card\n");
+			break;
+		} catch (StreamError e) {
+			char pad[8];
+			sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
+			break;
 		}
-		sys->getLog(0)->printf("Writing section %d to %s\n", sec, filename);
-		s->resetChecksum();
-		int start = s->getPos();
-		writeSection(*s, sec);
-		int end = s->getPos();
-		int pad = sectionSizes[sec] - 4 - (end - start);
-		if (pad < 0) {
-			sys->getLog(1)->printf("Section overflow: %d,%d", start, end);
-		}
-		while (pad--) {
-			s->writeByte(0);
-		}
-		s->writeInt(s->getChecksum());
-		s->flush();
-		s->close();
-		sectionValid[sec] = true;
-		return true;
-	} catch (NoFileError& e) {
-		sys->getLog(0)->printf("No file.\n");
-	} catch (NoSpaceError e) {
-		sys->getLog(0)->printf("Card full\n");
-	} catch (NotReadyError e) {
-		sys->getLog(0)->printf("Insert card\n");
-	} catch (StreamError e) {
-		sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
 	}
 	return false;
 }
@@ -319,8 +327,9 @@ int FileStream::read(void* dest, int count)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 385, "memBuf.len");
 	}
 	mode = 2;
+	int total;
 	unsigned char* p = (unsigned char*)dest;
-	int total = 0;
+	total = 0;
 	while (count) {
 		if (!readSize) {
 			if (eof()) {
@@ -361,8 +370,9 @@ int FileStream::write(void* src, int count)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 430, "memBuf.len");
 	}
 	mode = 3;
+	int total;
 	unsigned char* p = (unsigned char*)src;
-	int total = 0;
+	total = 0;
 	while (count) {
 		int n = count;
 		if (contents.position + count > contents.length) {

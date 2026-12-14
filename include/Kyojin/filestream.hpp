@@ -21,11 +21,11 @@ public:
 		_4 += count;
 		return count;
 	}
+	virtual int getBuffer() { return reinterpret_cast<int>(buffer + position); }
 	virtual void skip(int count) { position += count; }
 	virtual bool eof() { return position >= length; }
 	virtual void rewind() { position = 0; }
 	virtual int getLength() { return length - position; }
-	virtual int getBuffer() { return reinterpret_cast<int>(buffer + position); }
 	virtual int getPos() { return position; }
 
 	void allocate(int bytes)
@@ -49,9 +49,9 @@ public:
 	virtual void rewind();
 	virtual void flush();
 	virtual int getLength() = 0;
-	virtual int getPos() { return pos; }
 	virtual int syncRead() { return 0; }
 	virtual bool checkRead() { return false; }
+	virtual int getPos() { return pos; }
 	virtual void writeBytes(int, void*, int) = 0;
 	virtual void readBytes(int, void*, int) = 0;
 	virtual bool readBytesASync(int, void*, int) { return false; }
