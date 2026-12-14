@@ -42,7 +42,7 @@ def const_values(obj: Path, secs=(".sdata2",)):
             subprocess.run([str(OBJDUMP).replace("objdump", "objcopy"), "-O", "binary", f"--only-section={sec}", str(obj), str(out)],
                            capture_output=True)
             if out.exists():
-                vals[sec.lstrip(".")] = out.read_bytes()
+                vals[sec.lstrip(".")] = out.read_bytes() + bytes(8)
     return vals
 
 
