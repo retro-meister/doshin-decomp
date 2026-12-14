@@ -639,7 +639,7 @@ config.libs = [
             LibObject(Matching, "charPipeline/skinning/SKNStats.c", "dolphin", "charPipeline/skinning/SKNStats.c"),
             LibObject(Matching, "charPipeline/skinning/GQRSetup.c", "dolphin", "charPipeline/skinning/GQRSetup.c"),
             LibObject(Matching, "charPipeline/control/control.c", "dolphin", "charPipeline/control/control.c", extra_cflags=["-fp_contract on", "-opt level=3"]),
-            LibObject(NonMatching, "charPipeline/anim/animPipe.c", "dolphin", "charPipeline/anim/animPipe.c", extra_cflags=["-fp_contract on"]),
+            LibObject(Matching, "charPipeline/anim/animPipe.c", "dolphin", "charPipeline/anim/animPipe.c", extra_cflags=["-fp_contract on", "-inline deferred"]),
             LibObject(Matching, "charPipeline/actor/actorAnim.c", "dolphin", "charPipeline/actor/actorAnim.c"),
             LibObject(Matching, "charPipeline/actor/boneAnim.c", "dolphin", "charPipeline/actor/boneAnim.c"),
             LibObject(Matching, "charPipeline/actor/actor.c", "dolphin", "charPipeline/actor/actor.c"),
