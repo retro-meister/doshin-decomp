@@ -174,6 +174,8 @@ class StateCache:
                     "s": size,
                     "p": round(pct, 2),
                 })
+            if not fns:
+                continue
             meta = unit.get("metadata", {})
             m = unit.get("measures", {})
             unit_meta[name] = meta.get("source_path")
@@ -206,9 +208,7 @@ class StateCache:
                 pass
         recent = sorted((m for m in self.matched.values() if m["ts"]), key=lambda m: -m["ts"])[:80]
         cats = []
-        by_id = {c["id"]: c for c in report.get("categories", [])}
         for cid, label in CATEGORIES:
-            m = by_id.get(cid, {}).get("measures", {})
             fl = [f for u in units if u["cat"] == cid for f in u["functions"]]
             tot = sum(f["s"] for f in fl)
             cats.append({
@@ -218,8 +218,8 @@ class StateCache:
                 "total_code": tot,
                 "matched_functions": sum(1 for f in fl if f["p"] >= 100),
                 "total_functions": len(fl),
-                "complete_units": int(m.get("complete_units", 0)),
-                "total_units": int(m.get("total_units", 0)),
+                "complete_units": sum(1 for u in units if u["cat"] == cid and u["complete"]),
+                "total_units": sum(1 for u in units if u["cat"] == cid),
                 "fuzzy": round(sum(f["s"] * f["p"] for f in fl) / tot, 3) if tot else 0.0,
             })
         tm = report.get("measures", {})
@@ -492,7 +492,7 @@ function render() {
   for (const gr of squarify(gitems, 0, 0, W, H)) {
     let top = gr.y;
     if (gr.it.g.label) { parts.push(`<text class="clbl" x="${gr.x + 4}" y="${gr.y + 13}">${esc(gr.it.g.label)}</text>`); top += 18; }
-    const uitems = gr.it.g.units.map(u => ({v: u.functions.reduce((a, f) => a + f.s, 0), u})).filter(x => x.v > 0);
+    const uitems = gr.it.g.units.map(u => ({v: u.functions.reduce((a, f) => a + f.s, 0), u}));
     for (const ur of squarify(uitems, gr.x, top, gr.w, gr.y + gr.h - top)) {
       const u = ur.it.u;
       for (const fr of squarify(u.functions.map(f => ({v: f.s, f})), ur.x, ur.y, ur.w, ur.h)) {
@@ -514,7 +514,7 @@ function render() {
 
   const gu = state.units.filter(u => u.cat === "game").map(u => {
     const tot = u.functions.reduce((a, f) => a + f.s, 0), done = u.functions.filter(f => f.p >= 100).reduce((a, f) => a + f.s, 0);
-    return {u, tot, done, p: tot ? pct(done, tot) : (u.complete ? 100 : 0)};
+    return {u, tot, done, p: pct(done, tot)};
   }).sort((a, b) => a.p - b.p || b.tot - a.tot);
   $("u-count").textContent = `${gu.filter(x => x.u.complete).length}/${gu.length} linked`;
   $("ulist").innerHTML = gu.map(x => `<div class="urow" data-unit="${esc(x.u.name)}">
