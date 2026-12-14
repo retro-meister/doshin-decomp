@@ -501,6 +501,11 @@ static inline u16 PackedColorSize(u8 quantization)
 	}
 }
 
+static inline GXColor ReadMaterialColor(const GXColor *color)
+{
+	return *color;
+}
+
 void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 {
 	u32 i;
@@ -509,7 +514,6 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 	GXColorSrc materialSource;
 	Mtx matrix, inverse;
 	GEOArray *array;
-	u32 pad;
 
 	materialSource = GX_SRC_VTX;
 	if (!object->visible) {
@@ -530,7 +534,7 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 		if (object->colors->count == 1) {
 			materialSource = GX_SRC_REG;
 			GetColorFromQuant(object->colors->data, object->colors->quantizeInfo, &material.r, &material.g, &material.b, &material.a);
-			GXSetChanMatColor(GX_COLOR0A0, material);
+			GXSetChanMatColor(GX_COLOR0A0, ReadMaterialColor(&material));
 		} else {
 			GXSetArray(GX_VA_CLR0, object->colors->data, PackedColorSize(object->colors->quantizeInfo));
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, TranslateCmpCount(GX_VA_CLR0, object->colors->components),
