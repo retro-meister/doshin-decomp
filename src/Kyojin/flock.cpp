@@ -15,17 +15,29 @@ void feedCow(Cow* cow)
 	cow->beEaten();
 }
 
-static inline float planarDistance(Vector3& a, Vector3& b)
+static inline float distanceTo(Vector3& a, Vector3& b)
+{
+	return PSVECDistance(&a, &b);
+}
+
+static inline float planarSquare(Vector3& a, Vector3& b)
 {
 	float x = a.x - b.x;
 	float z = a.z - b.z;
-	return std::sqrtf(x * x + z * z);
+	return x * x + z * z;
+}
+
+static inline float planarDistance(Vector3& a, Vector3& b)
+{
+	return std::sqrtf(planarSquare(a, b));
 }
 
 static inline bool nearDosh(Vector3& at)
 {
-	return PSVECDistance(&at, &dosh->pos) < 100.0f * dosh->scale
-	       && (dosh->angry || dosh->moveSpeed > 30.0f);
+	if (distanceTo(at, dosh->pos) < 100.0f * dosh->scale && (dosh->angry || dosh->moveSpeed > 30.0f)) {
+		return true;
+	}
+	return false;
 }
 
 inline void Bird::playFlight()
@@ -42,24 +54,23 @@ inline void Bird::playFlight()
 	}
 }
 
-inline bool Bird::catchFish()
+static inline void addBird(Tree* tree)
 {
-	if (!targetFish->held && planarDistance(pos, targetFish->pos) < 70.0f) {
-		carriedFish = targetFish;
-		carriedFish->held = true;
-		return true;
-	}
-	return false;
+	tree->_10++;
+}
+
+static inline void removeBird(Tree* tree)
+{
+	tree->_10--;
 }
 
 inline void Bird::setTree(Tree* nextTree)
 {
 	if (tree) {
-		tree->_10--;
+		removeBird(tree);
 	}
-	tree = nextTree;
-	if (nextTree) {
-		tree->_10++;
+	if ((tree = nextTree) != 0) {
+		addBird(tree);
 	}
 }
 
@@ -139,7 +150,8 @@ FlockObj::FlockObj() : Object('fobj')
 void FlockObj::turnTo(Vector3& target, float rate)
 {
 	Vector3 delta = target;
-	Vector3 bias = side * 1.0f;
+	Vector3 bias = side;
+	bias.scale(1.0f);
 	delta += bias;
 	delta -= pos;
 	float length = delta.length();
@@ -148,7 +160,7 @@ void FlockObj::turnTo(Vector3& target, float rate)
 		if (rate < 0.0f) {
 			delta.scale(-1.0 / length);
 			float sign = delta.dot(side);
-			turn = delta.dot(front);
+			turn = std::fabs(delta.dot(front));
 			if (sign < 0.0f) {
 				turn = -turn;
 			}
@@ -159,7 +171,7 @@ void FlockObj::turnTo(Vector3& target, float rate)
 				turn = 1.0f;
 			}
 		}
-		rotY += turn * rate;
+		rotY += turn * std::fabs(rate);
 	}
 	_90 = 0.0f;
 }
@@ -321,6 +333,7 @@ void Bird::s_toFish()
 
 void Bird::s_pickup()
 {
+	char pad[16];
 	gravity = -0.4f;
 	stateAnim.play(0, 0.1f);
 	if (onGround) {
@@ -335,6 +348,7 @@ void Bird::s_pickup()
 
 void Bird::s_dive()
 {
+	char pad[8];
 	gravity = -0.4f;
 	stateAnim.play(0, 0.1f);
 	if (_90 < 1.5707963267948966) {
@@ -349,6 +363,16 @@ void Bird::s_dive()
 		_90 = 0.0f;
 		gravity = 0.0f;
 	}
+}
+
+bool Bird::catchFish()
+{
+	if (!targetFish->held && planarDistance(pos, targetFish->pos) < 70.0f) {
+		carriedFish = targetFish;
+		carriedFish->held = true;
+		return true;
+	}
+	return false;
 }
 
 void Bird::update()
@@ -370,8 +394,7 @@ void Bird::s_flyTree()
 	} else if (!tree->isGenki()) {
 		stateAnim.setState(&Bird::s_rndTree);
 	} else {
-		Vector3 target = tree->bushPos();
-		if (flyTo(target) < 50.0f) {
+		if (flyTo(tree->bushPos()) < 50.0f) {
 			if (carriedFish) {
 				deadFish = carriedFish->shapeId == 'fis0';
 				carriedFish->held = false;
@@ -414,9 +437,13 @@ void Bird::s_toDosh()
 
 void Bird::s_helpDosh()
 {
-	bool done = timer++ > 3600;
+	bool done = false;
+	if (timer++ > 3600) {
+		done = true;
+	}
 	pos = dosh->birdHelpPos;
-	Vector3 offset = dosh->vel * 4.0f;
+	Vector3 offset = dosh->vel;
+	offset.scale(4.0f);
 	if (offset.y < 0.0f) {
 		offset.y = 0.0f;
 	}
@@ -444,9 +471,20 @@ void Bird::s_helpDosh()
 	playFlight();
 }
 
+static inline float clampClimb(float climb)
+{
+	if (climb > 3.0f) {
+		climb = 3.0f;
+	}
+	if (climb < -3.0f) {
+		climb = -3.0f;
+	}
+	return climb;
+}
+
 float Bird::flyTo(Vector3& target)
 {
-	float distance = PSVECDistance(&target, &pos);
+	float distance = distanceTo(target, pos);
 	float horizontal = planarDistance(pos, target);
 	float rate = distance / 1000.0f;
 	if (rate > 0.03) {
@@ -466,13 +504,7 @@ float Bird::flyTo(Vector3& target)
 		altitude = 3000.0f;
 	}
 	float climb = (altitude - pos.y) / 100.0f;
-	if (climb > 3.0f) {
-		climb = 3.0f;
-	}
-	if (climb < -3.0f) {
-		climb = -3.0f;
-	}
-	pos.y += climb;
+	pos.y += clampClimb(climb);
 
 	float targetSpeed = distance / 50.0f;
 	if (targetSpeed > 5.0f) {
@@ -499,7 +531,7 @@ void Bird::init(Vector3& position, int)
 	type = 'bird';
 	flags |= 8;
 	yOffset = 10.0f;
-	rotY = (rand() & 4095) * 0.0015339807878856412;
+	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	setShape(type, false);
 	scale = 5.0f;
 	deadFish = false;
@@ -537,10 +569,10 @@ void Fish::init(Vector3& position, int kind)
 	yOffset = 6.0f * scale;
 	radius = 12.0f * scale;
 
-	unsigned int model = type;
+	unsigned int model;
 	switch (kind) {
 	case 'fish':
-		model = 'fis0' | (rand() % 6 + '1');
+		model = ('fis0' & ~0xff) | (rand() % 6 + '1');
 		break;
 	case 'dolp':
 		model = 'fis7';
@@ -549,7 +581,7 @@ void Fish::init(Vector3& position, int kind)
 		sys->getLog(1)->printf("Bad fish");
 	}
 	setShape(model, false);
-	rotY = (rand() & 4095) * 0.0015339807878856412;
+	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	timer = 0;
 	fleeSpeed = 3.0f;
 	fleeFrom = position;
@@ -572,6 +604,7 @@ void Fish::s_beDead()
 {
 	if (pos.y > water->level) {
 		gravity = -0.8f;
+		return;
 	}
 	gravity = -0.08f;
 	if (vel.y < -1.0f) {
@@ -592,19 +625,24 @@ void Fish::s_flee()
 
 bool Fish::checkFlee(bool checkDosh)
 {
-	Vector3 ahead = front * 600.0f;
+	Vector3 ahead;
+	ahead = front;
+	ahead.scale(600.0f);
 	ahead += pos;
-	if (map->getHeight(ahead.x, ahead.z, 0) > water->level - 50.0f) {
+	float height = map->getHeight(ahead.x, ahead.z, 0);
+	if (height > water->level - 50.0f) {
 		fleeTime = 60;
 		fleeSpeed = 3.0f;
 		fleeFrom = ahead;
 		return true;
 	}
-	if (checkDosh && nearDosh(pos)) {
-		fleeTime = 120;
-		fleeSpeed = 6.0f;
-		fleeFrom = dosh->pos;
-		return true;
+	if (checkDosh) {
+		if (nearDosh(pos)) {
+			fleeTime = 120;
+			fleeSpeed = 6.0f;
+			fleeFrom = dosh->pos;
+			return true;
+		}
 	}
 	return false;
 }
@@ -639,7 +677,7 @@ void Fish::s_onGnd()
 		anim->play(0, 2.0f);
 		if (onGround && !(rand() & 7)) {
 			vel.y = 5.0f;
-			rotY += 0.1 * ((rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
+			rotY += 0.1 * ((float)(rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
 		}
 	} else {
 		gravity = 0.0f;
@@ -653,8 +691,8 @@ void Fish::s_onGnd()
 void Fish::s_startTurn()
 {
 	timer = (rand() & 127) + 50;
-	turnSpeed = 0.01 * ((rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
-	climbSpeed = ((rand() & 255) - 127) * 0.00390625f;
+	turnSpeed = 0.01 * ((float)(rand() & 4095) * 0.0015339807878856412 - 3.141592653589793);
+	climbSpeed = ((rand() & 255) - 127) / 256.0f;
 	if (pos.y > water->level - 50.0f) {
 		climbSpeed = -std::fabs(climbSpeed);
 	}
@@ -718,11 +756,13 @@ void Fish::s_jumpEnd()
 
 void Fish::s_turn()
 {
+	float goal = 4.0f;
 	pos.y += climbSpeed;
-	if (--timer <= 0) {
+	timer--;
+	if (timer <= 0) {
 		stateAnim.setState(&Fish::s_straight);
 	} else {
-		doSwim(turnSpeed, 4.0f);
+		doSwim(turnSpeed, goal);
 	}
 }
 
@@ -758,7 +798,7 @@ void Cow::init(Vector3& position, int kind)
 {
 	_D4 |= 2;
 	active = true;
-	fullScale = 3.0f + (rand() & 255) * 0.00390625f;
+	fullScale = 3.0f + (rand() & 255) / 256.0f;
 	animSpeed = 1.0f;
 	scale = fullScale;
 	type = kind;
@@ -783,7 +823,7 @@ void Cow::init(Vector3& position, int kind)
 	}
 	flags |= 4;
 	flags |= 8;
-	rotY = (rand() & 4095) * 0.0015339807878856412;
+	rotY = (float)(rand() & 4095) * 0.0015339807878856412;
 	gravity = -0.8f;
 	moveTo(position);
 	stateAnim.setState(&Cow::s_wait);
@@ -810,7 +850,8 @@ void Cow::doWalk(float goal)
 	} else {
 		float turn = walkTurn;
 		if (speed > 0.0f) {
-			Vector3 step = front * 200.0f;
+			Vector3 step = front;
+			step.scale(200.0f);
 			step += pos;
 			float height = map->getHeight(step.x, step.z, 0);
 			if (std::fabs(height - pos.y) > 30.0f || height <= water->level) {
@@ -846,7 +887,7 @@ void Cow::doWalk(float goal)
 		}
 		if (speed > 0.0f) {
 			if (speed > 2.0f && canRun) {
-				anim->play(2, speed * 0.25f * animSpeed);
+				anim->play(2, speed / 4.0f * animSpeed);
 			} else {
 				anim->play(1, speed * animSpeed);
 			}
@@ -889,7 +930,7 @@ void Cow::s_beEaten()
 
 bool Cow::pickup()
 {
-	return (flags & 4) != 0;
+	return (bool)(flags & 4);
 }
 
 void Cow::s_flee()
@@ -914,7 +955,7 @@ void Cow::s_idle()
 {
 	doWalk(0.0f);
 	if (!(rand() & 2047)) {
-		walkTurn = 0.01 * ((rand() & 255) * 0.00390625f - 0.5);
+		walkTurn = 0.01 * ((rand() & 255) / 256.0f - 0.5);
 		stateAnim.setState(&Cow::s_walk);
 	}
 }
@@ -925,6 +966,11 @@ void Cow::s_walk()
 	if (!(rand() & 2047)) {
 		stateAnim.setState(&Cow::s_idle);
 	}
+}
+
+void fleeCow(Cow* cow)
+{
+	cow->stateAnim.setState(&Cow::s_flee);
 }
 
 void Cow::procEvent(int event)
