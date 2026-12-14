@@ -1,5 +1,8 @@
 #include <math.h>
 #include <stdio.h>
+#ifdef TARGET_PC
+#include "byte_order.hpp"
+#endif
 #include <stdlib.h>
 #include "Kyojin/map.hpp"
 #include "Kyojin/disaster.hpp"
@@ -111,7 +114,11 @@ Object* Map::createObject(int id, float x, float z)
 {
 	Object* obj = 0;
 	char name[5];
+#ifdef TARGET_PC
+	disc::tag(name, id);
+#else
 	*(int*)name = id;
+#endif
 	name[4] = 0;
 	Vector3 p;
 	p = Vector3(x, getHeight(x, z, 0), z);

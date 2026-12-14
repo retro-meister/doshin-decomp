@@ -15,6 +15,9 @@
 #include "Kyojin/light.hpp"
 
 #include <stdio.h>
+#ifdef TARGET_PC
+#include "byte_order.hpp"
+#endif
 #include <stdlib.h>
 
 static inline float absf(float x)
@@ -183,7 +186,11 @@ bool Object::isType(int t)
 bool Object::isType(char* types)
 {
 	for (;;) {
+#ifdef TARGET_PC
+		if (isType(disc::word(types))) {
+#else
 		if (isType(*(int*)types)) {
+#endif
 			return true;
 		}
 		if (types[4] == 0) {
@@ -227,7 +234,11 @@ int ObjectMgr::numObjects(char* types)
 {
 	int n = 0;
 	for (;;) {
+#ifdef TARGET_PC
+		n += numObjects(disc::word(types));
+#else
 		n += numObjects(*(int*)types);
+#endif
 		if (types[4] == 0) {
 			break;
 		}
@@ -249,7 +260,11 @@ Object* ObjectMgr::findRandom(Vector3& p, float r, char* types)
 Object* ObjectMgr::findClosest(Vector3& p, float r, char* types, Object* excl)
 {
 	for (;;) {
+#ifdef TARGET_PC
+		Object* o = findClosest(p, r, disc::word(types), excl);
+#else
 		Object* o = findClosest(p, r, *(unsigned int*)types, excl);
+#endif
 		if (o) {
 			return o;
 		}
@@ -276,7 +291,11 @@ Object* ObjectMgr::find(unsigned int type, Object* excl)
 Object* ObjectMgr::find(char* types, Object* excl)
 {
 	for (;;) {
+#ifdef TARGET_PC
+		Object* o = find(disc::word(types), excl);
+#else
 		Object* o = find(*(unsigned int*)types, excl);
+#endif
 		if (o) {
 			return o;
 		}
@@ -347,7 +366,11 @@ int ObjectMgr::findClosest(Vector3& p, float r, char* types, Object** out, int m
 	r *= r;
 	int n = 0;
 	for (;;) {
+#ifdef TARGET_PC
+		unsigned int type = disc::word(types);
+#else
 		unsigned int type = *(unsigned int*)types;
+#endif
 		int mask = Object::getMask(type);
 		type &= mask;
 		searches++;
@@ -395,7 +418,11 @@ int ObjectMgr::numClosest(Vector3& p, float r, char* types)
 {
 	int n = 0;
 	for (;;) {
+#ifdef TARGET_PC
+		n += numClosest(p, r, disc::word(types));
+#else
 		n += numClosest(p, r, *(unsigned int*)types);
+#endif
 		if (types[4] == 0) {
 			break;
 		}
@@ -518,7 +545,11 @@ void Object::drawShape(Gfx& g, Material* mat)
 void Object::getTypeString(char* s)
 {
 	char c[8];
+#ifdef TARGET_PC
+	disc::tag(c, type);
+#else
 	*(int*)c = type;
+#endif
 	s[0] = c[0];
 	s[1] = c[1];
 	s[2] = c[2];

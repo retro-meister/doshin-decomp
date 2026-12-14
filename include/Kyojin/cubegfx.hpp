@@ -218,7 +218,11 @@ public:
 	virtual void free();
 	virtual bool checkLoad();
 	virtual void syncLoad();
+#ifdef TARGET_PC
+	virtual void loadFromRAM(void*, unsigned int);
+#else
 	virtual void loadFromRAM(void*);
+#endif
 	virtual void write(Stream&);
 
 	void init(GXTexFmt fmt, int w, int h, void* img, u32 size = 0)

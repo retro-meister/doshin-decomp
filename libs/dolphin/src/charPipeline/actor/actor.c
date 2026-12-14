@@ -1,5 +1,8 @@
 #include <charPipeline/actor.h>
 #include <charPipeline/file.h>
+#ifdef TARGET_PC
+#include "disc.h"
+#endif
 #include <charPipeline/fileCache.h>
 #include <dolphin/os/OSAlloc.h>
 
@@ -216,6 +219,9 @@ void ACTGet(Actor **actor, char *name)
 
 static void LoadActorLayout(ActorLayout **layout, char *name)
 {
+#ifdef TARGET_PC
+	*layout = PCDecodeActor(PCReadFile(name));
+#else
 	ActorLayout *loaded = (ActorLayout *)_readFile(name);
 	BoneLayout *bone;
 	u32 i;
@@ -253,6 +259,7 @@ static void LoadActorLayout(ActorLayout **layout, char *name)
 		}
 	}
 	*layout = loaded;
+#endif
 }
 
 static void InitBone(Bone *parent, BoneLayout *layout, Actor *actor, u16 *index)

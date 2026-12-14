@@ -1,5 +1,8 @@
 #include <charPipeline/anim.h>
 #include <charPipeline/file.h>
+#ifdef TARGET_PC
+#include "disc.h"
+#endif
 #include <charPipeline/structures/dolphinString.h>
 #include <dolphin/os/OSAlloc.h>
 
@@ -68,6 +71,9 @@ void ANIMRelease(ANIMBank **bank)
 
 void ANIMGet(ANIMBank **bank, char *name)
 {
+#ifdef TARGET_PC
+	*bank = PCDecodeAnimation(PCReadFile(name));
+#else
 	ANIMBank *loaded = (ANIMBank *)_readFile(name);
 
 	ANIMSequence *sequences;
@@ -99,4 +105,5 @@ void ANIMGet(ANIMBank **bank, char *name)
 	}
 
 	*bank = loaded;
+#endif
 }

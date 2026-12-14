@@ -1,9 +1,31 @@
 #ifndef KYOJIN_STREAM_HPP
 #define KYOJIN_STREAM_HPP
 
+#ifdef TARGET_PC
+#include <bit>
+#endif
+
 class Stream {
+#ifdef TARGET_PC
+	template <typename T>
+	static void swapEndian(T& value)
+	{
+		if constexpr (std::endian::native == std::endian::little) {
+			auto* bytes = reinterpret_cast<unsigned char*>(&value);
+			for (unsigned i = 0; i < sizeof(T) / 2; ++i) {
+				unsigned char tmp = bytes[i];
+				bytes[i] = bytes[sizeof(T) - 1 - i];
+				bytes[sizeof(T) - 1 - i] = tmp;
+			}
+		}
+	}
+#endif
 public:
+#ifdef TARGET_PC
+	Stream() : bytesWritten(0), bytesRead(0), unused(0), checksum(0) {}
+#else
 	Stream() { unused = 0; }
+#endif
 	virtual char readByte()
 	{
 		char value;
@@ -14,18 +36,27 @@ public:
 	{
 		int value;
 		read(&value, sizeof(int));
+#ifdef TARGET_PC
+		swapEndian(value);
+#endif
 		return value;
 	}
 	virtual float readFloat()
 	{
 		float value;
 		read(&value, sizeof(float));
+#ifdef TARGET_PC
+		swapEndian(value);
+#endif
 		return value;
 	}
 	virtual short readShort()
 	{
 		short value;
 		read(&value, sizeof(short));
+#ifdef TARGET_PC
+		swapEndian(value);
+#endif
 		return value;
 	}
 	virtual void writeByte(char value)
@@ -34,14 +65,23 @@ public:
 	}
 	virtual void writeInt(int value)
 	{
+#ifdef TARGET_PC
+		swapEndian(value);
+#endif
 		write(&value, sizeof(int));
 	}
 	virtual void writeFloat(float value)
 	{
+#ifdef TARGET_PC
+		swapEndian(value);
+#endif
 		write(&value, sizeof(float));	
 	}
 	virtual void writeShort(short value) 
 	{
+#ifdef TARGET_PC
+		swapEndian(value);
+#endif
 		write(&value, sizeof(short));
 	}
 	virtual int read(void* buf, int size) { return 0; }

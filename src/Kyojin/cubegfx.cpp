@@ -14,6 +14,9 @@ extern "C" {
 #include <charPipeline/geoPalette.h>
 #include <charPipeline/shader.h>
 #include <charPipeline/texPalette.h>
+#ifdef TARGET_PC
+#include "disc.h"
+#endif
 }
 
 namespace charPipeline {
@@ -38,11 +41,16 @@ extern "C" {
 inline void CPDataFileMgr::release()
 {
 	for (int i = 0; i < numFiles; i++) {
+#ifdef TARGET_PC
+		delete[] files[i]->contents.buffer;
+		files[i]->contents.buffer = nullptr;
+#else
 		if (!used[i]) {
 			sys->startMemTrack(memTrack[i]);
 			delete files[i]->contents.buffer;
 			sys->stopMemTrack(memTrack[i]);
 		}
+#endif
 		files[i]->close();
 	}
 }
@@ -3224,6 +3232,26 @@ static bool doDisp;
 static int retraceCount;
 static Material* shaderMat;
 
+#ifdef TARGET_PC
+DiscFile PCReadFile(char* name)
+{
+	const char* extension = strrchr(name, '.');
+	for (int pass = 0; pass < 2; ++pass) {
+		for (int i = 0; i < cpFileMgr.numFiles; ++i) {
+			FileStream* file = cpFileMgr.files[i];
+			const char* filename = file->getFilename();
+			const char* suffix = strrchr(filename, '.');
+			bool match = pass == 0 ? strcmp(name, filename) == 0
+			                       : extension && suffix && strcmp(extension, suffix) == 0;
+			if (match) {
+				return {file->contents.buffer, static_cast<u32>(file->getLength())};
+			}
+		}
+	}
+	return {};
+}
+#endif
+
 Ptr _readFile(char* name)
 {
 	char* file = name;
@@ -3818,9 +3846,17 @@ void CubeGfx::init()
 	bigFont.init(64.0f, 64.0f);
 	font32.init(32.0f, -32.0f);
 	fontTex = createTexture();
+#ifdef TARGET_PC
+	fontTex->loadFromRAM(font1Tex, sizeof(font1Tex));
+#else
 	fontTex->loadFromRAM(font1Tex);
+#endif
 	ninLogoTex = createTexture();
+#ifdef TARGET_PC
+	ninLogoTex->loadFromRAM(ninLogo, sizeof(ninLogo));
+#else
 	ninLogoTex->loadFromRAM(ninLogo);
+#endif
 	material = new Material();
 	material->addTexture(fontTex);
 	material->type = 2;
@@ -4406,9 +4442,15 @@ void CubeTexture::write(Stream& s)
 	s.write(data, bufSize);
 }
 
+#ifdef TARGET_PC
+void CubeTexture::loadFromRAM(void* ptr, unsigned int size)
+{
+	TEXGetPaletteRAM(&palette, ptr, size);
+#else
 void CubeTexture::loadFromRAM(void* ptr)
 {
 	TEXGetPaletteRAM(&palette, (TEXPalettePtr)ptr);
+#endif
 	width = palette->descriptorArray[0].textureHeader->width;
 	height = palette->descriptorArray[0].textureHeader->height;
 }

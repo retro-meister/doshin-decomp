@@ -1,6 +1,9 @@
 #include <charPipeline/fileCache.h>
 #include <charPipeline/structures/dolphinString.h>
 #include <dolphin/os/OSAlloc.h>
+#ifdef TARGET_PC
+#include <string.h>
+#endif
 
 DSCache DODisplayCache;
 u8 DOCacheInitialized;
@@ -66,7 +69,11 @@ static inline DSCacheNodePtr FindCacheName(DSCachePtr cache, char *name)
 
 	if (name != NULL) {
 		while (node != NULL) {
+#ifdef TARGET_PC
+			if (strcmp(name, node->Name) == 0) {
+#else
 			if (Strcmp(name, node->Name) == 0) {
+#endif
 				return node;
 			}
 			node = (DSCacheNodePtr)node->Link.Next;
@@ -106,7 +113,11 @@ DSCacheNodePtr DSAddCacheNode(DSCachePtr cache, char *name, Ptr data, void (*fre
 	if (!AllocCacheNode(&node, name)) {
 		return NULL;
 	}
+#ifdef TARGET_PC
+	memcpy(node->Name, name, strlen(name) + 1);
+#else
 	Strcpy(node->Name, name);
+#endif
 	node->Data = data;
 	node->Free = freeFunc;
 	node->ReferenceCount = 0;

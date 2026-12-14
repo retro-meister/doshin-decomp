@@ -1,4 +1,7 @@
 #include <charPipeline/file.h>
+#ifdef TARGET_PC
+#include "disc.h"
+#endif
 #include <charPipeline/fileCache.h>
 #include <charPipeline/geoPalette.h>
 #include <charPipeline/structures/dolphinString.h>
@@ -52,6 +55,17 @@ static void InitDisplayObjWithLayout(DisplayObject *object, GEOLayout *layout)
 
 static void GeoPaletteFree(Ptr *data)
 {
+#ifdef TARGET_PC
+	GEOPalette *palette = (GEOPalette *)*data;
+	for (u32 i = 0; i < palette->descriptorCount; ++i) {
+		GEOLayout *layout = palette->descriptors[i].layout;
+		for (u8 j = 0; j < layout->textureCount; ++j) {
+			if (layout->textures[j].palette) {
+				TEXReleasePalette(&layout->textures[j].palette);
+			}
+		}
+	}
+#endif
 	OSFree(*data);
 	*data = NULL;
 }
@@ -77,6 +91,7 @@ void DOGet(DisplayObject **object, GEOPalette *palette, u16 id, char *name)
 	InitDisplayObjWithLayout(*object, layout);
 }
 
+#ifndef TARGET_PC
 static void SKNFreeFile(Ptr *data)
 {
 	OSFree(data);
@@ -206,6 +221,8 @@ static Ptr LoadGeoPalette(GEOPalette **palette, char *name)
 	return vertices;
 }
 
+#endif
+
 void GEOReleasePalette(GEOPalette **palette)
 {
 	f32 pad[4];
@@ -213,13 +230,41 @@ void GEOReleasePalette(GEOPalette **palette)
 	if (DOCacheInitialized) {
 		DSReleaseCacheObj(&DODisplayCache, (Ptr)*palette);
 	} else {
+#ifdef TARGET_PC
+		Ptr data = (Ptr)*palette;
+		GeoPaletteFree(&data);
+		*palette = NULL;
+#else
 		OSFree(*palette);
 		*palette = NULL;
+#endif
 	}
 }
 
 SKNFile *GEOGetPalette(GEOPalette **palette, char *name)
 {
+#ifdef TARGET_PC
+	if (DOCacheInitialized) {
+		*palette = (GEOPalette *)DSGetCacheObj(&DODisplayCache, name);
+	}
+	if (*palette == NULL) {
+		*palette = PCDecodeGeometry(PCReadFile(name));
+		for (u32 i = 0; i < (*palette)->descriptorCount; ++i) {
+			GEOLayout *layout = (*palette)->descriptors[i].layout;
+			for (u8 j = 0; j < layout->textureCount; ++j) {
+				GEOTexture *tex = &layout->textures[j];
+				if (tex->paletteName) {
+					TEXGetPalette(&tex->palette, tex->paletteName);
+				}
+			}
+		}
+		if (DOCacheInitialized) {
+			DSAddCacheNode(&DODisplayCache, name, (Ptr)*palette, GeoPaletteFree);
+			DSGetCacheObj(&DODisplayCache, name);
+		}
+	}
+	return NULL;
+#else
 	char *extension;
 	SKNFile *skin = NULL;
 	Ptr vertices;
@@ -253,4 +298,5 @@ SKNFile *GEOGetPalette(GEOPalette **palette, char *name)
 	}
 	OSFree(skinName);
 	return skin;
+#endif
 }

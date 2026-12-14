@@ -132,7 +132,11 @@ void ErrorMessage::initGfx(Gfx& gfx)
 	font = 0;
 #else
 	font = gfx.createTexture();
+#ifdef TARGET_PC
+	font->loadFromRAM(errmsgTex, sizeof(errmsgTex));
+#else
 	font->loadFromRAM(errmsgTex);
+#endif
 	font->setTiles(msgData);
 #endif
 }

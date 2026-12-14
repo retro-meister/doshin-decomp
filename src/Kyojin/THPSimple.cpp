@@ -10,6 +10,9 @@
 #include <dolphin/os.h>
 #include <dolphin/thp.h>
 #include <string.h>
+#ifdef TARGET_PC
+#include "byte_order.hpp"
+#endif
 
 #define ALIGN32(value) (((value) + 31) & ~31)
 
@@ -203,6 +206,15 @@ static inline void CopyMovieInfo(void* dst, u32 size)
 	}
 #endif
 	memcpy(dst, WorkBuffer, size);
+#ifdef TARGET_PC
+	if (dst == &SimpleControl.header) {
+		disc::decodeWords(static_cast<u8*>(dst) + 4, (size - 4) / 4);
+	} else if (dst == &SimpleControl.components) {
+		disc::decodeWords(dst, 1);
+	} else {
+		disc::decodeWords(dst, size / 4);
+	}
+#endif
 }
 
 BOOL THPSimpleOpen(char* path)
@@ -380,6 +392,9 @@ static void __THPSimpleDVDCallback(s32 result, DVDFileInfo* fileInfo)
 	}
 	if (result != -3) {
 		SimpleControl.dvdReading = 0;
+#ifdef TARGET_PC
+		disc::decodeWords(SimpleControl.readBuffers[SimpleControl.writeIndex].data, SimpleControl.components.count + 2);
+#endif
 		SimpleControl.readBuffers[SimpleControl.writeIndex].frame = SimpleControl.frameNumber;
 		SimpleControl.frameNumber++;
 		SimpleControl.readBuffers[SimpleControl.writeIndex].full = 1;
@@ -420,6 +435,9 @@ BOOL THPSimplePreLoad(BOOL loop)
 				SimpleControl.dvdError = 1;
 				return 0;
 			}
+#ifdef TARGET_PC
+			disc::decodeWords(SimpleControl.readBuffers[SimpleControl.writeIndex].data, SimpleControl.components.count + 2);
+#endif
 			SimpleControl.readOffset += SimpleControl.readSize;
 			SimpleControl.readSize = *SimpleControl.readBuffers[SimpleControl.writeIndex].data;
 			SimpleControl.readBuffers[SimpleControl.writeIndex].full = 1;

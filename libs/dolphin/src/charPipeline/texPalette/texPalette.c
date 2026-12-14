@@ -1,4 +1,7 @@
 #include <charPipeline/file.h>
+#ifdef TARGET_PC
+#include "disc.h"
+#endif
 #include <charPipeline/fileCache.h>
 #include <charPipeline/texPalette.h>
 #include <dolphin/gx/GXTexture.h>
@@ -20,7 +23,11 @@ void TEXGetGXTexObjFromPalette(TEXPalettePtr pal, GXTexObj *to, u32 id)
 
 void TEXReleasePalette(TEXPalettePtr *pal)
 {
+#ifdef TARGET_PC
+	if (DOCacheInitialized && !(*pal)->fromRAM) {
+#else
 	if (DOCacheInitialized) {
+#endif
 		DSReleaseCacheObj(&DODisplayCache, (Ptr)*pal);
 	} else {
 		OSFree(*pal);
@@ -38,6 +45,14 @@ TEXDescriptorPtr TEXGet(TEXPalettePtr pal, u32 id)
 	return &pal->descriptorArray[id];
 }
 
+#ifdef TARGET_PC
+void TEXGetPaletteRAM(TEXPalettePtr *pal, const void *data, u32 size)
+{
+	DiscFile file = {data, size};
+	*pal = PCDecodeTexture(file);
+	(*pal)->fromRAM = 1;
+}
+#else
 static void UnpackTexPalette(TEXPalettePtr pal)
 {
 	u16 i;
@@ -69,6 +84,7 @@ void TEXGetPaletteRAM(TEXPalettePtr *pal, TEXPalettePtr data)
 	*pal = data;
 	UnpackTexPalette(*pal);
 }
+#endif
 
 void TEXGetPalette(TEXPalettePtr *pal, char *name)
 {
@@ -78,8 +94,12 @@ void TEXGetPalette(TEXPalettePtr *pal, char *name)
 		*pal = (TEXPalettePtr)DSGetCacheObj(&DODisplayCache, name);
 	}
 	if (*pal == NULL) {
+#ifdef TARGET_PC
+		*pal = PCDecodeTexture(PCReadFile(name));
+#else
 		*pal = (TEXPalettePtr)_readFile(name);
 		UnpackTexPalette(*pal);
+#endif
 		if (DOCacheInitialized) {
 			DSAddCacheNode(&DODisplayCache, name, (Ptr)*pal, freeFunc);
 			DSGetCacheObj(&DODisplayCache, name);

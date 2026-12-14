@@ -40,13 +40,20 @@ typedef struct {
     u32 versionNumber;
     u32 numDescriptors;
     TEXDescriptorPtr descriptorArray;
+#ifdef TARGET_PC
+    u8 fromRAM;
+#endif
 } TEXPalette, *TEXPalettePtr;
 
 void TEXGetPalette(TEXPalettePtr *pal, char *name);
 TEXDescriptorPtr TEXGet(TEXPalettePtr pal, u32 id);
 void TEXReleasePalette(TEXPalettePtr *pal);
 void TEXGetGXTexObjFromPalette(TEXPalettePtr pal, GXTexObj *to, u32 id);
+#ifdef TARGET_PC
+void TEXGetPaletteRAM(TEXPalettePtr *pal, const void *data, u32 size);
+#else
 void TEXGetPaletteRAM(TEXPalettePtr *pal, TEXPalettePtr data);
+#endif
 
 #ifdef __cplusplus
 }
