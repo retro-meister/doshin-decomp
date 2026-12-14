@@ -4,10 +4,22 @@
 #include <dolphin/gx.h>
 #include <dolphin/os/OSFont.h>
 
+extern "C" {
+#include <charPipeline/anim.h>
+#include <charPipeline/texPalette.h>
+}
+
 #include "Kyojin/gfx.hpp"
 #include "Kyojin/matrix.hpp"
+#include "Kyojin/shape.hpp"
+#include "Kyojin/texture.hpp"
 
-struct LITLight;
+namespace charPipeline {
+struct Light;
+}
+
+struct Actor;
+class FileStream;
 
 struct FrameBuffer {
 	FrameBuffer(int sz)
@@ -22,7 +34,7 @@ struct FrameBuffer {
 
 class CubeGfx : public Gfx {
 public:
-	CubeGfx() { _334 = false; }
+	CubeGfx() { debugDrawReady = false; }
 
 	virtual void init();
 	virtual void startDraw();
@@ -115,7 +127,7 @@ public:
 
 	bool drawing;
 	int zFunc;
-	bool _8C;
+	bool unusedFlag8C;
 	bool clearColourBuf;
 	bool clearZBuf;
 	FrameBuffer* frameBuffer[2];
@@ -129,7 +141,7 @@ public:
 	float texV0;
 	float texU1;
 	float texV1;
-	LITLight* cpLights[8];
+	charPipeline::Light* cpLights[8];
 	Light* lights[8];
 	Mtx mvMtx;
 	Mtx invMvMtx;
@@ -142,9 +154,9 @@ public:
 	Matrix viewMtxRTY;
 	Matrix identMtx;
 	int numLights;
-	int _2C4;
+	int lightState;
 	u32 lightMask;
-	int _2CC;
+	int unused2CC;
 	VtxBuffer* curVtxBuf;
 	f32 projv[7];
 	f32 viewportv[6];
@@ -159,9 +171,123 @@ public:
 	int numMats;
 	int numMtxs;
 	int numShaders;
-	bool _334;
+	bool debugDrawReady;
+};
+
+class CPDataFileMgr {
+public:
+	void reset() { numFiles = 0; }
+	void add(FileStream* file, int track)
+	{
+		if (file) {
+			memTrack[numFiles] = track;
+			files[numFiles] = file;
+			used[numFiles] = false;
+			numFiles++;
+		}
+	}
+	void release();
+	void done() { release(); }
+	void* find(char* name);
+
+	int memTrack[8];
+	bool used[8];
+	FileStream* files[8];
+	int numFiles;
+};
+
+class CubeTexture : public Texture {
+public:
+	CubeTexture()
+	{
+		palette = 0;
+		loading = false;
+		file = 0;
+	}
+
+	virtual void setPixel(Colour&, int, int);
+	virtual void invalidate();
+	virtual void setWrap(bool, bool);
+	virtual int getWidth();
+	virtual int getHeight();
+	virtual bool loadASync(char*);
+	virtual void free();
+	virtual bool checkLoad();
+	virtual void syncLoad();
+	virtual void loadFromRAM(void*);
+	virtual void write(Stream&);
+
+	void init(GXTexFmt fmt, int w, int h, void* img, u32 size = 0)
+	{
+		bufSize = size;
+		data = img;
+		format = fmt;
+		width = w;
+		height = h;
+		GXInitTexObj(&texObj, data, w, h, fmt, GX_CLAMP, GX_CLAMP, GX_FALSE);
+		GXInitTexObjLOD(&texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_MAX_ANISOTROPY);
+	}
+
+	void finishLoad(char* name);
+
+	TEXPalettePtr palette;
+	GXTexObj texObj;
+	void* data;
+	FileStream* file;
+	int width;
+	int height;
+	int bufSize;
+	GXTexFmt format;
+};
+
+class CubeShape : public Shape {
+public:
+	CubeShape()
+	{
+		actor = 0;
+		anim = 0;
+		ctrl = 0;
+		actFile = 0;
+		anmFile = 0;
+		gplFile = 0;
+		tplFile = 0;
+		name = 0;
+		animName = 0;
+		loading = false;
+		dir = 0;
+	}
+
+	virtual void useAnimFrom(Shape*);
+	virtual void loadShape(char*, char*, char*);
+	virtual void doTick();
+	virtual void setSpeed(float);
+	virtual void setTime(float);
+	virtual void setSeq(int);
+	virtual int numSeq();
+	virtual Matrix* getBoneMtx(int);
+	virtual int numBones();
+	virtual int numFrames(int);
+	virtual void buildMatrices(Matrix*);
+	virtual bool hasAnim() { return anim != 0; }
+	virtual void syncLoad();
+	virtual bool checkLoad();
+
+	void doLoad();
+
+	Actor* actor;
+	ANIMBank* anim;
+	Control* ctrl;
+	FileStream* actFile;
+	FileStream* anmFile;
+	FileStream* gplFile;
+	FileStream* tplFile;
+	char* name;
+	char* animName;
+	char* dir;
+	bool loading;
 };
 
 extern CubeGfx cubeGfx;
+extern CPDataFileMgr cpFileMgr;
 
 #endif

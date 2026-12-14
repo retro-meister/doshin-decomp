@@ -1,11 +1,26 @@
 #include <string.h>
 
-#include <charPipeline/fileCache.h>
-#include <charPipeline/texPalette.h>
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include <dolphin/os.h>
 #include <dolphin/vi.h>
+
+extern "C" {
+#include <charPipeline/actor.h>
+#include <charPipeline/anim.h>
+#include <charPipeline/control.h>
+#include <charPipeline/file.h>
+#include <charPipeline/fileCache.h>
+#include <charPipeline/geoPalette.h>
+#include <charPipeline/shader.h>
+#include <charPipeline/texPalette.h>
+}
+
+namespace charPipeline {
+extern "C" {
+#include <charPipeline/light.h>
+}
+}
 
 #include "Kyojin/camera.hpp"
 #include "Kyojin/colour.hpp"
@@ -20,231 +35,57 @@
 #include "Kyojin/texture.hpp"
 #include "Kyojin/txtstream.hpp"
 
-struct SHDRCompiled;
-struct DODisplayObj;
-
-struct LITLight {
-	GXLightObj object;
-};
-
-struct CPControl {
-	u8 type;
-};
-
-struct CPBone {
-	u16 id;
-	u8 pad02[0x82];
-	Matrix* world;
-};
-
-struct CPActor {
-	u8 pad00[0x06];
-	u16 boneCount;
-	u8 pad08[0x10];
-	CPBone** bones;
-};
-
-struct CPAnimTrack {
-	f32 duration;
-};
-
-struct CPAnimSequence {
-	u8 dummy;
-};
-
-struct CPAnimBank {
-	u8 pad00[0x04];
-	CPAnimSequence* sequences;
-	u8 pad08[0x02];
-	u16 sequenceCount;
-};
-
-extern "C" {
-void ACTGet(CPActor** actor, char* name);
-void ACTRelease(CPActor** actor);
-CPControl* ACTGetControl(CPActor* actor);
-void ACTSetAnimation(CPActor* actor, CPAnimBank* anim, u16 set, u16 seq, f32 time);
-void ACTSetSpeed(CPActor* actor, f32 speed);
-void ACTSetTime(CPActor* actor, f32 time);
-void ACTTick(CPActor* actor);
-void ACTBuildMatrices(CPActor* actor);
-void ACTSetEffectsShader(CPActor* actor, void (*cb)(SHDRCompiled*, DODisplayObj*, char*), void* user);
-void ACTRender(CPActor* actor, Mtx view, int numLights, ...);
-void ANIMGet(CPAnimBank** anim, char* name);
-void ANIMRelease(CPAnimBank** anim);
-CPAnimSequence* ANIMGetSequence(CPAnimBank* anim, u16 set, u16 seq);
-CPAnimTrack* ANIMGetTrackFromSeq(CPAnimSequence* seq, u16 boneId);
-void CTRLSetMatrix(CPControl* ctrl, Mtx mtx);
-void LITAlloc(LITLight** light);
-void LITInitPos(LITLight* light, f32 x, f32 y, f32 z);
-void LITInitDir(LITLight* light, f32 x, f32 y, f32 z);
-void LITInitColor(LITLight* light, GXColor color);
-void LITXForm(LITLight* light, Mtx view);
-void SHDRExecute(SHDRCompiled* shdr);
-void* _readFile(char* name);
+inline void CPDataFileMgr::release()
+{
+	for (int i = 0; i < numFiles; i++) {
+		if (!used[i]) {
+			sys->startMemTrack(memTrack[i]);
+			delete files[i]->contents.buffer;
+			sys->stopMemTrack(memTrack[i]);
+		}
+		files[i]->close();
+	}
 }
 
-class CPDataFileMgr {
-public:
-	void reset() { numFiles = 0; }
-	void add(FileStream* file, int track)
-	{
-		if (file) {
-			memTrack[numFiles] = track;
-			files[numFiles] = file;
-			used[numFiles] = false;
-			numFiles++;
-		}
-	}
-	void release()
-	{
-		for (int i = 0; i < numFiles; i++) {
+inline void* CPDataFileMgr::find(char* name)
+{
+	void* buf = 0;
+	for (int i = 0; i < numFiles; i++) {
+		if (strcmp(name, (char*)files[i]->getFileInfo()) == 0) {
 			if (!used[i]) {
-				sys->startMemTrack(memTrack[i]);
-				delete files[i]->contents.buffer;
-				sys->stopMemTrack(memTrack[i]);
-			}
-			files[i]->close();
-		}
-	}
-	void done() { release(); }
-
-	void* find(char* name)
-	{
-		void* buf = 0;
-		for (int i = 0; i < numFiles; i++) {
-			if (strcmp(name, (char*)files[i]->getFileInfo()) == 0) {
-				if (!used[i]) {
-					if (!(buf = files[i]->contents.buffer)) {
-						sys->getLog(1)->printf("CPDataFileMgr: File not loaded yet: %s", name);
-					}
-					used[i] = true;
-					break;
+				if (!(buf = files[i]->contents.buffer)) {
+					sys->getLog(1)->printf("CPDataFileMgr: File not loaded yet: %s", name);
 				}
-				sys->getLog(1)->printf("CPDataFileMgr: File already used: %s", name);
+				used[i] = true;
+				break;
 			}
+			sys->getLog(1)->printf("CPDataFileMgr: File already used: %s", name);
 		}
-		if (!buf) {
-			for (int i = 0; i < numFiles; i++) {
-				sys->getLog(0)->printf("CPMgr: %d = %s\n", i, (char*)files[i]->getFileInfo());
-			}
-			sys->getLog(1)->printf("CPDataFileMgr: File missing: %s", name);
+	}
+	if (!buf) {
+		for (int i = 0; i < numFiles; i++) {
+			sys->getLog(0)->printf("CPMgr: %d = %s\n", i, (char*)files[i]->getFileInfo());
 		}
-		return buf;
+		sys->getLog(1)->printf("CPDataFileMgr: File missing: %s", name);
 	}
+	return buf;
+}
 
-	int memTrack[8];
-	bool used[8];
-	FileStream* files[8];
-	int numFiles;
-};
-
-extern CPDataFileMgr cpFileMgr;
-
-class CubeTexture : public Texture {
-public:
-	CubeTexture()
-	{
-		palette = 0;
-		loading = false;
-		file = 0;
-	}
-
-	virtual void setPixel(Colour&, int, int);
-	virtual void invalidate();
-	virtual void setWrap(bool, bool);
-	virtual int getWidth();
-	virtual int getHeight();
-	virtual bool loadASync(char*);
-	virtual void free();
-	virtual bool checkLoad();
-	virtual void syncLoad();
-	virtual void loadFromRAM(void*);
-	virtual void write(Stream&);
-
-	void init(GXTexFmt fmt, int w, int h, void* img, u32 size = 0)
-	{
-		bufSize = size;
-		data = img;
-		format = fmt;
-		width = w;
-		height = h;
-		GXInitTexObj(&texObj, data, w, h, fmt, GX_CLAMP, GX_CLAMP, GX_FALSE);
-		GXInitTexObjLOD(&texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_MAX_ANISOTROPY);
-	}
-
-	void finishLoad(char* name)
-	{
-		sys->getLog(0)->printf("Use tex: %s\n", name);
-		cpFileMgr.reset();
-		cpFileMgr.add(file, 4);
-		TEXGetPalette(&palette, name);
-		cpFileMgr.release();
-		width = palette->descriptorArray[0].textureHeader->width;
-		height = palette->descriptorArray[0].textureHeader->height;
-		GXTexFmt fmt = (GXTexFmt)palette->descriptorArray[0].textureHeader->format;
-		bufSize = GXGetTexBufferSize(width, height, fmt, GX_FALSE, 0);
-		data = palette->descriptorArray[0].textureHeader->data;
-		file = 0;
-		loading = false;
-	}
-
-	TEXPalettePtr palette;
-	GXTexObj texObj;
-	void* data;
-	FileStream* file;
-	int width;
-	int height;
-	int bufSize;
-	GXTexFmt format;
-};
-
-class CubeShape : public Shape {
-public:
-	CubeShape()
-	{
-		actor = 0;
-		anim = 0;
-		ctrl = 0;
-		actFile = 0;
-		anmFile = 0;
-		gplFile = 0;
-		tplFile = 0;
-		name = 0;
-		animName = 0;
-		loading = false;
-		dir = 0;
-	}
-
-	virtual void useAnimFrom(Shape*);
-	virtual void loadShape(char*, char*, char*);
-	virtual void doTick();
-	virtual void setSpeed(float);
-	virtual void setTime(float);
-	virtual void setSeq(int);
-	virtual int numSeq();
-	virtual Matrix* getBoneMtx(int);
-	virtual int numBones();
-	virtual int numFrames(int);
-	virtual void buildMatrices(Matrix*);
-	virtual bool hasAnim() { return anim != 0; }
-	virtual void syncLoad();
-	virtual bool checkLoad();
-
-	void doLoad();
-
-	CPActor* actor;
-	CPAnimBank* anim;
-	CPControl* ctrl;
-	FileStream* actFile;
-	FileStream* anmFile;
-	FileStream* gplFile;
-	FileStream* tplFile;
-	char* name;
-	char* animName;
-	char* dir;
-	bool loading;
-};
+inline void CubeTexture::finishLoad(char* name)
+{
+	sys->getLog(0)->printf("Use tex: %s\n", name);
+	cpFileMgr.reset();
+	cpFileMgr.add(file, 4);
+	TEXGetPalette(&palette, name);
+	cpFileMgr.release();
+	width = palette->descriptorArray[0].textureHeader->width;
+	height = palette->descriptorArray[0].textureHeader->height;
+	GXTexFmt fmt = (GXTexFmt)palette->descriptorArray[0].textureHeader->format;
+	bufSize = GXGetTexBufferSize(width, height, fmt, GX_FALSE, 0);
+	data = palette->descriptorArray[0].textureHeader->data;
+	file = 0;
+	loading = false;
+}
 
 static u8 font1Tex[] ATTRIBUTE_ALIGN(32) = {
 	0, 32, 175, 48, 0, 0, 0, 1,
@@ -3379,11 +3220,11 @@ static bool doDisp;
 static int retraceCount;
 static Material* shaderMat;
 
-extern "C" void* _readFile(char* name)
+Ptr _readFile(char* name)
 {
 	char* file = name;
 	void* buf = cpFileMgr.find(file);
-	return buf;
+	return (Ptr)buf;
 }
 
 static void drawSyncCallback(u16 token)
@@ -3430,25 +3271,28 @@ Texture* CubeGfx::createTexture()
 	return new CubeTexture();
 }
 
+struct SHDRCompiled;
+struct DODisplayObj;
+
 static inline void setLight0Ambient();
 
-static void SetShader0(SHDRCompiled* shdr, DODisplayObj* obj, char* name)
+static void SetShader0(SHDRCompiled* shdr, DODisplayObj*, char*)
 {
 	cubeGfx.numShaders++;
 	if (shaderMat->flags & 0x10) {
-		SHDRExecute(shdr);
+		SHDRExecute((Shader*)shdr);
 	}
 	cubeGfx.useMaterial(shaderMat);
 	setLight0Ambient();
 }
 
-static void SetShader1(SHDRCompiled* shdr, DODisplayObj* obj, char* name)
+static void SetShader1(SHDRCompiled* shdr, DODisplayObj*, char*)
 {
-	SHDRExecute(shdr);
+	SHDRExecute((Shader*)shdr);
 	setLight0Ambient();
 }
 
-static void SetShader2(SHDRCompiled* shdr, DODisplayObj* obj, char* name)
+static void SetShader2(SHDRCompiled*, DODisplayObj*, char*)
 {
 	if (!shaderMat) {
 		return;
@@ -3626,8 +3470,8 @@ void CubeGfx::useShapeMaterial(Material* mat)
 
 void CubeGfx::drawShape(Shape* shape)
 {
-	CubeShape* cs;
-	if ((cs = (CubeShape*)shape)->refs == 0) {
+	CubeShape* cs = (CubeShape*)shape;
+	if (cs->refs == 0) {
 		sys->getLog(1)->printf("Zero refcnt");
 	}
 	if (cs->loading) {
@@ -3637,15 +3481,15 @@ void CubeGfx::drawShape(Shape* shape)
 	int nLights = numLights;
 	if (shaderMat) {
 		if (shaderMat->flags & 0x10) {
-			ACTSetEffectsShader(cs->actor, SetShader0, 0);
+			ACTSetEffectsShader(cs->actor, (DOEffectsShader)SetShader0, 0);
 		} else {
-			ACTSetEffectsShader(cs->actor, SetShader2, 0);
+			ACTSetEffectsShader(cs->actor, (DOEffectsShader)SetShader2, 0);
 		}
 		if (!(shaderMat->flags & 2)) {
 			nLights = 0;
 		}
 	} else {
-		ACTSetEffectsShader(cs->actor, SetShader1, 0);
+		ACTSetEffectsShader(cs->actor, (DOEffectsShader)SetShader1, 0);
 	}
 	if (cs->flags & 2) {
 		GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
@@ -3835,13 +3679,13 @@ void GfxLogStream::draw(Gfx& gfx)
 	for (int i = 0; i <= row; i++) {
 		gfx.drawString(lines[i], 20.0f, (float)y);
 		float lineHeight = gfx.curFont->h;
-		y = (int)((float)y + lineHeight);
+		y += lineHeight;
 	}
 }
 
 void CubeGfx::drawDebug(int count)
 {
-	if (!_334) {
+	if (!debugDrawReady) {
 		return;
 	}
 	if (count) {
@@ -3973,7 +3817,7 @@ void CubeGfx::init()
 	material->type = 2;
 	material->mode = 3;
 	material->colour = Colour::WHITE;
-	_334 = true;
+	debugDrawReady = true;
 	if (OSGetFontEncode() == OS_FONT_ENCODE_SJIS) {
 		fontHeader = (OSFontHeader*)new u8[OS_FONT_SIZE_SJIS];
 	} else {
@@ -4961,7 +4805,7 @@ void CubeGfx::projectView(Vector3& v)
 void CubeGfx::resetLights()
 {
 	numLights = 0;
-	_2C4 = 0;
+	lightState = 0;
 	lightMask = 0;
 	shadowLight = 0;
 	specLight = 0;
@@ -4992,6 +4836,13 @@ void CubeGfx::drawSphere(int major, int minor)
 	GXDrawSphere(major, minor);
 }
 
+static inline void transformLight(charPipeline::Light* light, const GXColor& color, Mtx view)
+{
+	GXColor copy;
+	LITInitColor(light, &(copy = color));
+	LITXForm(light, view);
+}
+
 void CubeGfx::loadLights()
 {
 	lightMask = 0;
@@ -5015,7 +4866,7 @@ void CubeGfx::loadLights()
 				l->halfDir = eye;
 			}
 		}
-		LITLight* cpLight = cpLights[i];
+		charPipeline::Light* cpLight = cpLights[i];
 		Vector3 dir = l->dir;
 		PSMTXMultVecSR(viewMtx.m, &dir, &dir);
 		GXInitLightColor(&lobj, col);
@@ -5042,8 +4893,7 @@ void CubeGfx::loadLights()
 		GXLightID id = (GXLightID)(1 << i);
 		GXLoadLightObjImm(&lobj, id);
 		lightMask |= id;
-		LITInitColor(cpLight, col);
-		LITXForm(cpLight, viewMtx.m);
+		transformLight(cpLight, col, viewMtx.m);
 	}
 }
 
@@ -5587,7 +5437,7 @@ Matrix* CubeShape::getBoneMtx(int bone)
 	if (!actor) {
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubegfx.cpp", 3283, "actor");
 	}
-	return actor->bones[bone]->world;
+	return (Matrix*)actor->bones[bone]->world;
 }
 
 int CubeShape::numFrames(int s)
@@ -5598,8 +5448,8 @@ int CubeShape::numFrames(int s)
 	if (!anim->sequences) {
 		sys->getLog(1)->printf("No Anim Sequences");
 	}
-	CPAnimSequence* sq = ANIMGetSequence(anim, 0, s);
-	CPAnimTrack* tr = ANIMGetTrackFromSeq(sq, actor->bones[0]->id);
+	ANIMSequence* sq = ANIMGetSequence(anim, 0, s);
+	ANIMTrack* tr = ANIMGetTrackFromSeq(sq, actor->bones[0]->id);
 	if (tr) {
 		return (int)tr->duration;
 	}
