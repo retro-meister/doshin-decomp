@@ -505,7 +505,6 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 	Mtx matrix, inverse;
 	GXColorSrc materialSource = GX_SRC_VTX;
 	GEOArray *array;
-	u8 quantization;
 	u32 i;
 	GEODisplayState *state;
 
@@ -520,21 +519,18 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 
 	array = object->positions;
 	GXSetArray(GX_VA_POS, array->data, ComponentSize(array->quantizeInfo >> 4) * array->components);
-	quantization = object->positions->quantizeInfo;
 	GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, TranslateCmpCount(GX_VA_POS, object->positions->components),
-	                quantization >> 4, quantization & 15);
+	                object->positions->quantizeInfo >> 4, object->positions->quantizeInfo & 15);
 
-	array = object->colors;
-	if (array != NULL) {
-		if (array->count == 1) {
+	if (object->colors != NULL) {
+		if (object->colors->count == 1) {
 			materialSource = GX_SRC_REG;
-			GetColorFromQuant(array->data, array->quantizeInfo, &material.r, &material.g, &material.b, &material.a);
+			GetColorFromQuant(object->colors->data, object->colors->quantizeInfo, &material.r, &material.g, &material.b, &material.a);
 			GXSetChanMatColor(GX_COLOR0A0, material);
 		} else {
-			GXSetArray(GX_VA_CLR0, array->data, PackedColorSize(array->quantizeInfo));
-			array = object->colors;
-			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, TranslateCmpCount(GX_VA_CLR0, array->components),
-			                array->quantizeInfo >> 4, 0);
+			GXSetArray(GX_VA_CLR0, object->colors->data, PackedColorSize(object->colors->quantizeInfo));
+					GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, TranslateCmpCount(GX_VA_CLR0, object->colors->components),
+			                object->colors->quantizeInfo >> 4, 0);
 		}
 		GXSetNumChans(1);
 		ColorChanUsed = 1;
@@ -548,28 +544,24 @@ void DOVARender(DisplayObject *object, Mtx view, u32 lightCount, va_list lights)
 			GEOTexture *texture = &object->textures[i];
 
 			GXSetArray(GX_VA_TEX0 + i, texture->coordinates, ComponentSize(texture->quantizeInfo >> 4) * texture->components);
-			quantization = object->textures[i].quantizeInfo;
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0 + i, TranslateCmpCount(GX_VA_TEX0 + i, object->textures[i].components),
-			                quantization >> 4, quantization & 15);
+	                object->textures[i].quantizeInfo >> 4, object->textures[i].quantizeInfo & 15);
 			GXSetTexCoordGen2(i, GX_TG_MTX2x4, GX_TG_TEX0 + i, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
 		}
 	}
 
 	if (object->normals != NULL && object->colors != NULL && (u8)lightCount != 0) {
 		GEONormal *normals = object->normals;
-
 		void *data = normals->data;
 
 		if (data != NULL) {
 			GXSetArray(GX_VA_NRM, data, ComponentSize(normals->quantizeInfo >> 4) * normals->components);
-			quantization = object->normals->quantizeInfo;
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, TranslateCmpCount(GX_VA_NRM, object->normals->components),
-			                quantization >> 4, quantization & 15);
+	                object->normals->quantizeInfo >> 4, object->normals->quantizeInfo & 15);
 		} else {
 			GXSetArray(GX_VA_NRM, normalTable, ComponentSize(normalTableQuantizeInfo >> 4) * normalTableNumComponents);
-			quantization = normalTableQuantizeInfo;
 			GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, TranslateCmpCount(GX_VA_NRM, normalTableNumComponents),
-			                quantization >> 4, quantization & 15);
+	                normalTableQuantizeInfo >> 4, normalTableQuantizeInfo & 15);
 		}
 		if (SkinForwardArray == NULL) {
 			MTXInverse(matrix, inverse);

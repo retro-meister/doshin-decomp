@@ -112,9 +112,7 @@ static inline u32 LoadSingle(u8 slot, Ptr source, u32 size)
 
 static inline void ProcessSingle(ROMtx matrix, Ptr destination, u32 count, u8 slot, u8 offset, u32 size)
 {
-	s16 *vectors = (s16 *)(SKBuffers[slot] + offset);
-
-	SKN1Vecs16Norms16(matrix, vectors, vectors, count);
+	SKN1Vecs16Norms16(matrix, (s16 *)(SKBuffers[slot] + offset), (s16 *)(SKBuffers[slot] + offset), count);
 	LCStoreData(destination, SKBuffers[slot], size);
 }
 
@@ -127,9 +125,8 @@ static inline u32 LoadDouble(u8 slot, Ptr source, u32 size)
 
 static inline void ProcessDouble(ROMtx first, ROMtx second, u8 slot, Ptr destination, u32 count, u8 offset, u32 size)
 {
-	s16 *vectors = (s16 *)(SKBuffers[slot] + offset);
-
-	SKN2Vecs16Norms16NoTouch(first, second, (u8 *)SKBuffers[slot + 1], vectors, vectors, count);
+	SKN2Vecs16Norms16NoTouch(first, second, (u8 *)SKBuffers[slot + 1],
+	                        (s16 *)(SKBuffers[slot] + offset), (s16 *)(SKBuffers[slot] + offset), count);
 	LCStoreBlocks(destination, SKBuffers[slot], size);
 }
 

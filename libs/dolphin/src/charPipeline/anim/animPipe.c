@@ -146,106 +146,54 @@ static inline f32 FrameFraction(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFr
 	return elapsed / (state->track->duration - first->time);
 }
 
-static inline f32 Bezier(f32 a, f32 b, f32 outgoing, f32 incoming, f32 t)
+static inline void BezierVector(const f32 *from, const f32 *to, f32 t,
+                                const f32 *outgoing, const f32 *incoming, f32 *value)
 {
 	f32 u = 1.0f - t;
 	f32 square = t * t;
-	f32 first = (u * a + (3.0f * t) * (outgoing + a)) * u;
-	f32 second = (3.0f * square) * (incoming + b);
+	u32 i;
 
-	return (first + second) * u + (t * square) * b;
+	for (i = 0; i < 3; ++i) {
+		f32 out = outgoing[i] + from[i];
+		f32 in = incoming[i] + to[i];
+
+		value[i] = u * ((3.0f * square * in) + (u * ((u * from[i]) + (3.0f * t * out)))) + (t * square * to[i]);
+	}
 }
 
-static inline f32 Hermite(f32 a, f32 b, f32 outgoing, f32 incoming, f32 t)
+static inline void HermiteBasis(f32 t, f32 *basis)
 {
 	f32 square = t * t;
 	f32 cube = square * t;
 	f32 endpoint = 2.0f * cube - 3.0f * square;
-	f32 outWeight = cube + (t - 2.0f * square);
-	f32 inWeight = cube - square;
 
-	return ((-endpoint * b + (1.0f + endpoint) * a) + outWeight * outgoing) + inWeight * incoming;
+	basis[0] = 1.0f + endpoint;
+	basis[1] = -endpoint;
+	basis[2] = cube + (t - 2.0f * square);
+	basis[3] = -square + cube;
 }
 
-static inline void AnimateVector(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second,
-                                 u32 valueOffset, u32 tangentOffset, u8 mode,
-                                 f32 *value)
+static inline void HermiteVector(const f32 *from, const f32 *to, const f32 *basis,
+                                 const f32 *outgoing, const f32 *incoming, f32 *value)
 {
-	u8 type = state->track->quantization >> 4;
-	f32 scale = 1.0f / (1 << (state->track->quantization & 15));
-	u32 size;
-	u32 elementSize;
-	f32 from[3], to[3], outgoing[3], incoming[3];
-	f32 t, easeIn, easeOut;
 	u32 i;
 
-	switch (type) {
-	case 0:
-	case 1:
-		elementSize = 1;
-		break;
-	case 2:
-	case 3:
-		elementSize = 2;
-		break;
-	case 4:
-		elementSize = 4;
-		break;
-	default:
-		elementSize = 0;
-		break;
-	}
-	size = 3 * elementSize;
-	GetData(type, first->value + valueOffset, from, 3, scale);
-	GetData(type, second->value + valueOffset, to, 3, scale);
-	t = FrameFraction(state, first, second);
-	switch (mode) {
-	case 0:
-		value[0] = from[0];
-		value[1] = from[1];
-		value[2] = from[2];
-		break;
-	case 1:
-		for (i = 0; i < 3; ++i) {
-			f32 target = to[i];
-
-			value[i] = (1.0f - t) * from[i] + t * target;
-		}
-		break;
-	case 2:
-		GetData(type, first->tangent + tangentOffset + size, outgoing, 3, scale);
-		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
-		for (i = 0; i < 3; ++i) {
-			value[i] = Bezier(from[i], to[i], outgoing[i], incoming[i], t);
-		}
-		break;
-	case 3:
-		GetData(type, first->tangent + tangentOffset + size, outgoing, 3, scale);
-		GetData(EaseType, first->tangent + tangentOffset + 2 * size + 2, &easeIn, 1, EaseShift);
-		GetData(type, second->tangent + tangentOffset, incoming, 3, scale);
-		GetData(EaseType, second->tangent + tangentOffset + 2 * size, &easeOut, 1, EaseShift);
-		t = Ease(t, easeIn, easeOut);
-		value[0] = Hermite(from[0], to[0], outgoing[0], incoming[0], t);
-		value[1] = Hermite(from[1], to[1], outgoing[1], incoming[1], t);
-		value[2] = Hermite(from[2], to[2], outgoing[2], incoming[2], t);
-		break;
-	default:
-		_error("Unknown interpolation setting!");
-		break;
+	for (i = 0; i < 3; ++i) {
+		value[i] = basis[3] * incoming[i] + (basis[2] * outgoing[i] + (basis[0] * from[i] + basis[1] * to[i]));
 	}
 }
 
 static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
-	u8 quantization = track->quantization;
-	f32 scale = 1.0f / (1 << (quantization & 15));
-	u8 type = quantization >> 4;
+	f32 scale = 1.0f / (1 << (track->quantization & 15));
+	u8 type = track->quantization >> 4;
 	u32 elementSize;
 	u32 size;
 	u32 offset;
-	f32 incoming[3], outgoing[3], value[3], to[3], from[3];
+	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
 	f32 easeIn, easeOut;
+	Ptr tangent;
 	f32 t;
 
 	switch (type) {
@@ -326,39 +274,23 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		break;
 	}
 	case 2: {
-		f32 u, square, cube, firstWeight, secondWeight;
-
 		GetData(type, first->tangent + (offset + size), outgoing, 3, scale);
 		GetData(type, second->tangent + offset, incoming, 3, scale);
-		u = 1.0f - t;
-		square = t * t;
-		cube = t * square;
-		firstWeight = 3.0f * t;
-		secondWeight = 3.0f * square;
-		value[0] = u * (u * (u * from[0] + firstWeight * (outgoing[0] + from[0])) + secondWeight * (incoming[0] + to[0])) + cube * to[0];
-		value[1] = u * (u * (u * from[1] + firstWeight * (outgoing[1] + from[1])) + secondWeight * (incoming[1] + to[1])) + cube * to[1];
-		value[2] = u * (u * (u * from[2] + firstWeight * (outgoing[2] + from[2])) + secondWeight * (incoming[2] + to[2])) + cube * to[2];
+		BezierVector(from, to, t, outgoing, incoming, value);
 		break;
 	}
 	case 3: {
-		Ptr tangent = first->tangent + (offset + size);
-		f32 square, cube, endpoint, fromWeight, toWeight, outWeight, inWeight;
+		f32 basis[4];
 
+		tangent = first->tangent + offset + size;
 		GetData(type, tangent, outgoing, 3, scale);
-		GetData(EaseType, tangent + (size + 2), &easeIn, 1, EaseShift);
-		GetData(type, second->tangent + offset, incoming, 3, scale);
-		GetData(EaseType, second->tangent + (offset + 2 * size), &easeOut, 1, EaseShift);
+		GetData(EaseType, tangent + size + 2, &easeIn, 1, EaseShift);
+		tangent = second->tangent + offset;
+		GetData(type, tangent, incoming, 3, scale);
+		GetData(EaseType, tangent + 2 * size, &easeOut, 1, EaseShift);
 		t = Ease(t, easeIn, easeOut);
-		square = t * t;
-		cube = square * t;
-		endpoint = 2.0f * cube - 3.0f * square;
-		fromWeight = 1.0f + endpoint;
-		toWeight = -endpoint;
-		outWeight = cube + (t - 2.0f * square);
-		inWeight = -square + cube;
-		value[0] = toWeight * to[0] + fromWeight * from[0] + outWeight * outgoing[0] + inWeight * incoming[0];
-		value[1] = toWeight * to[1] + fromWeight * from[1] + outWeight * outgoing[1] + inWeight * incoming[1];
-		value[2] = toWeight * to[2] + fromWeight * from[2] + outWeight * outgoing[2] + inWeight * incoming[2];
+		HermiteBasis(t, basis);
+		HermiteVector(from, to, basis, outgoing, incoming, value);
 		break;
 	}
 	default:
@@ -370,22 +302,82 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 
 static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
-	f32 value[3];
+	f32 scale = 1.0f / (1 << (state->track->quantization & 15));
+	u8 type = state->track->quantization >> 4;
+	u32 size;
+	u32 elementSize;
+	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
+	f32 t, easeIn, easeOut;
+	u32 i;
 
-	AnimateVector(state, first, second, 0, 0, (state->track->interpolation >> 2) & 3, value);
+	switch (type) {
+	case 0:
+	case 1:
+		elementSize = 1;
+		break;
+	case 2:
+	case 3:
+		elementSize = 2;
+		break;
+	case 4:
+		elementSize = 4;
+		break;
+	default:
+		elementSize = 0;
+		break;
+	}
+	size = 3 * elementSize;
+	GetData(type, first->value, from, 3, scale);
+	GetData(type, second->value, to, 3, scale);
+	t = FrameFraction(state, first, second);
+	switch ((u8)((state->track->interpolation >> 2) & 3)) {
+	case 0:
+		value[0] = from[0];
+		value[1] = from[1];
+		value[2] = from[2];
+		break;
+	case 1:
+		for (i = 0; i < 3; ++i) {
+			value[i] = t * to[i] + (1.0f - t) * from[i];
+		}
+		break;
+	case 2:
+		GetData(type, first->tangent + size, outgoing, 3, scale);
+		GetData(type, second->tangent, incoming, 3, scale);
+		BezierVector(from, to, t, outgoing, incoming, value);
+		break;
+	case 3: {
+		Ptr data = first->tangent + size;
+
+		GetData(type, data, outgoing, 3, scale);
+		GetData(EaseType, data + size + 2, &easeIn, 1, EaseShift);
+		GetData(type, second->tangent, incoming, 3, scale);
+		GetData(EaseType, second->tangent + 2 * size, &easeOut, 1, EaseShift);
+		t = Ease(t, easeIn, easeOut);
+		{
+			f32 basis[4];
+
+			HermiteBasis(t, basis);
+			HermiteVector(from, to, basis, outgoing, incoming, value);
+		}
+		break;
+	}
+	default:
+		_error("Unknown interpolation setting!");
+		break;
+	}
 	CTRLSetScale(state->control, value[0], value[1], value[2]);
 }
 
 static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
-	u8 quantization = track->quantization;
-	f32 scale = 1.0f / (1 << (quantization & 15));
-	u8 type = quantization >> 4;
+	f32 scale = 1.0f / (1 << (track->quantization & 15));
+	u8 type = track->quantization >> 4;
 	u32 elementSize;
 	u32 size;
 	u32 offset;
-	f32 incoming[3], outgoing[3], value[3], to[3], from[3];
+	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
 	f32 t;
 
 	switch (type) {
@@ -448,18 +440,9 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 		break;
 	}
 	case 2: {
-		f32 u, square, cube, firstWeight, secondWeight;
-
 		GetData(type, first->tangent + (offset + size), outgoing, 3, scale);
 		GetData(type, second->tangent + offset, incoming, 3, scale);
-		u = 1.0f - t;
-		square = t * t;
-		cube = t * square;
-		firstWeight = 3.0f * t;
-		secondWeight = 3.0f * square;
-		value[0] = u * (u * (u * from[0] + firstWeight * (outgoing[0] + from[0])) + secondWeight * (incoming[0] + to[0])) + cube * to[0];
-		value[1] = u * (u * (u * from[1] + firstWeight * (outgoing[1] + from[1])) + secondWeight * (incoming[1] + to[1])) + cube * to[1];
-		value[2] = u * (u * (u * from[2] + firstWeight * (outgoing[2] + from[2])) + secondWeight * (incoming[2] + to[2])) + cube * to[2];
+		BezierVector(from, to, t, outgoing, incoming, value);
 		break;
 	}
 	case 3:
@@ -472,18 +455,45 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 	CTRLSetRotation(state->control, value[0], value[1], value[2]);
 }
 
+static inline void Squad(Quaternion *from, Quaternion *outgoing, Quaternion *incoming,
+                         Quaternion *to, f32 t, Quaternion *value)
+{
+	f32 blend;
+	Quaternion fromTo, tangents;
+
+	blend = (2.0f * (1.0f - t)) * t;
+	Slerp(from, to, &fromTo, t);
+	Slerp(outgoing, incoming, &tangents, t);
+	Slerp(&fromTo, &tangents, value, blend);
+}
+
 static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
 	ANIMTrack *track = state->track;
 	u32 size = VectorSize(track->quantization >> 4);
-	u32 offset = (track->type & ANIM_SCALE) ? size : 0;
-	Quaternion from, to, outgoing, incoming, fromTo, tangents, value;
-	f32 t, easeIn, easeOut, blend;
+	u32 offset;
+	Quaternion value, from, to, outgoing, incoming;
+	f32 easeOut, easeIn, t;
 
+	offset = 0;
+	if (track->type & ANIM_SCALE) {
+		offset = size;
+	}
 	GetData(QuatType, first->value + offset, &from.x, 4, QuatShift);
 	GetData(QuatType, second->value + offset, &to.x, 4, QuatShift);
 	t = FrameFraction(state, first, second);
-	offset = ScaleTangentSize(track, size);
+	track = state->track;
+	offset = 0;
+	if (track->type & ANIM_SCALE) {
+		u32 mode = (track->interpolation >> 2) & 3;
+
+		if (mode == 2) {
+			offset = 2 * size;
+		}
+		if (mode == 3) {
+			offset = 2 * size + 4;
+		}
+	}
 	switch ((track->interpolation >> 4) & 7) {
 	case 5:
 		GetData(EaseType, second->tangent + offset + 16, &easeOut, 1, EaseShift);
@@ -492,16 +502,16 @@ static void DoQuatAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame 
 	case 4:
 		GetData(QuatType, first->tangent + offset + 8, &outgoing.x, 4, QuatShift);
 		GetData(QuatType, second->tangent + offset, &incoming.x, 4, QuatShift);
-		blend = (2.0f * (1.0f - t)) * t;
-		Slerp(&from, &to, &fromTo, t);
-		Slerp(&outgoing, &incoming, &tangents, t);
-		Slerp(&fromTo, &tangents, &value, blend);
+		Squad(&from, &outgoing, &incoming, &to, t, &value);
 		break;
 	case 6:
 		Slerp(&from, &to, &value, t);
 		break;
 	case 0:
-		value = from;
+		value.x = from.x;
+		value.y = from.y;
+		value.z = from.z;
+		value.w = from.w;
 		break;
 	default:
 		_error("Unknown interpolation setting!");
