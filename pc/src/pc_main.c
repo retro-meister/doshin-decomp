@@ -3,6 +3,7 @@
 #include <aurora/event.h>
 #include <aurora/main.h>
 #include <dolphin/dvd.h>
+#include <dolphin/gx/GXAurora.h>
 #include <musyx/musyx.h>
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -182,6 +183,7 @@ int main(int argc, char* argv[])
 	if (getenv("DOSHIN_HEADLESS") && atoi(getenv("DOSHIN_HEADLESS")))
 		config.surface.type = AURORA_SURFACE_HEADLESS;
 	aurora_initialize(argc, argv, &config);
+	AuroraSetViewportPolicy(AURORA_VIEWPORT_FIT);
 	if (!findDisc(path, config.userPath, config.surface.type == AURORA_SURFACE_HEADLESS)) {
 		if (path)
 			fprintf(stderr, "%s is not a " DISC_NAME " disc image.\n", path);
