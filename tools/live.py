@@ -174,8 +174,6 @@ class StateCache:
                     "s": size,
                     "p": round(pct, 2),
                 })
-            if not fns:
-                continue
             meta = unit.get("metadata", {})
             m = unit.get("measures", {})
             unit_meta[name] = meta.get("source_path")
@@ -494,7 +492,7 @@ function render() {
   for (const gr of squarify(gitems, 0, 0, W, H)) {
     let top = gr.y;
     if (gr.it.g.label) { parts.push(`<text class="clbl" x="${gr.x + 4}" y="${gr.y + 13}">${esc(gr.it.g.label)}</text>`); top += 18; }
-    const uitems = gr.it.g.units.map(u => ({v: u.functions.reduce((a, f) => a + f.s, 0), u}));
+    const uitems = gr.it.g.units.map(u => ({v: u.functions.reduce((a, f) => a + f.s, 0), u})).filter(x => x.v > 0);
     for (const ur of squarify(uitems, gr.x, top, gr.w, gr.y + gr.h - top)) {
       const u = ur.it.u;
       for (const fr of squarify(u.functions.map(f => ({v: f.s, f})), ur.x, ur.y, ur.w, ur.h)) {
@@ -516,7 +514,7 @@ function render() {
 
   const gu = state.units.filter(u => u.cat === "game").map(u => {
     const tot = u.functions.reduce((a, f) => a + f.s, 0), done = u.functions.filter(f => f.p >= 100).reduce((a, f) => a + f.s, 0);
-    return {u, tot, done, p: pct(done, tot)};
+    return {u, tot, done, p: tot ? pct(done, tot) : (u.complete ? 100 : 0)};
   }).sort((a, b) => a.p - b.p || b.tot - a.tot);
   $("u-count").textContent = `${gu.filter(x => x.u.complete).length}/${gu.length} linked`;
   $("ulist").innerHTML = gu.map(x => `<div class="urow" data-unit="${esc(x.u.name)}">
