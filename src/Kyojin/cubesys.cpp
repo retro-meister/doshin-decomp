@@ -174,9 +174,7 @@ inline void Card::setOffsets(int commentAddr, int iconAddr)
 		CARDSetStatus(chan, fileNo, &stat);
 		status = 0;
 	} else {
-		StreamError e;
-		e.error = r;
-		throw e;
+		throw StreamError(r);
 	}
 }
 
@@ -908,8 +906,7 @@ Stream* CubeSys::openCardFile(char* filename, int mode)
 			return &card->stream;
 		}
 	}
-	throw NotReadyError(0);
-	char padding[8];
+	throw NotReadyError();
 	return 0;
 }
 
@@ -924,7 +921,7 @@ Stream* CubeSys::createCardFile(char* filename, int size)
 			return &card->stream;
 		}
 	}
-	throw NotReadyError(0);
+	throw NotReadyError();
 	return 0;
 }
 
@@ -1027,16 +1024,14 @@ void Card::open(char* filename, int openMode)
 	sys->getLog(0)->printf("Card open: %s %c\n", filename, openMode);
 	status = 3;
 	if (isOpen) {
-		throw BusyError(0);
+		throw BusyError();
 	}
 	result = CARDOpen(chan, filename, &file);
 	if (result == CARD_RESULT_NOFILE) {
-		throw NoFileError(0);
+		throw NoFileError();
 	}
 	if (result != CARD_RESULT_READY) {
-		StreamError e;
-		e.error = result;
-		throw e;
+		throw StreamError(result);
 	}
 	isOpen = true;
 	status = 0;
@@ -1052,12 +1047,10 @@ void Card::create(char* filename, int size)
 	status = 3;
 	result = CARDCreate(chan, filename, size, &file);
 	if (result == CARD_RESULT_INSSPACE) {
-		throw NoSpaceError(0);
+		throw NoSpaceError();
 	}
 	if (result != CARD_RESULT_READY) {
-		StreamError e;
-		e.error = result;
-		throw e;
+		throw StreamError(result);
 	}
 	isOpen = true;
 	status = 0;
@@ -1107,9 +1100,7 @@ void Card::write(int offset, void* buf, int len)
 	status = 3;
 	result = CARDWrite(&file, buf, len, offset);
 	if (result != CARD_RESULT_READY) {
-		StreamError e;
-		e.error = result;
-		throw e;
+		throw StreamError(result);
 	}
 	status = 0;
 }
@@ -1119,9 +1110,7 @@ void Card::read(int offset, void* buf, int len)
 	status = 3;
 	int r = CARDRead(&file, buf, len, offset);
 	if (r != CARD_RESULT_READY) {
-		StreamError e;
-		e.error = r;
-		throw e;
+		throw StreamError(r);
 	}
 	status = 0;
 }

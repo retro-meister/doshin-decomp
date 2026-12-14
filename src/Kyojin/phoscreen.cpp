@@ -100,8 +100,7 @@ void Photo::writeJPEG(Stream& stream, int capacity)
 			break;
 	}
 	if (quality == 0)
-		throw NoSpaceError(0);
-	char padding[8];
+		throw NoSpaceError();
 	stream.write(tmpSaveBuf, size);
 	sys->getLog(0)->printf("jpeg size: %d bytes, quality = %d\n", size, quality);
 }
@@ -294,7 +293,6 @@ void PhotoGameMode::drawOverlay(Gfx& gfx)
 bool PhotoGameMode::tryLoad(Photo* image, int index)
 {
 	if (index >= 0 && index < 127) {
-		char padding[8];
 		CardFileInfo info = sys->getCardFileInfo(index);
 		if (strstr(info.name, ".JPG")) {
 			PhotoFileHandler handler(info.name, image);

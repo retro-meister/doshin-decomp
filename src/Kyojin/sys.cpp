@@ -99,7 +99,6 @@ bool FileHandler::exists()
 			return true;
 		}
 	} catch (StreamError e) {
-		char pad[4];
 		sys->getLog(0)->printf("Cardfile exists error: %d\n", e.error);
 	}
 	return false;
@@ -142,38 +141,32 @@ bool FileHandler::create()
 		return false;
 	} catch (StreamError e) {
 		sys->getLog(0)->printf("Error (%d)\n", e.error);
-		return false;
 	}
+	return false;
 }
 
 bool FileHandler::loadSection(void* buf, int len, int sec)
 {
-	MemStream ms;
-	ms.buffer = (unsigned char*)buf;
-	ms.length = len;
-	ms.position = 0;
+	MemStream ms(buf, len);
 	try {
 		readSection(ms, sec);
 		return true;
 	} catch (StreamError e) {
 		sys->getLog(1)->printf("RAM load error: %d\n", e.error);
-		return false;
 	}
+	return false;
 }
 
 bool FileHandler::saveSection(void* buf, int len, int sec)
 {
-	MemStream ms;
-	ms.buffer = (unsigned char*)buf;
-	ms.length = len;
-	ms.position = 0;
+	MemStream ms(buf, len);
 	try {
 		writeSection(ms, sec);
 		return true;
 	} catch (StreamError e) {
 		sys->getLog(1)->printf("RAM save error: %d\n", e.error);
-		return false;
 	}
+	return false;
 }
 
 bool FileHandler::check()
@@ -203,7 +196,7 @@ bool FileHandler::check()
 			return sectionValid[0];
 		}
 	} catch (StreamError e) {
-		char pad[8];
+		char pad[4];
 		sys->getLog(0)->printf("Cardfile check error: %d\n", e.error);
 	}
 	return false;
@@ -234,7 +227,7 @@ bool FileHandler::loadSection(int sec)
 	} catch (CorruptError e) {
 		sys->getLog(0)->printf("Corrupt/Out of date Data\n");
 	} catch (StreamError e) {
-		char pad[8];
+		char pad[4];
 		sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
 	}
 	return false;
@@ -279,7 +272,7 @@ bool FileHandler::saveSection(int sec)
 			sys->getLog(0)->printf("Insert card\n");
 			break;
 		} catch (StreamError e) {
-			char pad[8];
+			char pad[4];
 			sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
 			break;
 		}

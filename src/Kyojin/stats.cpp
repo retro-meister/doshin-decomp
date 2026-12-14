@@ -217,8 +217,7 @@ void Stats::read(Stream* stream)
 		counters[i] = 0;
 	int count = stream->readInt();
 	if (count > 37)
-		throw CorruptError(0);
-	char padding[8];
+		throw CorruptError();
 	for (int i = 0; i < count; i++)
 		counters[i] = stream->readInt();
 }

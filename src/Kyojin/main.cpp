@@ -194,8 +194,7 @@ void GameFileHandler::readSection(Stream& stream, int section)
 		if (!saveMap)
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 210, "saveMap");
 		if (stream.readInt() != 'D005')
-			throw CorruptError(0);
-		char padding[8];
+			throw CorruptError();
 		saveMap->loadOverlay(&stream);
 		break;
 	}

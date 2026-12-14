@@ -79,28 +79,14 @@ public:
 };
 
 struct StreamError {
+	StreamError(int errorCode = 0) { error = errorCode; }
 	int error;
 };
 
-struct NoSpaceError : public StreamError {
-	NoSpaceError() {}
-	explicit NoSpaceError(int errorCode) { error = errorCode; }
-};
-struct CorruptError : public StreamError {
-	CorruptError() {}
-	explicit CorruptError(int errorCode) { error = errorCode; }
-};
-struct NotReadyError : public StreamError {
-	NotReadyError() {}
-	explicit NotReadyError(int errorCode) { error = errorCode; }
-};
-struct NoFileError : public StreamError {
-	NoFileError() {}
-	explicit NoFileError(int errorCode) { error = errorCode; }
-};
-struct BusyError : public StreamError {
-	BusyError() {}
-	explicit BusyError(int errorCode) { error = errorCode; }
-};
+struct NoSpaceError : public StreamError {};
+struct CorruptError : public StreamError {};
+struct NotReadyError : public StreamError {};
+struct NoFileError : public StreamError {};
+struct BusyError : public StreamError {};
 
 #endif
