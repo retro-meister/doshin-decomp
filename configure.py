@@ -370,7 +370,7 @@ config.libs = [
             Object(NonMatching, "Kyojin/stats.cpp"),
             Object(NonMatching, "Kyojin/sodoru.cpp"),
             Object(NonMatching, "Kyojin/chart.cpp"),
-            Object(NonMatching, "Kyojin/comments.cpp"),
+            Object(Matching, "Kyojin/comments.cpp"),
             Object(NonMatching, "Kyojin/msgdata.cpp"),
             Object(NonMatching, "Kyojin/msgdataEU.cpp"),
         ],

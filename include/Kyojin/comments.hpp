@@ -1,0 +1,51 @@
+#ifndef KYOJIN_COMMENTS_HPP
+#define KYOJIN_COMMENTS_HPP
+
+#include "Kyojin/gamemode.hpp"
+#include "Kyojin/gfx.hpp"
+#include "Kyojin/material.hpp"
+#include "Kyojin/options.hpp"
+#include "Kyojin/texture.hpp"
+
+class CommentsGameMode : public BasicGameMode {
+public:
+	virtual bool init(int);
+	virtual void initGfx(Gfx&);
+	virtual void draw(Gfx&);
+
+	void drawComment(Gfx& gfx, Texture::Tile* tile, int y, float fade)
+	{
+		Material m;
+		m.init();
+		m.addTexture(text);
+		m.mode = 3;
+		m.type = 2;
+		m.colour.set(255, 255, 255, 255.0f * fade);
+		gfx.useMaterial(&m);
+		int x = 320 - tile->getWidth() / 2;
+		text->drawTile(gfx, tile, x, y, 1.0f, 1.0f);
+	}
+
+	void drawLine(Gfx& gfx, int line, int& y)
+	{
+		int lang = gameOptions.language;
+		if (lang != 1) {
+			Texture::Tile tile;
+			tile.set(0, 0, values[line] * 20, 360, values[line] * 20 + 20);
+			text->tile = line;
+			drawComment(gfx, &tile, y += 40, fade[line]);
+		} else {
+			drawComment(gfx, tiles[line], y += 40, fade[line]);
+		}
+	}
+
+	Texture* background;
+	Texture* text;
+	int line;
+	int timer;
+	float fade[5];
+	Texture::Tile* tiles[5];
+	int values[5];
+};
+
+#endif

@@ -1,0 +1,51 @@
+#ifndef KYOJIN_TEXTURE_HPP
+#define KYOJIN_TEXTURE_HPP
+
+class Gfx;
+class Colour;
+class Stream;
+
+class Texture {
+public:
+	struct Tile {
+		void set(int i, int l, int t, int r, int b)
+		{
+			id = i;
+			x0 = l;
+			y0 = t;
+			x1 = r;
+			y1 = b;
+		}
+		int getWidth() { return x1 - x0; }
+
+		int id;
+		int x0;
+		int y0;
+		int x1;
+		int y1;
+	};
+
+	virtual void setPixel(Colour&, int, int) {}
+	virtual void invalidate() {}
+	virtual void setWrap(bool, bool) {}
+	virtual int getWidth() { return width; }
+	virtual int getHeight() { return height; }
+	virtual void* loadASync(char*) { return 0; }
+	virtual void free() {}
+	virtual bool checkLoad() { return true; }
+	virtual void syncLoad() {}
+	virtual void loadFromRAM(void*) {}
+	virtual void write(Stream&) {}
+
+	Tile* findTile(int);
+	void drawNum(Gfx&, int, int, int, int, float, float);
+	void drawTile(Gfx&, Tile*, int, int, float, float);
+	void drawTile(Gfx&, int, int, int, float, float);
+	void drawCenter(Gfx&, int, int);
+
+	int tile;
+	int width;
+	int height;
+};
+
+#endif

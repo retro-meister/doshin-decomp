@@ -3,6 +3,14 @@
 
 class Colour {
 public:
+	void set(unsigned int red, unsigned int green, unsigned int blue, unsigned int alpha)
+	{
+		r = red;
+		g = green;
+		b = blue;
+		a = alpha;
+	}
+
 	unsigned char r, g, b, a;
 
 	static Colour BLACK;
