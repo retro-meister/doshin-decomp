@@ -30,8 +30,6 @@ void TimerView::draw(Gfx& gfx, int mask)
 	float y = top;
 	Material mat;
 	char buf[32];
-
-	mat.init();
 	mat.type = 2;
 	mat.blend = 0;
 

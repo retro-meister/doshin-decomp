@@ -356,7 +356,7 @@ config.libs = [
             Object(Matching, "Kyojin/lod.cpp"),
             Object(Matching, "Kyojin/norty.cpp"),
             Object(NonMatching, "Kyojin/disaster.cpp"),
-            Object(NonMatching, "Kyojin/effect.cpp"),
+            Object(Matching, "Kyojin/effect.cpp"),
             Object(NonMatching, "Kyojin/flock.cpp"),
             Object(NonMatching, "Kyojin/sound.cpp", extra_cflags=[
                 "-i libs/musyx/include",

@@ -69,7 +69,6 @@ void LODMgr::draw(Gfx& gfx)
 {
 	Material mat;
 	char buf[32];
-	mat.init();
 	mat.mode = 2;
 	mat.zMode = 2;
 	mat.alpha = 100;

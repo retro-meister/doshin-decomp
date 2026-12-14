@@ -155,21 +155,17 @@ bool ErrorMessage::drawMsg(Gfx& gfx, int msg, int wait)
 		gfx.setupDraw2D();
 
 		Material back;
-		back.init();
 		back.setColour(Colour::BLACK, 100);
 		back.type = 2;
 		gfx.useMaterial(&back);
 		gfx.drawRectangle(50.0f, 100.0f, 550.0f, 200.0f);
 
 		Material text;
-		text.init();
 		text.mode = 2;
 		text.type = 2;
 		text.addTexture(font);
 		Material normal;
-		normal.init();
 		Material highlight;
-		highlight.init();
 		normal = text;
 		highlight = text;
 		highlight.type = 1;

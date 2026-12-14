@@ -4,6 +4,7 @@
 #include "Kyojin/node.hpp"
 #include "Kyojin/vector.hpp"
 
+class Material;
 class Matrix;
 
 class Shape {
@@ -28,7 +29,8 @@ public:
 	void setFlag2() { flags |= 2; }
 	bool isShared() { return refs >= 0; }
 
-	int pad4[4];
+	int pad4[3];
+	Material* material;
 	int flags;
 	int refs;
 };

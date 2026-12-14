@@ -16,7 +16,6 @@ public:
 	void drawComment(Gfx& gfx, Texture::Tile* tile, int y, float fade)
 	{
 		Material m;
-		m.init();
 		m.addTexture(text);
 		m.mode = 3;
 		m.type = 2;

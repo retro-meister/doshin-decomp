@@ -19,6 +19,7 @@ public:
 
 class Object : public Node {
 public:
+	Object(int);
 	virtual ~Object();
 	virtual void update();
 	virtual void draw(Gfx&);
@@ -44,25 +45,30 @@ public:
 	}
 
 	bool isType(char*);
+	void setShape(unsigned int, bool);
+	void simpleUpdate();
 	void doShapeTick();
 
 	Matrix mtx;
-	char pad4C[0x20];
+	char pad4C[0x18];
+	int id;
+	float yOffset;
 	Vector3 pos;
 	Vector3 vel;
 	char pad84[0xC];
 	float _90;
-	float _94;
+	float rotY;
 	char pad98[0x14];
 	float dist;
-	float size;
+	float scale;
 	float gravity;
 	float radius;
 	float _BC;
-	float _C0;
+	float viewDist;
 	char padC4[0x8];
 	unsigned int type;
-	char padD0[0x8];
+	char padD0[0x4];
+	int _D4;
 	int flags2;
 	Shape* shape;
 	char padE0[0x4];

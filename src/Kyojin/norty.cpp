@@ -15,12 +15,12 @@ Norty::Norty(int t, Town* h, Town* tg, Vector3& p) : Biped(t), stateAnim(this)
 	target->_10++;
 	char buf[8];
 	dead = false;
-	size = (rand() & 63) + 100;
+	scale = (rand() & 63) + 100;
 	if (type == 'nou2') {
-		size *= 3.0f;
+		scale *= 3.0f;
 	}
-	setRadius(0.5 * size);
-	radius = size;
+	setRadius(0.5 * scale);
+	radius = scale;
 	walkSpeed = 0.0f;
 	_1F0 = 0.0015f;
 	turnSpeed = 0.1f;
@@ -41,7 +41,7 @@ void Norty::update()
 	if (onGround && _90 > 0.0f) {
 		_90 = 0.0f;
 	}
-	_C0 = size / 2.0f;
+	viewDist = scale / 2.0f;
 	if (pos.y < water->level - 50.0f) {
 		if (!quiet) {
 			sndMgr->playFX(0x9B, true, this);
@@ -51,8 +51,8 @@ void Norty::update()
 			vel.y += 2.0;
 		}
 		waterTime++;
-		if (waterTime > 180 && size > 20.0f) {
-			size *= 0.98f;
+		if (waterTime > 180 && scale > 20.0f) {
+			scale *= 0.98f;
 		}
 	} else {
 		waterTime = 0;
@@ -239,7 +239,7 @@ void Norty::s_die()
 	dropTree();
 	dead = true;
 	stateAnim.play(2, 1.0f);
-	_94 += 0.1;
+	rotY += 0.1;
 	vel.y += 0.1 - gravity;
 	if (pos.y > 8000.0f) {
 		if (home && target) {

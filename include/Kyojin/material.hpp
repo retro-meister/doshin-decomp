@@ -20,7 +20,20 @@ public:
 	int flags;
 	unsigned char alpha;
 
-	void init();
+	Material() { init(); }
+	void init()
+	{
+		numTex = 0;
+		mode = 17;
+		type = 1;
+		blend = 3;
+		zMode = 1;
+		colour = Colour::WHITE;
+		ambient = Colour::WHITE;
+		specular = Colour::WHITE;
+		flags = 0;
+		alpha = 0;
+	}
 	void setColour(Colour& c, int alpha)
 	{
 		colour = c;

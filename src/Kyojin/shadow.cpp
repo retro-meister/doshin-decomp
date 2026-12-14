@@ -69,11 +69,8 @@ void ShadowMgr::genShadows(Gfx& gfx)
 {
 	Colour black;
 	Material objMat;
-	objMat.init();
 	Material gradMat;
-	gradMat.init();
 	Material plainMat;
-	plainMat.init();
 
 	Colour top;
 	Colour bottom;
@@ -186,7 +183,6 @@ void Shadow::draw(Gfx& gfx)
 	gfx.loadLights();
 
 	Material mat;
-	mat.init();
 	mat.ambient = Colour::BLACK;
 	mat.colour = Colour::WHITE;
 	mat.scaleColour(alpha);

@@ -239,7 +239,6 @@ void CommentsGameMode::initGfx(Gfx& gfx)
 void CommentsGameMode::draw(Gfx& gfx)
 {
 	Material mat;
-	mat.init();
 	mat.addTexture(background);
 	mat.mode = 2;
 	gfx.useMaterial(&mat);

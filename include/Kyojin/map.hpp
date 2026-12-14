@@ -7,12 +7,16 @@
 #include "Kyojin/vector.hpp"
 
 class Gfx;
+class Object;
+class Plane;
 class Texture;
 
 class Map {
 public:
 	void drawShadow(Gfx&, float, float);
 	void drawReflection(Gfx&);
+	float getHeight(float, float, Plane*);
+	void removeObject(Object*);
 
 	char pad0[0xc1c];
 	Texture* skirtTex;

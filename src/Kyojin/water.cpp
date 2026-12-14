@@ -37,7 +37,6 @@ void Water::update()
 void Water::draw(Gfx& gfx)
 {
 	Material mat;
-	mat.init();
 	if (!doshCam->underwater) {
 		mat.addTexture(gfx.waterTex, 0);
 		mat.addTexture(waterRef->tex, 5);
@@ -74,7 +73,6 @@ void Water::draw(Gfx& gfx)
 
 	if (doshCam->mode == -1) {
 		Material wallMat;
-		wallMat.init();
 		wallMat.addTexture(map->skirtTex, 0);
 		wallMat.mode = 3;
 		wallMat.colour.set(100, 100, 0, 255);
@@ -90,7 +88,6 @@ void Water::draw(Gfx& gfx)
 
 	if (doshCam->mode == -1 || doshCam->outside) {
 		Material skirtMat;
-		skirtMat.init();
 		skirtMat.blend = 6;
 		skirtMat.flags = 0;
 		skirtMat.addTexture(gfx.waterTex, 3);
@@ -142,7 +139,6 @@ void Water::genTexture(Gfx& gfx)
 	cam.setOrtho(0.0f, 480.0f, 0.0f, 640.0f);
 	gfx.setCamera(&cam);
 	Material mat;
-	mat.init();
 	mat.addTexture(gfx.waterTexSrc, 1);
 	mat.addTexture(gfx.waterTexSrc, 2);
 	mat.mode = 11;
@@ -195,7 +191,6 @@ void WaterReflection::genTexture1(Gfx& gfx)
 	mtx.translate(Vector3(0.0f, water->level, 0.0f));
 	gfx.loadMatrix(&mtx, true);
 	Material mat;
-	mat.init();
 	mat.flags |= 0x40;
 	gfx.useMaterial(&mat);
 	gfx.beginPrim(5, 3, 4);
@@ -210,7 +205,6 @@ void WaterReflection::genTexture1(Gfx& gfx)
 	gfx.endPrim();
 	gfx.setCullMode(2);
 	Material doshMat;
-	doshMat.init();
 	doshMat.mode = 0;
 	doshMat.type = 0;
 	doshMat.flags |= 0x12;
@@ -292,7 +286,6 @@ void WaterSplash::update()
 void WaterSplash::draw(Gfx& gfx)
 {
 	Material mat;
-	mat.init();
 	mat.addTexture(waterRef->tex, 5);
 	mat.addTexture(tex, 0);
 	mat.mode = 18;
