@@ -525,6 +525,11 @@ static inline void lookAtDosh(Camera& camera)
 	C_MTXLookAt(camera.view.m, &camera.pos, &up, &camera.target);
 }
 
+static inline int randomMapIndex()
+{
+	return (rand() & 255) + ((rand() & 255) << 8);
+}
+
 bool MainGameMode::initMap(int mode)
 {
 	bool load;
@@ -623,15 +628,11 @@ bool MainGameMode::initMap(int mode)
 			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "game.cpp", 846, "map->grain==256");
 		}
 		for (int i = 0; i < 30; i++) {
-			int y = (rand() & 255) << 8;
-			int x = rand() & 255;
-			map->setColourIndex(x + y, 15);
+			map->setColourIndex(randomMapIndex(), 15);
 		}
 	}
 	for (int i = 0; i < 15; i++) {
-		int y = (rand() & 255) << 8;
-		int x = rand() & 255;
-		map->setTreasure(x + y);
+		map->setTreasure(randomMapIndex());
 	}
 	DoshStartObject* start = (DoshStartObject*)objMgr->find('spos', (Object*)0);
 	dosh = (Doshin*)objMgr->find('dos1', (Object*)0);

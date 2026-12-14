@@ -350,7 +350,7 @@ config.libs = [
             Object(Matching, "Kyojin/shapes.cpp"),
             Object(NonMatching, "Kyojin/sky.cpp"),
             Object(Matching, "Kyojin/town.cpp"),
-            Object(NonMatching, "Kyojin/game.cpp"),
+            Object(Matching, "Kyojin/game.cpp"),
             Object(Matching, "Kyojin/shadow.cpp"),
             Object(NonMatching, "Kyojin/doshfx.cpp"),
             Object(Matching, "Kyojin/lod.cpp"),
