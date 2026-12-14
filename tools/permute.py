@@ -25,8 +25,10 @@ RESTORE_FIXED = """
 import json, re, sys
 fixed = json.load(open(sys.argv[1]))
 text = open(sys.argv[2]).read()
-for name, decl in fixed.items():
+for name, decl in fixed["data"].items():
     text = re.sub(r"^extern\\s+[^;\\n]*?\\b" + re.escape(name) + r"\\s*(\\[[^\\]\\n]*\\])?\\s*;", lambda m: decl, text, flags=re.M)
+for name, body in fixed["asm"].items():
+    text = re.sub(r"^(?=\\S)[^;{}\\n]*\\b" + re.escape(name) + r"\\s*\\([^;{}]*\\)\\s*;", lambda m: body, text, count=1, flags=re.M)
 open(sys.argv[3], "w").write(text)
 """
 PERMUTER_VIEW = """
@@ -110,7 +112,7 @@ def va_arg_class(t: str) -> int:
     return 1
 
 
-def drop_asm_bodies(text: str, keep: str) -> str:
+def drop_asm_bodies(text: str, keep: str, saved: dict) -> str:
     out, pos = [], 0
     header = re.compile(r"^[^\n;{}#]*?(\w+)\s*\([^;{}]*\)\s*\{", re.M)
     while True:
@@ -125,8 +127,10 @@ def drop_asm_bodies(text: str, keep: str) -> str:
         body = text[m.start():i]
         out.append(text[pos:m.start()])
         if m.group(1) != keep and re.search(r"\basm\b", body):
-            proto = re.sub(r"\basm\s+", "", text[m.start():m.end() - 1]).rstrip()
+            head = text[m.start():m.end() - 1]
+            proto = re.sub(r"\basm\s+", "", head).rstrip()
             out.append(proto + ";")
+            saved[m.group(1)] = body
         else:
             out.append(body)
         pos = i
@@ -164,7 +168,8 @@ def main():
     if pre.returncode != 0:
         sys.exit(pre.stderr)
     lines = [l for l in pre.stdout.splitlines() if not re.match(r"\s*(#line|/\* #line)", l)]
-    text = drop_asm_bodies("\n".join(lines), args.function)
+    asm_bodies = {}
+    text = drop_asm_bodies("\n".join(lines), args.function, asm_bodies)
     text = re.sub(r"_var_arg_typeof\s*\(([^()]*)\)", lambda m: str(va_arg_class(m.group(1))), text)
     text = re.sub(r"__declspec\s*\((?:[^()]|\([^()]*\))*\)\s*", "", text)
     fixed = {}
@@ -180,7 +185,7 @@ def main():
         flags=re.M,
     )
     text = re.sub(r"__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)\s*", "", text)
-    (work / "fixed.json").write_text(json.dumps(fixed))
+    (work / "fixed.json").write_text(json.dumps({"data": fixed, "asm": asm_bodies}))
     compile_sh = work / "compile.sh"
     compile_sh.write_text(
         "#!/bin/bash\n"
