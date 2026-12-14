@@ -3,12 +3,27 @@
 
 class Colour {
 public:
+	Colour() {}
+	Colour(unsigned int red, unsigned int green, unsigned int blue, unsigned int alpha)
+	{
+		r = red;
+		g = green;
+		b = blue;
+		a = alpha;
+	}
 	void set(unsigned int red, unsigned int green, unsigned int blue, unsigned int alpha)
 	{
 		r = red;
 		g = green;
 		b = blue;
 		a = alpha;
+	}
+	void operator*=(Colour& c)
+	{
+		r = (r * c.r) >> 8;
+		g = (g * c.g) >> 8;
+		b = (b * c.b) >> 8;
+		a = (a * c.a) >> 8;
 	}
 
 	unsigned char r, g, b, a;

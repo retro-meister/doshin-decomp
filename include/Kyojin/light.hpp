@@ -10,12 +10,16 @@ public:
 
 	Matrix mtx;
 	Colour colour;
-	int pad34;
+	Colour ambient;
 	Vector3 pos;
-	int pad44[6];
+	Vector3 dir;
+	Vector3 atten;
 	int type;
 	int flags;
-	int pad64[4];
+	float f64;
+	float f68;
+	float f6c;
+	float f70;
 };
 
 class LightMgr {

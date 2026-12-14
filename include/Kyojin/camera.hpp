@@ -8,15 +8,33 @@ public:
 	Matrix proj;
 	Matrix view;
 	int type;
-	int pad64;
+	float fov;
 	float nearZ;
 	float farZ;
 	float top;
 	float bottom;
 	float left;
 	float right;
-	int pad80[6];
+	Vector3 pos;
+	Vector3 target;
 
+	void setPersp()
+	{
+		fov = 60.0f;
+		nearZ = 1.0f;
+		farZ = 10000.0f;
+		top = 0.3325f;
+		bottom = -0.3325f;
+		left = -0.5f;
+		right = 0.5f;
+		type = 0;
+		PSMTXIdentity(view.m);
+		frustum(top, bottom, left, right, nearZ, farZ);
+	}
+	void frustum(float t, float b, float l, float r, float n, float f)
+	{
+		C_MTXFrustum((Mtx44Ptr)proj.m, t, b, l, r, n, f);
+	}
 	void setOrtho(float t, float b, float l, float r)
 	{
 		nearZ = 0.0f;
@@ -34,5 +52,15 @@ public:
 		C_MTXOrtho((Mtx44Ptr)proj.m, t, b, l, r, n, f);
 	}
 };
+
+class DoshCamera : public Camera {
+public:
+	char pad98[0x40];
+	int mode;
+	bool outside;
+	bool underwater;
+};
+
+extern DoshCamera* doshCam;
 
 #endif

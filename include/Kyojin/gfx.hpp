@@ -93,7 +93,10 @@ public:
 	virtual void setCullMode(int);
 	virtual void drawDebug(int);
 
-	char pad4[44];
+	char pad4[8];
+	Texture* waterTexSrc;
+	Texture* waterTex;
+	char pad14[28];
 	Material* material;
 	char pad34[48];
 	int font;

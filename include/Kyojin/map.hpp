@@ -1,19 +1,46 @@
 #ifndef KYOJIN_MAP_HPP
 #define KYOJIN_MAP_HPP
 
+#include "Kyojin/colour.hpp"
+#include "Kyojin/light.hpp"
+#include "Kyojin/node.hpp"
+#include "Kyojin/vector.hpp"
+
 class Gfx;
+class Texture;
 
 class Map {
 public:
 	void drawShadow(Gfx&, float, float);
+	void drawReflection(Gfx&);
+
+	char pad0[0xc1c];
+	Texture* skirtTex;
+	char padC20[0x1c];
+	Vector3 min;
+	Vector3 max;
+	char padC54[0x2030];
+	float wallTop;
 };
 
-class Sky {
+class Sky : public Node {
 public:
 	void setFog(Gfx&, float);
+
+	char pad1C[0x104];
+	Colour fogColour;
+};
+
+class Sun : public Node {
+public:
+	float timeInSeconds();
+
+	char pad1C[0x8];
+	Light light;
 };
 
 extern Map* map;
 extern Sky* sky;
+extern Sun* sun;
 
 #endif
