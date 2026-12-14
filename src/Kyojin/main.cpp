@@ -77,6 +77,10 @@ static inline int movieAudioTrack()
 	}
 	return track;
 }
+
+#define PLAY_STORY_MOVIE(name) playMovie("/doshin/thp/" name "f30.thp", movieAudioTrack())
+#else
+#define PLAY_STORY_MOVIE(name) playMovie("/doshin/thp/" name ".thp")
 #endif
 
 int allStatsOR(int stat)
@@ -173,11 +177,7 @@ void GameFileHandler::readSection(Stream& stream, int section)
 	case 1:
 	case 2:
 		if (!saveMap)
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 210, "saveMap");
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 135, "saveMap");
-#endif
+			KYOJIN_LOG_ASSERT("main.cpp", 210, 135, "saveMap");
 		if (stream.readInt() != 'D005')
 			throw CorruptError();
 		saveMap->loadOverlay(&stream);
@@ -200,11 +200,7 @@ void GameFileHandler::writeSection(Stream& stream, int section)
 	case 1:
 	case 2: {
 		if (!saveMap)
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 232, "saveMap");
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "main.cpp", 156, "saveMap");
-#endif
+			KYOJIN_LOG_ASSERT("main.cpp", 232, 156, "saveMap");
 
 		objMgr->limitSaveObjects(buildTypes, 250);
 		objMgr->limitSaveObjects(treeTypes, 500);
@@ -372,38 +368,22 @@ int main()
 			break;
 		case MODE_ENDING_1:
 			sys->initGame();
-#ifdef VERSION_PAL
-			playMovie("/doshin/thp/ending01f30.thp", movieAudioTrack());
-#else
-			playMovie("/doshin/thp/ending01.thp");
-#endif
+			PLAY_STORY_MOVIE("ending01");
 			next = 8;
 			break;
 		case MODE_ENDING_2:
 			sys->initGame();
-#ifdef VERSION_PAL
-			playMovie("/doshin/thp/ending02f30.thp", movieAudioTrack());
-#else
-			playMovie("/doshin/thp/ending02.thp");
-#endif
+			PLAY_STORY_MOVIE("ending02");
 			next = 8;
 			break;
 		case MODE_ENDING_3:
 			sys->initGame();
-#ifdef VERSION_PAL
-			playMovie("/doshin/thp/ending03f30.thp", movieAudioTrack());
-#else
-			playMovie("/doshin/thp/ending03.thp");
-#endif
+			PLAY_STORY_MOVIE("ending03");
 			next = 8;
 			break;
 		case MODE_OPENING:
 			sys->initGame();
-#ifdef VERSION_PAL
-			playMovie("/doshin/thp/opening01f30.thp", movieAudioTrack());
-#else
-			playMovie("/doshin/thp/opening01.thp");
-#endif
+			PLAY_STORY_MOVIE("opening01");
 			next = 7;
 			break;
 		}

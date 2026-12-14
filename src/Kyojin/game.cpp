@@ -199,19 +199,13 @@ static inline void setTimerColour(int index, Colour colour)
 
 void GameMode::initSysObjects()
 {
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("GameMode: initSys()\n");
-	sys->getLog(0)->printf("Stopping sound\n");
-#endif
+	KYOJIN_LOG_INIT("GameMode: initSys()\n");
+	KYOJIN_LOG_INIT("Stopping sound\n");
 	sndMgr->stopAll();
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("Init game\n");
-#endif
+	KYOJIN_LOG_INIT("Init game\n");
 	sys->initGame();
 	sys->showMsg(MSG_ACCESS_SAVE, 1);
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("Resetting\n");
-#endif
+	KYOJIN_LOG_INIT("Resetting\n");
 	debug.reset();
 	shpMgr.init();
 	stats = gameStats;
@@ -220,14 +214,10 @@ void GameMode::initSysObjects()
 	setTimerColour(1, Colour::LTBLUE);
 	setTimerColour(2, Colour::GREEN);
 	setTimerColour(3, Colour::YELLOW);
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("Restarting sound\n");
-#endif
+	KYOJIN_LOG_INIT("Restarting sound\n");
 	sndMgr->restart();
 	currGameMode = this;
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("initSys OK\n");
-#endif
+	KYOJIN_LOG_INIT("initSys OK\n");
 }
 
 void GameMode::checkScreenGrab()
@@ -644,11 +634,7 @@ bool MainGameMode::initMap(int mode)
 	}
 	if (stats->get(36) >= 4) {
 		if (map->grain != 256) {
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "game.cpp", 846, "map->grain==256");
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "game.cpp", 780, "map->grain==256");
-#endif
+			KYOJIN_LOG_ASSERT("game.cpp", 846, 780, "map->grain==256");
 		}
 		for (int i = 0; i < 30; i++) {
 			map->setColourIndex(randomMapIndex(), 15);
@@ -711,13 +697,13 @@ bool MainGameMode::init(int mode)
 #ifdef VERSION_PAL
 	Path dir;
 	dir = gameOptions.getLangDir("/doshin/textures");
-	int result = sys->changeDir(dir.str);
+	sys->changeDir(dir.str);
 	menuTex = gfx.loadTexture("mnu.tpl");
 #else
-	char padding[8];
 	menuTex = gfx.loadTexture("/doshin/textures/mnu.tpl");
 #endif
-	menuTex->setTiles(pauseTiles);
+	Texture::Tile* tiles = pauseTiles;
+	menuTex->setTiles(tiles);
 	initModeObjects();
 	if (!initMap(mode)) {
 		sndMgr->stopAll();

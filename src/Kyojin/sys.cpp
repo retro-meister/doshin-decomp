@@ -32,11 +32,7 @@ void FileHandler::addSection(int size)
 void FileHandler::setBanner(char* c1, char* c2, Texture* tex)
 {
 	if (!(c1 && c2 && tex)) {
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 43, "c1 && c2 && tex");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 34, "c1 && c2 && tex");
-#endif
+		KYOJIN_LOG_ASSERT("sys.cpp", 43, 34, "c1 && c2 && tex");
 	}
 	strcpy(comment1, c1);
 	strcpy(comment2, c2);
@@ -88,11 +84,7 @@ void FileHandler::writeBanner(Stream& s)
 	strcpy(buf + 32, comment2);
 	s.write(buf, 64);
 	if (!iconTex) {
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 104, "iconTex");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 95, "iconTex");
-#endif
+		KYOJIN_LOG_ASSERT("sys.cpp", 104, 95, "iconTex");
 	}
 	iconTex->write(s);
 }
@@ -186,7 +178,7 @@ bool FileHandler::check()
 			cardID = sys->getCardID(0);
 			for (int i = 0; i < numSections; i++) {
 				s->resetChecksum();
-				int n = sectionSizes[i] - 4;
+				int n = getSectionSize(i);
 				while (n--) {
 					s->readByte();
 				}
@@ -208,7 +200,6 @@ bool FileHandler::check()
 			return sectionValid[0];
 		}
 	} catch (StreamError e) {
-		char pad[4];
 		sys->getLog(0)->printf("Cardfile check error: %d\n", e.error);
 	}
 	return false;
@@ -221,7 +212,8 @@ bool FileHandler::loadSection(int sec)
 		Stream* s = sys->openCardFile(filename, 'r');
 		if (s) {
 			for (int i = 0; i < sec; i++) {
-				s->skip(getSectionSize(i) + 4);
+				int size = getSectionSize(i);
+				s->skip(size + 4);
 			}
 			sys->getLog(0)->printf("Reading section %d from %s\n", sec, filename);
 			s->resetChecksum();
@@ -238,7 +230,6 @@ bool FileHandler::loadSection(int sec)
 	} catch (CorruptError e) {
 		sys->getLog(0)->printf("Corrupt/Out of date Data\n");
 	} catch (StreamError e) {
-		char pad[4];
 		sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
 	}
 	return false;
@@ -253,7 +244,8 @@ bool FileHandler::saveSection(int sec)
 				continue;
 			}
 			for (int i = 0; i < sec; i++) {
-				s->skip(getSectionSize(i) + 4);
+				int size = getSectionSize(i);
+				s->skip(size + 4);
 			}
 			sys->getLog(0)->printf("Writing section %d to %s\n", sec, filename);
 			s->resetChecksum();
@@ -283,7 +275,6 @@ bool FileHandler::saveSection(int sec)
 			sys->getLog(0)->printf("Insert card\n");
 			break;
 		} catch (StreamError e) {
-			char pad[4];
 			sys->getLog(0)->printf("%s Error: %d\n", filename, e.error);
 			break;
 		}
@@ -328,11 +319,7 @@ bool FileStream::eof()
 int FileStream::read(void* dest, int count)
 {
 	if (!contents.length) {
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 385, "memBuf.len");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 376, "memBuf.len");
-#endif
+		KYOJIN_LOG_ASSERT("sys.cpp", 385, 376, "memBuf.len");
 	}
 	mode = 2;
 	int total;
@@ -375,11 +362,7 @@ int FileStream::read(void* dest, int count)
 int FileStream::write(void* src, int count)
 {
 	if (!contents.length) {
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 430, "memBuf.len");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sys.cpp", 421, "memBuf.len");
-#endif
+		KYOJIN_LOG_ASSERT("sys.cpp", 430, 421, "memBuf.len");
 	}
 	mode = 3;
 	int total;

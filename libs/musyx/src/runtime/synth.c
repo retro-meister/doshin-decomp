@@ -210,7 +210,6 @@ static u32 StartKeymap(u16 keymapID, s16 prio, u8 maxVoices,
                        u8 key, u8 vol, u8 panning, u8 midi, u8 midiSet, u8 section, u16 step,
                        u16 trackid, u32 vidFlag, u8 vGroup, u8 studio, u32 itd);
 
-#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
 static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices,
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)
                       u32 allocId,
@@ -218,7 +217,11 @@ static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices,
                       u16 allocId,
 #endif
                       u8 key, u8 vol, u8 panning, u8 midi, u8 midiSet, u8 section, u16 step,
-                      u16 trackid, u32 vidFlag, u8 vGroup, u8 studio, u32 itd) {
+                      u16 trackid,
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
+                      u32 vidFlag,
+#endif
+                      u8 vGroup, u8 studio, u32 itd) {
   u16 n;      // r1+0x38
   u32 vid;    // r26
   u32 new_id; // r1+0x34
@@ -243,6 +246,7 @@ static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices,
     k = mKey + l->transpose;
     k = CLAMP(k, 0, 127);
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     if ((l->id & 0xC000) == 0) {
       if (check_portamento(k, midi, midiSet,
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 4)
@@ -261,6 +265,12 @@ static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices,
     }
 
   start_new_id:
+#else
+    if ((l->id & 0xC000) == 0 &&
+        (new_id = check_portamento(k, midi, midiSet)) != SND_ID_ERROR) {
+      return new_id;
+    }
+#endif
     if ((l->panning & 0x80) == 0) {
       p = l->panning - 0x40;
       p += panning;
@@ -275,6 +285,7 @@ static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices,
     prio += l->prioOffset;
     prio = CLAMP(prio, 0, 0xff);
 
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
     switch (l->id & 0xC000) {
     case 0:
       new_id = macStart(l->id, prio, maxVoices, allocId, k | (key & 0x80), v, p, midi, midiSet,
@@ -313,57 +324,7 @@ static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices,
       synthVoice[id & 0xff].block = 1;
 #endif
     }
-  }
-
-end:
-  return vid;
-}
 #else
-static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices, u16 allocId, u8 key, u8 vol, u8 panning,
-                      u8 midi, u8 midiSet, u8 section, u16 step, u16 trackid, u8 vGroup, u8 studio,
-                      u32 itd) {
-  u16 n;
-  u32 vid;
-  u32 new_id;
-  u32 tmp_vid;
-  u32 id;
-  LAYER* l;
-  s32 p;
-  s32 k;
-  u8 v;
-  u8 mKey;
-
-  vid = SND_ID_ERROR;
-  if ((l = dataGetLayer(layerID, &n)) == NULL) {
-    goto end;
-  }
-
-  mKey = key & 0x7f;
-  for (; n != 0; --n, l++) {
-    if (l->id == 0xffff || l->keyLow > mKey || l->keyHigh < mKey) {
-      continue;
-    }
-
-    k = mKey + l->transpose;
-    k = CLAMP(k, 0, 127);
-
-    if ((l->id & 0xC000) == 0 &&
-        (tmp_vid = check_portamento(k, midi, midiSet)) != SND_ID_ERROR) {
-      return tmp_vid;
-    }
-
-    if ((l->panning & 0x80) == 0) {
-      p = l->panning - 0x40;
-      p += panning;
-      p = CLAMP_INV(p, 0, 0x7f);
-    } else {
-      p = 0x80;
-    }
-
-    v = (vol * l->volume) / 0x7f;
-    prio += l->prioOffset;
-    prio = CLAMP(prio, 0, 0xff);
-
     switch (l->id & 0xC000) {
     case 0:
       if (vid == SND_ID_ERROR) {
@@ -396,12 +357,12 @@ static u32 StartLayer(u16 layerID, s16 prio, u8 maxVoices, u16 allocId, u8 key, 
       }
       break;
     }
+#endif
   }
 
 end:
   return vid;
 }
-#endif
 
 static u32 StartKeymap(u16 keymapID, s16 prio, u8 maxVoices,
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)
@@ -502,13 +463,11 @@ u32 synthStartSound(u16 id, u8 prio, u8 max,
       return SND_ID_ERROR;
     }
     if (vid != SND_ID_ERROR) {
-      return vid;
-    }
 #else
     if ((vid = check_portamento(key, midi, midiSet)) != SND_ID_ERROR) {
+#endif
       return vid;
     }
-#endif
     return macStart(id, prio, max,
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(2, 0, 1)
                     sourceID,

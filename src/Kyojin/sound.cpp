@@ -28,9 +28,13 @@ struct DSPHeader {
 #ifdef VERSION_PAL
 static const float maxDistance = 4500.0f;
 static const int fadeStep = 16;
+static const int streamFlags = SND_STREAM_ADPCM | SND_STREAM_INACTIVE | SND_STREAM_MANUALARAMUPD;
+static const int bg2012Volume = 80;
 #else
 static const float maxDistance = 7000.0f;
 static const int fadeStep = 8;
+static const int streamFlags = SND_STREAM_ADPCM;
+static const int bg2012Volume = 127;
 #endif
 
 static int _aramPtr = 0x4500;
@@ -254,18 +258,15 @@ void MusyxMgr::init()
 	groups[17].fadeOut = -127;
 }
 
+static void checkSndStreamFile(FileStream* file);
+
 void SndStream::readCallback(int user)
 {
 	SndStream* s = reinterpret_cast<SndStream*>(user);
 	switch (s->state) {
 	case HeaderPending: {
 		s->state = BufferPending;
-		if (!s->file)
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 417, "file");
-#endif
+		checkSndStreamFile(s->file);
 		s->writeHalf = 1;
 		s->startOffset = 96;
 		s->fileBytes = s->file->getLength();
@@ -334,21 +335,13 @@ unsigned long SndStream::updateCallback(void*, unsigned long len1, void*, unsign
 			s->mix(s->volume);
 		}
 		if (static_cast<char>(s->buf[s->bufLen]) != 0x69 || static_cast<char>(s->buf[s->bufLen + 1]) != 0x69)
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 301,
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 292,
-#endif
-			                      "(s->buf[s->bufLen] == 0x69) && (s->buf[s->bufLen+1] == 0x69)");
+			KYOJIN_LOG_ASSERT("sound.cpp", 301, 292,
+			                  "(s->buf[s->bufLen] == 0x69) && (s->buf[s->bufLen+1] == 0x69)");
 		if (len1 + len2 < result)
 			return 0;
 
 		if (!s->file)
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 306, "s->file");
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 297, "s->file");
-#endif
+			KYOJIN_LOG_ASSERT("sound.cpp", 306, 297, "s->file");
 		int bytes = s->halfBytes;
 		if (s->position + bytes > s->fileBytes)
 			bytes = (s->fileBytes - s->position) & ~31;
@@ -391,12 +384,7 @@ void SndStream::init()
 	buf[bufLen] = 0x69;
 	buf[bufLen + 1] = 0x69;
 	sys->getLog(0)->printf("init %d %d\n", bufLen, samples);
-	stream = sndStreamAllocEx(255, buf, samples, 0, 0, 64, 0, 0, 0, 0,
-#ifdef VERSION_PAL
-	                          SND_STREAM_ADPCM | SND_STREAM_INACTIVE | SND_STREAM_MANUALARAMUPD,
-#else
-	                          SND_STREAM_ADPCM,
-#endif
+	stream = sndStreamAllocEx(255, buf, samples, 0, 0, 64, 0, 0, 0, 0, streamFlags,
 	                          updateCallback, reinterpret_cast<unsigned long>(this), 0);
 	if (stream == SND_ID_ERROR)
 		sys->getLog(1)->printf("Cant alloc snd Stream");
@@ -405,11 +393,7 @@ void SndStream::init()
 static void checkSndStreamFile(FileStream* file)
 {
 	if (!file)
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 426, "file");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "sound.cpp", 417, "file");
-#endif
+		KYOJIN_LOG_ASSERT("sound.cpp", 426, 417, "file");
 }
 
 bool SndStream::getVolState()
@@ -560,13 +544,8 @@ bool MusyxMgr::setEnvStream(int id)
 		case 2:
 			left = "/doshin/audio/bgm/bg2012l.dsp";
 			right = "/doshin/audio/bgm/bg2012r.dsp";
-#ifdef VERSION_PAL
-			streams[1].targetVolume = 80;
-			streams[2].targetVolume = 80;
-#else
-			streams[1].targetVolume = 127;
-			streams[2].targetVolume = 127;
-#endif
+			streams[1].targetVolume = bg2012Volume;
+			streams[2].targetVolume = bg2012Volume;
 			break;
 		}
 		if (stereo) {
@@ -658,6 +637,12 @@ void MusyxMgr::restart()
 	}
 }
 
+static inline void setVolPan(float distance, float dot, int* volume, int* pan)
+{
+	*volume = 127.0f * (float)(1.0 - distance / maxDistance);
+	*pan = (int)(63.0f * dot) + 63;
+}
+
 static inline bool calcVolPan(Object* object, int* volume, int* pan, Vector3& delta, Vector3& right)
 {
 	if (object) {
@@ -671,9 +656,8 @@ static inline bool calcVolPan(Object* object, int* volume, int* pan, Vector3& de
 			delta = object->pos;
 			delta -= doshCam->pos;
 			delta.normalize();
-			float dot = PSVECDotProduct(&delta, &right);
-			*volume = 127.0f * (float)(1.0 - distance / maxDistance);
-			*pan = (int)(63.0f * dot) + 63;
+			float dot = delta.dot(right);
+			setVolPan(distance, dot, volume, pan);
 			return true;
 		}
 	}
@@ -685,10 +669,9 @@ void MusyxMgr::playGroup(int group, Object* object)
 	if (!paused) {
 		int volume;
 		int pan;
-		char paddingHigh[8];
+		char padding[8];
 		Vector3 delta;
 		Vector3 right;
-		char paddingLow[12];
 		if (calcVolPan(object, &volume, &pan, delta, right)) {
 			groups[group].fading = true;
 			groups[group].targetVolume = volume;
@@ -725,8 +708,7 @@ bool MusyxMgr::getVolPan(Object* object, int* volume, int* pan)
 			delta -= doshCam->pos;
 			delta.normalize();
 			float dot = PSVECDotProduct(&delta, &right);
-			*volume = 127.0f * (float)(1.0 - distance / maxDistance);
-			*pan = (int)(63.0f * dot) + 63;
+			setVolPan(distance, dot, volume, pan);
 			return true;
 		}
 	}
@@ -750,10 +732,9 @@ void MusyxMgr::loopFX(int id, Object* object)
 		if (voice != SND_ID_ERROR) {
 			int volume;
 			int pan;
-			char paddingHigh[8];
+			char padding[8];
 			Vector3 delta;
 			Vector3 right;
-			char paddingLow[12];
 			if (calcVolPan(object, &volume, &pan, delta, right)) {
 				sndFXVolume(voice, volume);
 				sndFXPanning(voice, pan);
@@ -766,10 +747,9 @@ void MusyxMgr::loopFX(int id, Object* object)
 
 void MusyxMgr::playFX(int id, bool force, Object* object)
 {
-	char paddingHigh[12];
+	char padding[12];
 	Vector3 delta;
 	Vector3 right;
-	char paddingLow[12];
 	if (sndFXCheck(effects[id]) == SND_ID_ERROR || force) {
 		if (object) {
 			int volume;

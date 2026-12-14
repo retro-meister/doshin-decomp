@@ -1316,11 +1316,9 @@ void seqHandle(u32 deltaTime) {
   u32 notesActive;      // r24
   SEQ_INSTANCE* si;     // r30
   SEQ_INSTANCE* nextSi; // r27
-
+  u32 seqId;
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
-  u8 padding[20];
-#else
-  u8 padding[4];
+  u8 padding[16];
 #endif
 
   if (deltaTime == 0) {
@@ -1331,7 +1329,8 @@ void seqHandle(u32 deltaTime) {
   while (si != NULL) {
     nextSi = si->next;
     cseq = si;
-    curSeqId = si->index;
+    seqId = si->index;
+    curSeqId = seqId;
     curFadeOutState = synthIsFadeOutActive(si->defVGroup);
 
     if (cseq->trackSectionTab == NULL) {

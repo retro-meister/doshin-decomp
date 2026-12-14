@@ -52,14 +52,16 @@ typedef struct CARDControl {
 	/*0x12*/ u16 vendorID;
 	/*0x14*/ s32 latency;
 	/*0x18*/ u8 id[12];
-	/*0x24*/ int mountStep;
 #ifdef VERSION_PAL
+	int mountStep;
 	int formatStep;
-	u32 scramble;
 #else
-	u32 scramble;
-	int formatStep;
+	union {
+		int mountStep;
+		int formatStep;
+	};
 #endif
+	u32 scramble;
 	DSPTaskInfo task;
 	void* workArea;
 	/*0x84*/ CARDDir* currentDir;

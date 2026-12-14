@@ -37,6 +37,15 @@ public:
 };
 
 struct Font {
+	void init(float width, float height)
+	{
+		w = width;
+		h = height;
+#ifdef VERSION_PAL
+		type = 0;
+#endif
+	}
+
 	float w;
 	float h;
 #ifdef VERSION_PAL
@@ -169,11 +178,7 @@ public:
 	Texture* romFontTex;
 #endif
 	Material* material;
-#ifdef VERSION_PAL
 	Font font32;
-#else
-	Font font;
-#endif
 	Font smallFont;
 	Font tinyFont;
 	Font bigFont;

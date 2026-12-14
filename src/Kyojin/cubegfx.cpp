@@ -3813,27 +3813,10 @@ void CubeGfx::init()
 	}
 	drawing = false;
 	PSMTXIdentity(identMtx.m);
-	tinyFont.w = 10.0f;
-	tinyFont.h = 10.0f;
-#ifdef VERSION_PAL
-	tinyFont.type = 0;
-#endif
-	smallFont.w = 16.0f;
-	smallFont.h = 16.0f;
-#ifdef VERSION_PAL
-	smallFont.type = 0;
-#endif
-	bigFont.w = 64.0f;
-	bigFont.h = 64.0f;
-#ifdef VERSION_PAL
-	bigFont.type = 0;
-	font32.w = 32.0f;
-	font32.h = -32.0f;
-	font32.type = 0;
-#else
-	font.w = 32.0f;
-	font.h = -32.0f;
-#endif
+	tinyFont.init(10.0f, 10.0f);
+	smallFont.init(16.0f, 16.0f);
+	bigFont.init(64.0f, 64.0f);
+	font32.init(32.0f, -32.0f);
 	fontTex = createTexture();
 	fontTex->loadFromRAM(font1Tex);
 	ninLogoTex = createTexture();
@@ -3856,9 +3839,7 @@ void CubeGfx::init()
 	romFontTex = createTexture();
 	int cw = fontHeader->cellWidth;
 	int ch = fontHeader->cellHeight;
-	font.w = cw;
-	font.h = ch;
-	font.type = 0;
+	font.init(cw, ch);
 	font.type = 1;
 #endif
 	initGame();
@@ -5490,11 +5471,7 @@ void CubeShape::setSeq(int s)
 Matrix* CubeShape::getBoneMtx(int bone)
 {
 	if (!actor) {
-#ifdef VERSION_PAL
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubegfx.cpp", 3283, "actor");
-#else
-		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubegfx.cpp", 3054, "actor");
-#endif
+		KYOJIN_LOG_ASSERT("cubegfx.cpp", 3283, 3054, "actor");
 	}
 	return (Matrix*)actor->bones[bone]->world;
 }

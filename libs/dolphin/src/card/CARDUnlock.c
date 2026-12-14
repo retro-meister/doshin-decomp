@@ -1,6 +1,4 @@
-#ifdef VERSION_JP
 #include <stdlib.h>
-#endif
 #include <dolphin.h>
 #include <dolphin/card.h>
 #include <macros.h>

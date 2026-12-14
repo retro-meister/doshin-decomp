@@ -341,34 +341,28 @@ void sndOutputMode(SND_OUTPUTMODE output) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   u32 i;
   u32 oldFlags;
+#endif
   MUSY_ASSERT_MSG(sndActive != FALSE, "Sound system is not initialized.");
+#if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   oldFlags = synthFlags;
-#else
-  MUSY_ASSERT_MSG(sndActive != FALSE, "Sound system is not initialized.");
 #endif
 
   switch (output) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 2)
   case SND_OUTPUTMODE_MONO:
-
     synthFlags |= 1;
     synthFlags &= ~2;
     hwDisableHRTF();
-
     break;
   case SND_OUTPUTMODE_STEREO:
-
     synthFlags &= ~1;
     synthFlags &= ~2;
     hwDisableHRTF();
-
     break;
   case SND_OUTPUTMODE_SURROUND:
-
     synthFlags &= ~1;
     synthFlags |= 2;
     hwDisableHRTF();
-
     break;
 #else
   case SND_OUTPUTMODE_MONO:

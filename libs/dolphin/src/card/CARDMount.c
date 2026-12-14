@@ -59,7 +59,9 @@ static BOOL IsCard(u32 id)
 	return TRUE;
 }
 #else
-#define IsCard(id) (((id) == 0x80000004 && __CARDVendorID != 0xFFFF) || (!((id) & 0xFFFF0000) && !((id) & 3)))
+#define IsCard(id) \
+	(((id) == 0x80000004 && __CARDVendorID != 0xFFFF) \
+	 || (!((id) & 0xFFFF0000) && !((id) & 3)))
 #endif
 
 BOOL CARDProbe(s32 chan)

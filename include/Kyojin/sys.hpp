@@ -3,6 +3,17 @@
 
 #include "Kyojin/filestream.hpp"
 
+#ifdef VERSION_PAL
+#define KYOJIN_ASSERT_LINE(pal, jp) pal
+#define KYOJIN_LOG_INIT(msg) sys->getLog(0)->printf(msg)
+#else
+#define KYOJIN_ASSERT_LINE(pal, jp) jp
+#define KYOJIN_LOG_INIT(msg) ((void)0)
+#endif
+
+#define KYOJIN_LOG_ASSERT(file, pal, jp, expr) \
+	sys->getLog(1)->printf("assert in %s (%d):\n %s\n", file, KYOJIN_ASSERT_LINE(pal, jp), expr)
+
 class Gfx;
 class Window;
 class TxtStream;

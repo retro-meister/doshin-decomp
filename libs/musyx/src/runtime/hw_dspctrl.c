@@ -738,7 +738,7 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
 #if MUSY_VERSION >= MUSY_VERSION_CHECK(1, 5, 3)
   u16 rampResetOffsetFlags[5];                  // r1+0xE4
 #else
-  u8 padding[4];
+  u32 auxLevels;
 #endif
   DSPvoice* dsp_vptr;                           // r30
   DSPvoice* next_dsp_vptr;                      // r1+0xE0
@@ -1361,7 +1361,8 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
             pb->mix.vDeltaAuxAR = 0;
             pb->mix.vDeltaAuxAS = 0;
             if ((pb->mixerCtrl & 1) != 0) {
-              if ((pb->mix.vAuxAS | (pb->mix.vAuxAL | pb->mix.vAuxAR)) == 0) {
+              auxLevels = pb->mix.vAuxAS | (pb->mix.vAuxAL | pb->mix.vAuxAR);
+              if (auxLevels == 0) {
                 pb->mixerCtrl &= ~1;
               }
             }
@@ -1487,7 +1488,8 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
             pb->mix.vDeltaAuxBR = 0;
             pb->mix.vDeltaAuxBS = 0;
             if ((pb->mixerCtrl & 2) != 0) {
-              if ((pb->mix.vAuxBS | (pb->mix.vAuxBL | pb->mix.vAuxBR)) == 0) {
+              auxLevels = pb->mix.vAuxBS | (pb->mix.vAuxBL | pb->mix.vAuxBR);
+              if (auxLevels == 0) {
                 pb->mixerCtrl &= ~2;
               }
             }
@@ -1495,7 +1497,8 @@ void salBuildCommandList(s16* dest, u32 nsDelay) {
             pb->mix.vDeltaAuxBL = 0;
             pb->mix.vDeltaAuxBR = 0;
             if ((pb->mixerCtrl & 0x10) != 0) {
-              if ((pb->mix.vAuxBL | pb->mix.vAuxBR) == 0) {
+              auxLevels = pb->mix.vAuxBL | pb->mix.vAuxBR;
+              if (auxLevels == 0) {
                 pb->mixerCtrl &= ~0x10;
               }
             }

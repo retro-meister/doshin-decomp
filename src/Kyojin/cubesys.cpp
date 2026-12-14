@@ -291,13 +291,6 @@ void CubeSys::checkDisk(bool force)
 			if (sndMgr) {
 				sndMgr->pause();
 			}
-#ifdef VERSION_PAL
-			const int diskError = 16;
-			const int diskOK = 39;
-#else
-			const int diskError = 15;
-			const int diskOK = 38;
-#endif
 			int last = 100000;
 			bool done = false;
 			while (!done) {
@@ -306,32 +299,32 @@ void CubeSys::checkDisk(bool force)
 				if (status != last) {
 					last = status;
 					switch (status) {
-					case 5:
+					case DVD_STATE_COVER_OPEN:
 						sys->getLog(0)->printf("Disk Cover open\n");
-						sys->showMsg(diskError + 2, 1);
+						sys->showMsg(MSG_COVER_OPEN, 1);
 						break;
-					case 4:
+					case DVD_STATE_NO_DISK:
 						sys->getLog(0)->printf("No disk\n");
-						sys->showMsg(diskError + 4, 1);
+						sys->showMsg(MSG_WRONG_DISC, 1);
 						break;
-					case 6:
+					case DVD_STATE_WRONG_DISK:
 						sys->getLog(0)->printf("Wrong disk\n");
-						sys->showMsg(diskError + 3, 1);
+						sys->showMsg(MSG_INSERT_DISC, 1);
 						break;
-					case 11:
+					case DVD_STATE_RETRY:
 						sys->getLog(0)->printf("Disk retry\n");
-						sys->showMsg(diskError + 1, 1);
+						sys->showMsg(MSG_DISC_READ_ERROR, 1);
 						break;
-					case -1:
+					case DVD_STATE_FATAL_ERROR:
 						sys->getLog(0)->printf("Disk fatal error\n");
-						sys->showMsg(diskError, 1);
+						sys->showMsg(MSG_FATAL_ERROR, 1);
 						break;
-					case 1:
+					case DVD_STATE_BUSY:
 						sys->getLog(0)->printf("Disk Busy\n");
 						break;
-					case 0:
+					case DVD_STATE_END:
 						sys->getLog(0)->printf("Disk OK\n");
-						sys->showMsg(diskOK, 1);
+						sys->showMsg(MSG_ACCESS_SAVE, 1);
 						done = true;
 						break;
 					default:
@@ -675,26 +668,33 @@ TimeString CubeSys::getTimeStr(int format, long long seconds)
 	TimeString s;
 	OSCalendarTime t;
 	OSTicksToCalendarTime(seconds != 0 ? OSSecondsToTicks(seconds) : OSGetTime(), &t);
+#ifdef VERSION_PAL
+	enum { DateWithMonth = 1, MonthDayTime = 2, YearMonthDay = 5 };
+#else
+	enum { DateWithMonth = 2, MonthDayTime = 1, YearMonthDay = 3 };
+#endif
 	switch (format) {
 	case 0:
 		sprintf(s.str, "%02d%02d%02d%02d%02d%02d", t.year, t.mon + 1, t.mday, t.hour, t.min, t.sec);
 		break;
-#ifdef VERSION_PAL
-	case 1:
+	case DateWithMonth:
 		sprintf(s.str, "%d %s %d %02d:%02d:%02d", t.year, months[t.mon], t.mday, t.hour, t.min, t.sec);
 		break;
-	case 2:
+	case MonthDayTime:
 		sprintf(s.str, "%d/%d %02d:%02d:%02d", t.mon + 1, t.mday, t.hour, t.min, t.sec);
 		break;
+#ifdef VERSION_PAL
 	case 3:
 		sprintf(s.str, "%d/%d %02d:%02d:%02d", t.mday, t.mon + 1, t.hour, t.min, t.sec);
 		break;
 	case 4:
 		sprintf(s.str, "%d.%d. %02d:%02d:%02d", t.mday, t.mon + 1, t.hour, t.min, t.sec);
 		break;
-	case 5:
+#endif
+	case YearMonthDay:
 		sprintf(s.str, "%d/%d/%d", t.year, t.mon + 1, t.mday);
 		break;
+#ifdef VERSION_PAL
 	case 6:
 		sprintf(s.str, "%d/%d/%d", t.mday, t.mon + 1, t.year);
 		break;
@@ -703,16 +703,6 @@ TimeString CubeSys::getTimeStr(int format, long long seconds)
 		break;
 	case 8:
 		sprintf(s.str, "%d.%d", t.mday, t.mon + 1);
-		break;
-#else
-	case 2:
-		sprintf(s.str, "%d %s %d %02d:%02d:%02d", t.year, months[t.mon], t.mday, t.hour, t.min, t.sec);
-		break;
-	case 1:
-		sprintf(s.str, "%d/%d %02d:%02d:%02d", t.mon + 1, t.mday, t.hour, t.min, t.sec);
-		break;
-	case 3:
-		sprintf(s.str, "%d/%d/%d", t.year, t.mon + 1, t.mday);
 		break;
 #endif
 	}
@@ -742,23 +732,15 @@ MemStream CubeSys::getTempBuf()
 void CubeSys::initGame()
 {
 	sys->getLog(0)->printf("CubeSys::initGame()\n");
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("DVD Cancel\n");
-#endif
+	KYOJIN_LOG_INIT("DVD Cancel\n");
 	DVDCancelAll();
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("DVD Cancel OK\n");
-#endif
+	KYOJIN_LOG_INIT("DVD Cancel OK\n");
 	PADControlMotor(0, 2);
 	mainHeap.reset();
 	useHeap(1);
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("GFX Init\n");
-#endif
+	KYOJIN_LOG_INIT("GFX Init\n");
 	cubeGfx.initGame();
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("GFX OK\n");
-#endif
+	KYOJIN_LOG_INIT("GFX OK\n");
 	int i;
 	for (i = 0; i < 32; i++) {
 		memTrack[i].reset();
@@ -781,9 +763,7 @@ void CubeSys::initGame()
 	OSStopStopwatch(&sw);
 	frameTicks = OSCheckStopwatch(&sw);
 	update();
-#ifdef VERSION_PAL
-	sys->getLog(0)->printf("initGame() OK\n");
-#endif
+	KYOJIN_LOG_INIT("initGame() OK\n");
 }
 
 void CubeSys::sleep(int frames)
@@ -883,14 +863,14 @@ void CubeSys::initGfx()
 				cubeGfx.setRenderMode(2);
 			}
 			if (!reset) {
-				if (sys->askMsg(41, 300)) {
+				if (sys->askMsg(MSG_ASK_PROGRESSIVE, 300)) {
 					OSSetProgressiveMode(1);
 					cubeGfx.setRenderMode(2);
-					sys->showMsg(35, 120);
+					sys->showMsg(MSG_PROGRESSIVE, 120);
 				} else {
 					OSSetProgressiveMode(0);
 					cubeGfx.setRenderMode(1);
-					sys->showMsg(34, 120);
+					sys->showMsg(MSG_INTERLACED, 120);
 				}
 			}
 		}
@@ -1074,11 +1054,7 @@ void CardStream::skip(int count)
 	case 'w':
 		FileStream::skip(count);
 		if (getPos() & (card->sectorSize - 1)) {
-#ifdef VERSION_PAL
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubesys.cpp", 1209, "!(getPos() & (card->sectorSize-1))");
-#else
-			sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "cubesys.cpp", 1176, "!(getPos() & (card->sectorSize-1))");
-#endif
+			KYOJIN_LOG_ASSERT("cubesys.cpp", 1209, 1176, "!(getPos() & (card->sectorSize-1))");
 		}
 		break;
 	}
@@ -1265,11 +1241,7 @@ bool Card::mount()
 		case CARD_RESULT_BROKEN:
 		case CARD_RESULT_ENCODING:
 			sys->getLog(0)->printf("Corrupt. (%d)\n", result);
-#ifdef VERSION_PAL
-			error = 50;
-#else
-			error = 49;
-#endif
+			error = MSG_ASK_FORMAT_CARD;
 			return false;
 		default:
 			sys->getLog(0)->printf("Bad. (%d)\n", result);
