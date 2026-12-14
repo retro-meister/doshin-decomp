@@ -4,7 +4,7 @@
 class Colour {
 public:
 	Colour() {}
-	Colour(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha)
+	Colour(int red, int green, int blue, int alpha)
 	{
 		r = red;
 		g = green;

@@ -107,12 +107,39 @@ public:
 			files[i]->close();
 		}
 	}
+	void done() { release(); }
+
+	void* find(char* name)
+	{
+		void* buf = 0;
+		for (int i = 0; i < numFiles; i++) {
+			if (strcmp(name, (char*)files[i]->getFileInfo()) == 0) {
+				if (!used[i]) {
+					if (!(buf = files[i]->contents.buffer)) {
+						sys->getLog(1)->printf("CPDataFileMgr: File not loaded yet: %s", name);
+					}
+					used[i] = true;
+					break;
+				}
+				sys->getLog(1)->printf("CPDataFileMgr: File already used: %s", name);
+			}
+		}
+		if (!buf) {
+			for (int i = 0; i < numFiles; i++) {
+				sys->getLog(0)->printf("CPMgr: %d = %s\n", i, (char*)files[i]->getFileInfo());
+			}
+			sys->getLog(1)->printf("CPDataFileMgr: File missing: %s", name);
+		}
+		return buf;
+	}
 
 	int memTrack[8];
 	bool used[8];
 	FileStream* files[8];
 	int numFiles;
 };
+
+extern CPDataFileMgr cpFileMgr;
 
 class CubeTexture : public Texture {
 public:
@@ -134,6 +161,33 @@ public:
 	virtual void syncLoad();
 	virtual void loadFromRAM(void*);
 	virtual void write(Stream&);
+
+	void init(GXTexFmt fmt, int w, int h, void* img, u32 size = 0)
+	{
+		bufSize = size;
+		data = img;
+		format = fmt;
+		width = w;
+		height = h;
+		GXInitTexObj(&texObj, data, w, h, fmt, GX_CLAMP, GX_CLAMP, GX_FALSE);
+		GXInitTexObjLOD(&texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_MAX_ANISOTROPY);
+	}
+
+	void finishLoad(char* name)
+	{
+		sys->getLog(0)->printf("Use tex: %s\n", name);
+		cpFileMgr.reset();
+		cpFileMgr.add(file, 4);
+		TEXGetPalette(&palette, name);
+		cpFileMgr.release();
+		width = palette->descriptorArray[0].textureHeader->width;
+		height = palette->descriptorArray[0].textureHeader->height;
+		GXTexFmt fmt = (GXTexFmt)palette->descriptorArray[0].textureHeader->format;
+		bufSize = GXGetTexBufferSize(width, height, fmt, GX_FALSE, 0);
+		data = palette->descriptorArray[0].textureHeader->data;
+		file = 0;
+		loading = false;
+	}
 
 	TEXPalettePtr palette;
 	GXTexObj texObj;
@@ -3327,27 +3381,7 @@ static Material* shaderMat;
 
 extern "C" void* _readFile(char* name)
 {
-	void* buf = 0;
-	for (int i = 0; i < cpFileMgr.numFiles; i++) {
-		if (strcmp(name, (char*)cpFileMgr.files[i]->getFileInfo()) == 0) {
-			if (!cpFileMgr.used[i]) {
-				buf = cpFileMgr.files[i]->contents.buffer;
-				if (!buf) {
-					sys->getLog(1)->printf("CPDataFileMgr: File not loaded yet: %s", name);
-				}
-				cpFileMgr.used[i] = true;
-				break;
-			}
-			sys->getLog(1)->printf("CPDataFileMgr: File already used: %s", name);
-		}
-	}
-	if (!buf) {
-		for (int i = 0; i < cpFileMgr.numFiles; i++) {
-			sys->getLog(0)->printf("CPMgr: %d = %s\n", i, (char*)cpFileMgr.files[i]->getFileInfo());
-		}
-		sys->getLog(1)->printf("CPDataFileMgr: File missing: %s", name);
-	}
-	return buf;
+	return cpFileMgr.find(name);
 }
 
 static void drawSyncCallback(u16 token)
@@ -3591,7 +3625,7 @@ void CubeGfx::useShapeMaterial(Material* mat)
 
 void CubeGfx::drawShape(Shape* shape)
 {
-	CubeShape* cs = (CubeShape*)shape;
+	CubeShape* cs = (CubeShape*)(void*)shape;
 	if (cs->refs == 0) {
 		sys->getLog(1)->printf("Zero refcnt");
 	}
@@ -3697,19 +3731,24 @@ void CubeGfx::drawROMChar(unsigned int ch, float x, float y)
 		buf[1] = 0;
 	} else {
 		buf[0] = (char)(ch >> 8);
-		buf[1] = (char)ch;
+		buf[1] = (u8)ch;
 		buf[2] = 0;
 	}
+	s32 width;
 	void* image;
-	s32 tx, ty, width;
+	s32 tx, ty;
 	OSGetFontTexture(buf, &image, &tx, &ty, &width);
 	CubeTexture* tex = (CubeTexture*)romFontTex;
+	u16 sh = fontHeader->sheetHeight;
+	u16 sw = fontHeader->sheetWidth;
+	GXTexFmt fmt = (GXTexFmt)fontHeader->sheetFormat;
+	void* img = image;
 	tex->bufSize = 0;
-	tex->data = image;
-	tex->format = (GXTexFmt)fontHeader->sheetFormat;
-	tex->width = fontHeader->sheetWidth;
-	tex->height = fontHeader->sheetHeight;
-	GXInitTexObj(&tex->texObj, tex->data, tex->width, tex->height, tex->format, GX_CLAMP, GX_CLAMP, GX_FALSE);
+	tex->data = img;
+	tex->format = fmt;
+	tex->width = sw;
+	tex->height = sh;
+	GXInitTexObj(&tex->texObj, tex->data, sw, sh, fmt, GX_CLAMP, GX_CLAMP, GX_FALSE);
 	GXInitTexObjLOD(&tex->texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_MAX_ANISOTROPY);
 	setTexPos(
 		(float)tx / (float)fontHeader->sheetWidth,
@@ -3733,10 +3772,10 @@ void CubeGfx::drawROMString(char* str, float x, float y)
 			continue;
 		}
 		if (ch > 0x7F && OSGetFontEncode() == OS_FONT_ENCODE_SJIS) {
-			ch = (ch << 8) | (u8)*str++;
+			ch = (ch << 8) | (*str++ & 0xFF);
 		}
-		char* p = str - 1;
 		int wordW = 0;
+		char* p = str - 1;
 		while (*p) {
 			s32 cw;
 			OSGetFontWidth(p, &cw);
@@ -3874,23 +3913,25 @@ void CubeGfx::loadTextures()
 
 void CubeGfx::init()
 {
+	int mode;
 	switch (VIGetTvFormat()) {
 	case VI_NTSC:
-		setRenderMode(1);
+		mode = 1;
 		break;
 	case VI_PAL:
-		setRenderMode(3);
+		mode = 3;
 		break;
 	case VI_MPAL:
-		setRenderMode(4);
+		mode = 4;
 		break;
 	case VI_EURGB60:
-		setRenderMode(5);
+		mode = 5;
 		break;
 	default:
-		setRenderMode(1);
+		mode = 1;
 		break;
 	}
+	setRenderMode(mode);
 	fifoBuf = new u8[0x40000];
 	GXInit(fifoBuf, 0x40000);
 	VISetPreRetraceCallback(VIPreCallback);
@@ -3899,7 +3940,8 @@ void CubeGfx::init()
 	int fbSize = ((u16)(renderMode.fbWidth + 15) & 0xFFF0) * renderMode.xfbHeight * 2;
 	frameBuffer[0] = new FrameBuffer(fbSize);
 	frameBuffer[1] = new FrameBuffer(fbSize);
-	dispFB = drawFB = frameBuffer[0];
+	drawFB = frameBuffer[0];
+	dispFB = drawFB;
 	dlBuf = new u8[0x1F4000];
 	dlPos = 0;
 	for (int i = 0; i < 8; i++) {
@@ -3939,8 +3981,10 @@ void CubeGfx::init()
 		sys->getLog(1)->printf("Cant load font");
 	}
 	romFontTex = createTexture();
-	font.w = (float)(s16)fontHeader->cellWidth;
-	font.h = (float)(s16)fontHeader->cellHeight;
+	int cw = fontHeader->cellWidth;
+	int ch = fontHeader->cellHeight;
+	font.w = cw;
+	font.h = ch;
 	font.type = 0;
 	font.type = 1;
 	initGame();
@@ -3957,7 +4001,7 @@ int CubeGfx::startList()
 
 int CubeGfx::endList()
 {
-	u32* header = (u32*)((u32)dlBuf + dlPos - 0x20);
+	u32* header = (u32*)(dlBuf + (dlPos - 0x20));
 	u32 size = GXEndDisplayList();
 	*header = size;
 	dlPos += size;
@@ -4116,7 +4160,12 @@ void CubeGfx::useMaterial(Material* mat)
 {
 	numMats++;
 	matFlags = mat->flags;
-	GXColorSrc src = (mat->flags & 1) ? GX_SRC_VTX : GX_SRC_REG;
+	GXColorSrc src;
+	if (mat->flags & 1) {
+		src = GX_SRC_VTX;
+	} else {
+		src = GX_SRC_REG;
+	}
 	GXColor matCol = { mat->colour.r, mat->colour.g, mat->colour.b, mat->colour.a };
 	Colour amb = mat->ambient;
 	GXBool light;
@@ -4154,6 +4203,8 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetNumTexGens(mat->numTex);
 	}
 	switch (mat->zMode) {
+	case 0:
+		break;
 	case 1:
 		GXSetZCompLoc(GX_TRUE);
 		GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
@@ -4214,7 +4265,7 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD0, GX_TEXMAP2, GX_COLOR1A1);
 		GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD3, GX_TEXMAP3, GX_COLOR0A0);
 		GXSetTevOrder(GX_TEVSTAGE4, GX_TEXCOORD4, GX_TEXMAP4, GX_COLOR_NULL);
-		GXSetTevOrder(GX_TEVSTAGE5, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+		GXSetTevOrder(GX_TEVSTAGE5, GX_TEXCOORD_NULL, GX_TEX_DISABLE, GX_COLOR0A0);
 		GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
 		GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_CPREV, GX_CC_TEXC, GX_CC_RASA, GX_CC_ZERO);
 		GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_CPREV, GX_CC_TEXC, GX_CC_RASA, GX_CC_RASC);
@@ -4235,7 +4286,7 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
 		GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP1, GX_COLOR0A0);
 		GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD0, GX_TEXMAP2, GX_COLOR1A1);
-		GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+		GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD_NULL, GX_TEX_DISABLE, GX_COLOR0A0);
 		GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
 		GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_CPREV, GX_CC_TEXC, GX_CC_RASA, GX_CC_ZERO);
 		GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_CPREV, GX_CC_TEXC, GX_CC_RASA, GX_CC_RASC);
@@ -4389,7 +4440,7 @@ void CubeGfx::useMaterial(Material* mat)
 		GXSetTevOp(GX_TEVSTAGE3, GX_BLEND);
 		GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0);
 		GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD2, GX_TEXMAP2, GX_COLOR0);
-		GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
+		GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD_NULL, GX_TEX_DISABLE, GX_COLOR_NULL);
 		GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
 		GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
 		GXSetTevColorIn(GX_TEVSTAGE3, GX_CC_ZERO, GX_CC_CPREV, GX_CC_APREV, GX_CC_ZERO);
@@ -4559,18 +4610,7 @@ bool CubeTexture::checkLoad()
 	}
 	if (file->checkRead()) {
 		free();
-		char* name = (char*)file->getFileInfo();
-		sys->getLog(0)->printf("Use tex: %s\n", name);
-		cpFileMgr.reset();
-		cpFileMgr.add(file, 4);
-		TEXGetPalette(&palette, name);
-		cpFileMgr.release();
-		width = palette->descriptorArray[0].textureHeader->width;
-		height = palette->descriptorArray[0].textureHeader->height;
-		bufSize = GXGetTexBufferSize(width, height, palette->descriptorArray[0].textureHeader->format, GX_FALSE, 0);
-		data = palette->descriptorArray[0].textureHeader->data;
-		file = 0;
-		loading = false;
+		finishLoad((char*)file->getFileInfo());
 		return true;
 	}
 	return false;
@@ -4594,14 +4634,18 @@ void CubeTexture::setPixel(Colour& col, int x, int y)
 	}
 	int tx = x >> 2;
 	int ty = y >> 2;
-	int off = (ty * ((width >> 2) << 6)) + ((x & 3) << 1) + ((y & 3) << 3) + (tx << 6);
-	if (off < bufSize && off >= 0) {
-		u8* p = (u8*)data + off;
-		p[0] = col.a;
-		p[1] = col.r;
-		p[0x20] = col.g;
-		p[0x21] = col.b;
+	int bx = x & 3;
+	int by = y & 3;
+	int rowBytes = (width >> 2) * 64;
+	int off = (tx * 64) + (bx * 2) + (ty * rowBytes) + (by * 8);
+	if (off >= bufSize || off < 0) {
+		return;
 	}
+	u8* p = (u8*)data + off;
+	p[0] = col.a;
+	p[1] = col.r;
+	p[0x20] = col.g;
+	p[0x21] = col.b;
 }
 
 void CubeTexture::invalidate()
@@ -4651,23 +4695,25 @@ Texture* CubeGfx::createTexture(int fmt, int w, int h, void* buf)
 	return tex;
 }
 
+static inline GXTexFmt getCopyFmt(GXTexFmt fmt)
+{
+	switch (fmt) {
+	case GX_TF_I4:
+		return GX_CTF_R4;
+	case GX_TF_IA8:
+		return GX_CTF_RG8;
+	case GX_TF_I8:
+	case GX_TF_IA4:
+		return GX_CTF_R8;
+	default:
+		return fmt;
+	}
+}
+
 void CubeGfx::copyTexture(Texture* tex, int x, int y, int w, int h, int flags)
 {
 	CubeTexture* ct = (CubeTexture*)tex;
-	GXTexFmt fmt = GXGetTexObjFmt(&ct->texObj);
-	switch (fmt) {
-	case GX_TF_I4:
-		fmt = GX_CTF_R4;
-		break;
-	case GX_TF_I8:
-		fmt = GX_CTF_R8;
-		break;
-	case GX_TF_IA8:
-		fmt = GX_CTF_RG8;
-		break;
-	default:
-		break;
-	}
+	GXTexFmt fmt = getCopyFmt(GXGetTexObjFmt(&ct->texObj));
 	GXSetTexCopySrc(x, y, w, h);
 	GXSetTexCopyDst(ct->width, ct->height, fmt, (flags & 1) != 0);
 	setZFunc(3);
@@ -4735,22 +4781,21 @@ void CubeGfx::compileGeo(Geo* geo)
 	}
 	geo->_14 = startList();
 	sendGeo(geo);
-	endList();
+	int size = endList();
 }
 
-void CubeGfx::sendGeo(Geo* geo)
+static inline GXPrimitive getPrimType(int type)
 {
-	VtxBuffer* vb = geo->_18;
 	GXPrimitive prim;
-	switch (geo->_C) {
+	switch (type) {
+	case 3:
+		prim = GX_QUADS;
+		break;
 	case 1:
 		prim = GX_TRIANGLES;
 		break;
 	case 2:
 		prim = GX_TRIANGLESTRIP;
-		break;
-	case 3:
-		prim = GX_QUADS;
 		break;
 	case 4:
 		prim = GX_LINESTRIP;
@@ -4762,13 +4807,20 @@ void CubeGfx::sendGeo(Geo* geo)
 		sys->getLog(1)->printf("Bad prim type");
 		break;
 	}
+	return prim;
+}
+
+void CubeGfx::sendGeo(Geo* geo)
+{
+	VtxBuffer* vb = geo->_18;
+	GXPrimitive prim = getPrimType(geo->_C);
 	short* idx = geo->_4;
 	if (!idx) {
 		sys->getLog(1)->printf("Geo has no Vtx data");
 	}
 	if (prim == GX_TRIANGLESTRIP) {
 		if (geo->_0) {
-			short cnt;
+			int cnt;
 			while ((cnt = *idx++) != 0) {
 				GXBegin(prim, GX_VTXFMT1, cnt);
 				for (int i = 0; i < cnt; i++) {
@@ -4791,7 +4843,7 @@ void CubeGfx::sendGeo(Geo* geo)
 				}
 			}
 		} else {
-			short cnt;
+			int cnt;
 			while ((cnt = *idx++) != 0) {
 				GXBegin(prim, GX_VTXFMT1, cnt);
 				for (int i = 0; i < cnt; i++) {
@@ -4816,8 +4868,9 @@ void CubeGfx::sendGeo(Geo* geo)
 	} else {
 		if (geo->_0) {
 			GXBegin(prim, GX_VTXFMT1, geo->_8);
+			short v;
 			for (int i = 0; i < geo->_8; i++) {
-				short v = *idx++;
+				v = *idx++;
 				if (vb->pos) {
 					GXPosition1x16(v);
 				}
@@ -4941,34 +4994,24 @@ void CubeGfx::loadLights()
 		Light* l = lights[i];
 		GXLightObj lobj;
 		GXColor col = { l->colour.r, l->colour.g, l->colour.b, l->colour.a };
-		Vec pos;
-		pos.x = l->pos.x;
-		pos.y = l->pos.y;
-		pos.z = l->pos.z;
+		Vector3 pos = l->pos;
 		PSMTXMultVec(viewMtx.m, &pos, &pos);
 		if (l->flags & 1) {
-			l->halfDir.x = pos.x;
-			l->halfDir.y = pos.y;
-			l->halfDir.z = pos.z;
-			Vec eye;
+			l->halfDir = pos;
+			Vector3 eye;
 			eye.x = 0.0f;
 			eye.y = 0.0f;
 			eye.z = 1.0f;
 			if (PSVECMag(&pos) > 0.0f) {
-				C_VECHalfAngle((Vec*)&l->halfDir, &eye, (Vec*)&l->halfDir);
-				PSVECScale((Vec*)&l->halfDir, (Vec*)&l->halfDir, -1.0f);
-				C_VECHalfAngle((Vec*)&l->halfDir, &eye, (Vec*)&l->halfDir);
+				C_VECHalfAngle(&l->halfDir, &eye, &l->halfDir);
+				PSVECScale(&l->halfDir, &l->halfDir, -1.0f);
+				C_VECHalfAngle(&l->halfDir, &eye, &l->halfDir);
 			} else {
-				l->halfDir.x = eye.x;
-				l->halfDir.y = eye.y;
-				l->halfDir.z = eye.z;
+				l->halfDir = eye;
 			}
 		}
 		LITLight* cpLight = cpLights[i];
-		Vec dir;
-		dir.x = l->dir.x;
-		dir.y = l->dir.y;
-		dir.z = l->dir.z;
+		Vector3 dir = l->dir;
 		PSMTXMultVecSR(viewMtx.m, &dir, &dir);
 		GXInitLightColor(&lobj, col);
 		GXInitLightPos(&lobj, pos.x, pos.y, pos.z);
@@ -4976,21 +5019,22 @@ void CubeGfx::loadLights()
 		LITInitPos(cpLight, l->pos.x, l->pos.y, l->pos.z);
 		LITInitDir(cpLight, l->dir.x, l->dir.y, l->dir.z);
 		if (l->type == 2) {
-			float d0 = l->_64;
-			float d1 = l->_68;
-			float denom = d1 * 0.1f - 0.1f * (1.0f * d0);
-			float k0 = (1.0f * d1 - d0 * 0.1f) / denom;
-			float k1 = -(0.9f / denom);
+			float b0 = 1.0f;
+			float b1 = 0.1f;
+			float d0 = l->_68;
+			float d1 = l->_6C;
+			float k0 = (b0 * d1 - d0 * b1) / (d1 * b1 - b1 * (b0 * d0));
+			float k1 = -((b0 - b1) / (d1 * b1 - b1 * (b0 * d0)));
 			GXInitLightSpot(&lobj, 60.0f, GX_SP_OFF);
 			GXInitLightAttnK(&lobj, k0, k1, 0.0f);
 		} else if (l->type == 3) {
-			GXInitLightSpot(&lobj, 25.0f, GX_SP_RING1);
+			GXInitLightSpot(&lobj, 25.0f, GX_SP_COS2);
 		} else {
 			GXInitLightSpot(&lobj, 0.0f, GX_SP_OFF);
 			GXInitLightDistAttn(&lobj, 0.0f, 0.0f, GX_DA_OFF);
 		}
-		GXLightID id = (GXLightID)(1 << i);
 		cpLight->object = lobj;
+		GXLightID id = (GXLightID)(1 << i);
 		GXLoadLightObjImm(&lobj, id);
 		lightMask |= id;
 		LITInitColor(cpLight, col);
@@ -5025,12 +5069,14 @@ void CubeGfx::removeLight(Light* l)
 
 void CubeGfx::rotToView(Matrix* mtx)
 {
-	PSMTXConcat(mtx->m, viewMtxRT.m, mtx->m);
+	Matrix& v = viewMtxRT;
+	PSMTXConcat(mtx->m, v.m, mtx->m);
 }
 
 void CubeGfx::rotToViewY(Matrix* mtx)
 {
-	PSMTXConcat(mtx->m, viewMtxRTY.m, mtx->m);
+	Matrix& v = viewMtxRTY;
+	PSMTXConcat(mtx->m, v.m, mtx->m);
 }
 
 void CubeGfx::setTexScale(float sx, float sy)
@@ -5307,27 +5353,7 @@ void CubeGfx::beginPrim(int fmt, int type, int count)
 		GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_CLR0, GX_CLR_RGB, GX_RGBA8, 0);
 		GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
 	}
-	GXPrimitive prim;
-	switch (type) {
-	case 3:
-		prim = GX_QUADS;
-		break;
-	case 1:
-		prim = GX_TRIANGLES;
-		break;
-	case 2:
-		prim = GX_TRIANGLESTRIP;
-		break;
-	case 4:
-		prim = GX_LINESTRIP;
-		break;
-	case 0:
-		prim = GX_POINTS;
-		break;
-	default:
-		sys->getLog(1)->printf("Bad prim type");
-		break;
-	}
+	GXPrimitive prim = getPrimType(type);
 	GXBegin(prim, GX_VTXFMT1, count);
 	curVtxBuf = 0;
 }
@@ -5432,6 +5458,8 @@ void CubeGfx::drawBitmapString(char* str, float x, float y)
 	float startX = x;
 	float cw = curFont->w;
 	float ch = curFont->h;
+	float du = 0.0625f;
+	float dv = 0.125f;
 	char c;
 	while ((c = *str++) != 0) {
 		if (c == '\n') {
@@ -5439,17 +5467,17 @@ void CubeGfx::drawBitmapString(char* str, float x, float y)
 			y += ch;
 			continue;
 		}
-		float u = (c & 15) * 0.0625f;
-		float v = (c >> 4) * 0.125f;
+		float u = (c & 15) * du;
+		float v = (c >> 4) * dv;
 		GXBegin(GX_QUADS, GX_VTXFMT1, 4);
 		GXPosition2f32(x, y);
 		GXTexCoord2f32(u, v);
 		GXPosition2f32(x + cw, y);
-		GXTexCoord2f32(u + 0.0625f, v);
+		GXTexCoord2f32(u + du, v);
 		GXPosition2f32(x + cw, y + ch);
-		GXTexCoord2f32(u + 0.0625f, v + 0.125f);
+		GXTexCoord2f32(u + du, v + dv);
 		GXPosition2f32(x, y + ch);
-		GXTexCoord2f32(u, v + 0.125f);
+		GXTexCoord2f32(u, v + dv);
 		x += cw;
 	}
 	curVtxBuf = 0;
@@ -5459,14 +5487,15 @@ void CubeGfx::printHangDiag()
 {
 	u32 xfTop0, xfBot0, suRdy0, r0Rdy0;
 	u32 xfTop1, xfBot1, suRdy1, r0Rdy1;
+	u32 xfTopD, xfBotD, suRdyD, r0RdyD;
+	GXBool readIdle, cmdIdle, junk;
 	GXReadXfRasMetric(&xfBot0, &xfTop0, &r0Rdy0, &suRdy0);
 	GXReadXfRasMetric(&xfBot1, &xfTop1, &r0Rdy1, &suRdy1);
-	GXBool xfTopD = (xfTop1 - xfTop0) == 0;
-	GXBool xfBotD = (xfBot1 - xfBot0) == 0;
-	GXBool suRdyD = (suRdy1 - suRdy0) > 0;
-	GXBool r0RdyD = (r0Rdy1 - r0Rdy0) > 0;
-	GXBool overhi, underlow, readIdle, cmdIdle, brkpt;
-	GXGetGPStatus(&overhi, &underlow, &readIdle, &cmdIdle, &brkpt);
+	xfTopD = (xfTop1 - xfTop0) == 0;
+	xfBotD = (xfBot1 - xfBot0) == 0;
+	suRdyD = (suRdy1 - suRdy0) > 0;
+	r0RdyD = (r0Rdy1 - r0Rdy0) > 0;
+	GXGetGPStatus(&junk, &junk, &readIdle, &cmdIdle, &junk);
 	sys->getLog(0)->printf("GP = %d%d%d%d%d%d : ", readIdle, cmdIdle, xfTopD, xfBotD, suRdyD, r0RdyD);
 	if (!xfBotD && suRdyD) {
 		sys->getLog(0)->printf("XF stall\n");
@@ -5539,13 +5568,11 @@ void CubeShape::setSeq(int s)
 {
 	if (seq != s) {
 		seq = s;
-		if (anim) {
-			if (!actor) {
-				return;
-			}
-			if (anim->sequences) {
-				ACTSetAnimation(actor, anim, 0, s, 0.0f);
-			}
+		if (!anim || !actor) {
+			return;
+		}
+		if (anim->sequences) {
+			ACTSetAnimation(actor, anim, 0, s, 0.0f);
 		}
 	}
 }
