@@ -559,20 +559,20 @@ void MusyxMgr::setStereo(bool enable)
 
 void MusyxMgr::stopAll()
 {
-	for (int i = 0; i < 3; i++) {
+	int i;
+	for (i = 0; i < 3; i++) {
 		streams[i].deactivate();
 		streams[i].close();
 	}
-	for (int i = 0; i < 20; i++) {
+	for (i = 0; i < 20; i++) {
 		SND_VOICEID voice = sndFXCheck(groups[i].voice);
 		if (voice != SND_ID_ERROR) {
 			sndFXKeyOff(voice);
 			groups[i].voice = SND_ID_ERROR;
 		}
-		groups[i].targetVolume = 0;
-		groups[i].volume = 0;
+		groups[i].volume = groups[i].targetVolume = 0;
 	}
-	for (int i = 0; i < 300; i++) {
+	for (i = 0; i < 300; i++) {
 		SND_VOICEID voice = sndFXCheck(effects[i]);
 		if (voice != SND_ID_ERROR) {
 			sndFXKeyOff(voice);
