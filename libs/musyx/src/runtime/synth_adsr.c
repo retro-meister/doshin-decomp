@@ -3,7 +3,11 @@
 
 #include <float.h>
 
+#ifdef TARGET_PC
+#include <math.h>
+#else
 extern float powf(float, float);
+#endif
 
 static u32 adsrGetIndex(ADSR_VARS* adsr) {
   s32 i = 193 - ((adsr->currentIndex + 0x8000) >> 16);

@@ -162,7 +162,9 @@ void CombineTEVStages(Shader *shader)
 	SetTEV(&compiled);
 }
 
+#ifndef TARGET_PC
 #pragma dont_inline on
+#endif
 static void CopyTEVStages(Shader *shader)
 {
 	s32 textureMap[8];
@@ -298,7 +300,9 @@ static void CopyTEVStages(Shader *shader)
 		}
 	}
 }
+#ifndef TARGET_PC
 #pragma dont_inline reset
+#endif
 
 static void FindRegisterUsage(s32 *colors, s32 *alphas, const ShaderTEVStage *stages, u8 count)
 {

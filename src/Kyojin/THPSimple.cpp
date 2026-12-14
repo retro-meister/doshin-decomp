@@ -873,10 +873,18 @@ static void THPAudioMixCallback(void)
 				CurAudioBuffer = LastAudioBuffer;
 			}
 			OldAIDCallback();
+#ifdef TARGET_PC
+			LastAudioBuffer = pcAudioDmaBuffer();
+#else
 			LastAudioBuffer = (s16*) (AIGetDMAStartAddr() + 0x80000000);
+#endif
 		} else {
 			OldAIDCallback();
+#ifdef TARGET_PC
+			CurAudioBuffer = pcAudioDmaBuffer();
+#else
 			CurAudioBuffer = (s16*) (AIGetDMAStartAddr() + 0x80000000);
+#endif
 		}
 		SoundBufferIndex ^= 1;
 #ifdef TARGET_PC

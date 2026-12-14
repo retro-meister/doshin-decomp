@@ -6,7 +6,11 @@
 #include <stdlib.h>
 
 static u32 soundMode = 1;
+#ifdef _MSC_VER
+static __declspec(thread) BOOL interrupts = TRUE;
+#else
 static _Thread_local BOOL interrupts = TRUE;
+#endif
 
 void OSReport(const char* message, ...)
 {

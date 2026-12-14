@@ -3346,7 +3346,11 @@ static void SetShader2(SHDRCompiled*, DODisplayObj*, char*)
 	}
 	GXSetChanCtrl(GX_COLOR0A0, GX_TRUE, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_CLAMP, GX_AF_NONE);
 	GXSetNumChans(1);
+#ifdef TARGET_PC
+	GXSetChanAmbColor(GX_COLOR0A0, GXColor{
+#else
 	GXSetChanAmbColor(GX_COLOR0A0, (GXColor){
+#endif
 		shaderMat->colour.r,
 		shaderMat->colour.g,
 		shaderMat->colour.b,

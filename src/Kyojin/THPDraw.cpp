@@ -113,10 +113,17 @@ extern "C" void THPGXYuv2RgbSetup(GXRenderModeObj* rmode)
 	GXSetTevSwapMode(GX_TEVSTAGE3, GX_TEV_SWAP0, GX_TEV_SWAP0);
 	GXSetTevKColorSel(GX_TEVSTAGE3, GX_TEV_KCSEL_K2);
 
+#ifdef TARGET_PC
+	GXSetTevColorS10(GX_TEVREG0, GXColorS10{ -90, 0, -114, 135 });
+	GXSetTevKColor(GX_KCOLOR0, GXColor{ 00, 00, 226, 88 });
+	GXSetTevKColor(GX_KCOLOR1, GXColor{ 179, 0, 0, 182 });
+	GXSetTevKColor(GX_KCOLOR2, GXColor{ 255, 0, 255, 128 });
+#else
 	GXSetTevColorS10(GX_TEVREG0, (GXColorS10) { -90, 0, -114, 135 });
 	GXSetTevKColor(GX_KCOLOR0, (GXColor) { 00, 00, 226, 88 });
 	GXSetTevKColor(GX_KCOLOR1, (GXColor) { 179, 0, 0, 182 });
 	GXSetTevKColor(GX_KCOLOR2, (GXColor) { 255, 0, 255, 128 });
+#endif
 	GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE,
 	                      GX_CH_ALPHA);
 }

@@ -83,9 +83,15 @@ u32 sndFXStartKey(u16 fxid, u8 key, u8 vol, u8 pan, u8 studio) {
 }
 #endif
 
+#ifdef TARGET_PC
+SND_VOICEID sndFXStartPara(SND_FXID fid, u8 vol, u8 pan, u8 studio, int numPara, ...) {
+  u32 vid;
+  int i;
+#else
 SND_VOICEID sndFXStartPara(SND_FXID fid, u8 vol, u8 pan, u8 studio, u8 numPara, ...) {
   u32 vid;
   u8 i;
+#endif
   va_list args;
   u32 value;
   u8 ctrl;

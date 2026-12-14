@@ -23,7 +23,9 @@ void ACTSetEffectsShader(Actor *actor, DOEffectsShader shader, Ptr data)
 	}
 }
 
+#ifndef TARGET_PC
 #pragma dont_inline on
+#endif
 void ACTSort(Actor *actor)
 {
 	u16 i;
@@ -45,7 +47,9 @@ void ACTSort(Actor *actor)
 	}
 }
 
+#ifndef TARGET_PC
 #pragma dont_inline reset
+#endif
 
 static void FreeActorLayout(Ptr *layout)
 {

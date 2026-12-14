@@ -21,6 +21,7 @@ void pcAudioLock(void);
 void pcAudioUnlock(void);
 void pcAudioOffline(bool offline);
 bool pcAudioPlaying(void);
+int16_t* pcAudioDmaBuffer(void);
 void pcAudioTick(int16_t* stereo);
 
 #ifdef __cplusplus

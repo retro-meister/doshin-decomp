@@ -3,6 +3,7 @@
 
 #include <math.h>
 
+#ifndef TARGET_PC
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -11,6 +12,7 @@ float floorf(float x);
 
 #ifdef __cplusplus
 }
+#endif
 #endif
 
 static inline float salSqrt(float x) {

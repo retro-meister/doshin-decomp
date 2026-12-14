@@ -13,7 +13,7 @@ static bool offline;
 static s16 music[PC_AUDIO_FRAMES * 2];
 static struct {
   AIDCallback callback;
-  const s16* data;
+  s16* data;
   u32 frames;
   u32 pos;
   bool playing;
@@ -64,7 +64,7 @@ AIDCallback AIRegisterDMACallback(AIDCallback callback) {
 
 void AIInitDMA(uintptr_t address, u32 length) {
   hwDisableIrq();
-  dma.data = (const s16*)address;
+  dma.data = (s16*)address;
   dma.frames = length / 4;
   dma.pos = 0;
   hwEnableIrq();
@@ -76,7 +76,7 @@ void AIStopDMA(void) {
   hwEnableIrq();
 }
 
-u32 AIGetDMAStartAddr(void) { return (u32)(uintptr_t)dma.data; }
+s16* pcAudioDmaBuffer(void) { return dma.data; }
 u32 AIGetDMALength(void) { return dma.frames * 4; }
 u32 AIGetDMABytesLeft(void) { return (dma.frames - dma.pos) * 4; }
 BOOL AIGetDMAEnableFlag(void) { return dma.playing; }

@@ -4,9 +4,14 @@
 #include "Kyojin/stream.hpp"
 #include "stdarg.h"
 
+#ifdef TARGET_PC
+#include <stdio.h>
+#include <stdlib.h>
+#else
 extern "C" int atoi(const char* str);
 extern "C" double atof(const char* str);
 extern "C" int vsprintf(char* s, const char* format, va_list arg);
+#endif
 
 class TxtStream
 {

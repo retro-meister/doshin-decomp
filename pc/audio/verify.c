@@ -24,7 +24,7 @@ static bool verifyDma(unsigned size) {
   AIDCallback old = AIRegisterDMACallback(refill);
   refill();
   AIStartDMA();
-  bool ok = true;
+  bool ok = pcAudioDmaBuffer() == movie;
   for (int i = 0; i < 9; ++i) {
     pcAudioTick(out);
     for (int j = 0; j < PC_AUDIO_FRAMES; ++j) {
