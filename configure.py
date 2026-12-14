@@ -338,7 +338,7 @@ config.libs = [
             Object(Matching, "Kyojin/stream.cpp"),
             Object(Matching, "Kyojin/sys.cpp", extab_padding=[0x01, 0x05] * 11),
             Object(Matching, "Kyojin/cubesys.cpp"),
-            Object(NonMatching, "Kyojin/cubegfx.cpp"),
+            Object(Matching, "Kyojin/cubegfx.cpp"),
             Object(Matching, "Kyojin/map.cpp", extab_padding=[0x03, 0x04] * 4),
             Object(Matching, "Kyojin/dosh.cpp"),
             Object(Matching, "Kyojin/anim.cpp"),

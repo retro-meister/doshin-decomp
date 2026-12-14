@@ -3626,8 +3626,8 @@ void CubeGfx::useShapeMaterial(Material* mat)
 
 void CubeGfx::drawShape(Shape* shape)
 {
-	CubeShape* cs = (CubeShape*)(void*)shape;
-	if (cs->refs == 0) {
+	CubeShape* cs;
+	if ((cs = (CubeShape*)shape)->refs == 0) {
 		sys->getLog(1)->printf("Zero refcnt");
 	}
 	if (cs->loading) {
@@ -3659,7 +3659,7 @@ void CubeGfx::drawShape(Shape* shape)
 		GXSetZCompLoc(GX_TRUE);
 		GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
 	}
-	cs->buildMatrices(&modelMtx);
+	shape->buildMatrices(&modelMtx);
 	switch (nLights) {
 	case 0:
 		ACTRender(cs->actor, viewMtx.m, 0);
