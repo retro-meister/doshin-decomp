@@ -1,5 +1,5 @@
 #include <math.h>
-extern "C" int rand();
+#include <stdlib.h>
 #include "Kyojin/tree.hpp"
 #include "Kyojin/town.hpp"
 #include "Kyojin/disaster.hpp"
@@ -12,7 +12,7 @@ extern "C" int rand();
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/norty.hpp"
 #include "Kyojin/options.hpp"
-#include "Kyojin/shapes.hpp"
+#include "Kyojin/shapemgr.hpp"
 #include "Kyojin/smoke.hpp"
 #include "Kyojin/sodoru.hpp"
 #include "Kyojin/stats.hpp"
@@ -23,8 +23,6 @@ extern "C" int rand();
 extern "C" void C_QUATRotAxisRad(Quaternion*, Vec*, float);
 extern "C" void PSQUATMultiply(Quaternion*, Quaternion*, Quaternion*);
 extern "C" float PSQUATDotProduct(Quaternion*, Quaternion*);
-
-extern FeelingMgr* feelMgr;
 
 char* stage1Types = "hou*";
 char* stage2Types = "far*|mil*|mar*";
@@ -205,8 +203,6 @@ float flagPos[][2] = {
 float flagRot[] = {
 	-0.785398185f, 0.785398185f, 3.92699075f, 2.3561945f,
 };
-
-extern unsigned int treeStageTypes[][6];
 
 inline void Vector3::set(float fx, float fy, float fz)
 {

@@ -2,6 +2,7 @@
 #include "Kyojin/gfx.hpp"
 #include "Kyojin/material.hpp"
 #include "Kyojin/controller.hpp"
+#include "Kyojin/msgdata.hpp"
 #include "Kyojin/options.hpp"
 
 class ErrorMessage {
@@ -13,13 +14,6 @@ public:
 	bool drawMsg(Gfx&, int, int);
 	void initGfx(Gfx&);
 };
-
-extern char* msgListJP[];
-extern char* msgListEN[];
-extern char* msgListFR[];
-extern char* msgListDE[];
-extern char* msgListES[];
-extern char* msgListIT[];
 
 static int msgIndex[46][2] = {
 	{ 3, 1 },

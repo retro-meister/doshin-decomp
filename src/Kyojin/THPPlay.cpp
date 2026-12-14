@@ -1,3 +1,4 @@
+#include "Kyojin/THPPlay.hpp"
 #include "Kyojin/THPSimple.hpp"
 #include "Kyojin/cubegfx.hpp"
 #include "Kyojin/cubesys.hpp"
@@ -6,7 +7,9 @@
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
 
-extern "C" void _error(char*);
+extern "C" {
+#include <charPipeline/file.h>
+}
 
 void playMovie(char* path, int audioTrack)
 {

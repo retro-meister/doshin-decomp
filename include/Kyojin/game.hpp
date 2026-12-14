@@ -90,6 +90,7 @@ public:
 	int numActive;
 };
 
+extern FeelingMgr* feelMgr;
 extern ParticleMgr* partMgr;
 extern Window* v1;
 extern Window* v2;

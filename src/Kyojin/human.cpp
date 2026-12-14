@@ -1,6 +1,6 @@
 #include "Kyojin/gfx.hpp"
 #include "Kyojin/texture.hpp"
-#include "Kyojin/shapes.hpp"
+#include "Kyojin/shapemgr.hpp"
 #include "Kyojin/flock.hpp"
 #include "Kyojin/human.hpp"
 #include "Kyojin/town.hpp"
@@ -17,13 +17,8 @@
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/water.hpp"
 
-extern "C" int rand();
-extern "C" int abs(int);
-extern FeelingMgr* feelMgr;
-extern char* fieldTypes;
-extern char* stage1Types;
-extern char* stage2Types;
-extern char* stage3Types;
+#include <math.h>
+#include <stdlib.h>
 
 Texture* Human::icons[8];
 float Human::townSearchRadius = 10000.0f;

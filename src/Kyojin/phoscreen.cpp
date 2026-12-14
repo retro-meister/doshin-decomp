@@ -3,6 +3,7 @@
 #include "Kyojin/controller.hpp"
 #include "Kyojin/filestream.hpp"
 #include "Kyojin/gfx.hpp"
+#include "Kyojin/main.hpp"
 #include "Kyojin/material.hpp"
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/options.hpp"
@@ -14,8 +15,6 @@
 
 extern "C" int read_JPEG(void*, int, void*, int);
 extern "C" int write_JPEG(void*, int, int, void*, int, int);
-
-extern unsigned char* tmpSaveBuf;
 
 static char commentsJP[2][32] = {"\x8b\x90\x90\x6c\x82\xcc\x83\x68\x83\x56\x83\x93", "\x8e\xca\x90\x5e\x83\x66\x81\x5b\x83\x5e"};
 static char commentsEN[2][32] = {"Doshin the Giant", "Photo Data"};

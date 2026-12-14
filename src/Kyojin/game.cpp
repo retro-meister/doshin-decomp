@@ -1,8 +1,8 @@
 #include <dolphin/dvd.h>
 #include <dolphin/gx.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-extern "C" int rand();
-extern "C" int sprintf(char*, const char*, ...);
 #include "Kyojin/game.hpp"
 #include "Kyojin/hud.hpp"
 #include "Kyojin/camera.hpp"
@@ -17,6 +17,7 @@ extern "C" int sprintf(char*, const char*, ...);
 #include "Kyojin/hiodev.hpp"
 #include "Kyojin/human.hpp"
 #include "Kyojin/lod.hpp"
+#include "Kyojin/main.hpp"
 #include "Kyojin/map.hpp"
 #include "Kyojin/menu.hpp"
 #include "Kyojin/musyxmgr.hpp"
@@ -24,21 +25,16 @@ extern "C" int sprintf(char*, const char*, ...);
 #include "Kyojin/overlay.hpp"
 #include "Kyojin/phoscreen.hpp"
 #include "Kyojin/shadow.hpp"
-#include "Kyojin/shapes.hpp"
+#include "Kyojin/shapemgr.hpp"
 #include "Kyojin/smoke.hpp"
 #include "Kyojin/sodoru.hpp"
 #include "Kyojin/stats.hpp"
 #include "Kyojin/statsoverlay.hpp"
 #include "Kyojin/texture.hpp"
+#include "Kyojin/town.hpp"
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
 #include "Kyojin/window.hpp"
-
-extern bool doScreenGrab;
-extern bool cardIsOK;
-extern char* disTypes;
-extern unsigned char* tmpSaveBuf;
-extern int tmpSaveSize;
 
 inline Stats::Stats()
 {

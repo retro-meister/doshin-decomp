@@ -1,5 +1,5 @@
 #include <math.h>
-extern "C" int rand();
+#include <stdlib.h>
 #include "Kyojin/camera.hpp"
 #include "Kyojin/dosh.hpp"
 #include "Kyojin/disaster.hpp"
@@ -11,7 +11,7 @@ extern "C" int rand();
 #include "Kyojin/map.hpp"
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/options.hpp"
-#include "Kyojin/shapes.hpp"
+#include "Kyojin/shapemgr.hpp"
 #include "Kyojin/shadow.hpp"
 #include "Kyojin/sodoru.hpp"
 #include "Kyojin/stats.hpp"
@@ -21,8 +21,6 @@ extern "C" int rand();
 #include "Kyojin/tree.hpp"
 #include "Kyojin/txtstream.hpp"
 #include "Kyojin/water.hpp"
-
-extern char* disTypes;
 
 static inline float absf(float value)
 {

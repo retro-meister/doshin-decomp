@@ -6,7 +6,7 @@
 #include "Kyojin/lod.hpp"
 #include "Kyojin/shadow.hpp"
 #include "Kyojin/shape.hpp"
-#include "Kyojin/shapes.hpp"
+#include "Kyojin/shapemgr.hpp"
 #include "Kyojin/anim.hpp"
 #include "Kyojin/material.hpp"
 #include "Kyojin/water.hpp"
@@ -14,8 +14,8 @@
 #include "Kyojin/musyxmgr.hpp"
 #include "Kyojin/light.hpp"
 
-extern "C" int sprintf(char* s, const char* format, ...);
-extern "C" int rand();
+#include <stdio.h>
+#include <stdlib.h>
 
 static inline float absf(float x)
 {

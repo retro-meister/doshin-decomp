@@ -17,10 +17,6 @@
 
 #include <dolphin/gx.h>
 
-extern unsigned int monumentsLove[];
-extern unsigned int monumentsHate[];
-extern int monumentOrder2[];
-
 inline void ShapeNode::drawAt(Gfx& gfx, Vector3 pos, float angle, float scale)
 {
 	Matrix transform;

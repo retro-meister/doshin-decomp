@@ -166,7 +166,21 @@ public:
 	int offGrassTime;
 };
 
-extern char* buildTypes;
+extern char* stage1Types;
+extern char* stage2Types;
+extern char* stage3Types;
 extern char* stage4Types;
+extern char* buildTypes;
+extern char* boxTypes;
+extern char* fieldTypes;
+extern char* disTypes;
+extern char* treeTypes;
+extern char* rockTypes;
+extern char* humanTypes;
+
+extern unsigned int monumentsLove[];
+extern unsigned int monumentsHate[];
+extern int monumentOrder2[];
+extern unsigned int treeStageTypes[][6];
 
 #endif

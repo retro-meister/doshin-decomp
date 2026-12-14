@@ -1,9 +1,11 @@
+#include "Kyojin/THPPlay.hpp"
 #include "Kyojin/chart.hpp"
 #include "Kyojin/comments.hpp"
 #include "Kyojin/cubesys.hpp"
 #include "Kyojin/filestream.hpp"
 #include "Kyojin/gamefilehandler.hpp"
 #include "Kyojin/hiodev.hpp"
+#include "Kyojin/main.hpp"
 #include "Kyojin/monscreen.hpp"
 #include "Kyojin/object.hpp"
 #include "Kyojin/phoscreen.hpp"
@@ -14,13 +16,6 @@
 #include "Kyojin/txtstream.hpp"
 
 #include <stdio.h>
-
-extern void playMovie(char*, int);
-extern char* treeTypes;
-extern char* rockTypes;
-extern char* humanTypes;
-extern char* boxTypes;
-extern char* stage4Types;
 
 bool cardIsOK = true;
 
