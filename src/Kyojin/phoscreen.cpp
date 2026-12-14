@@ -62,10 +62,10 @@ void Photo::grab(Gfx& gfx)
 	for (int i = 0; i < 10; i++)
 		gfx.waitDrawDone();
 
-	int w = width;
-	int h = height;
-	for (int y = 0; y < 448; y += 448 / h) {
-		for (int x = 0; x < 640; x += 640 / w) {
+	int columnStep = 640 / width;
+	int rowStep = 448 / height;
+	for (int y = 0; y < 448; y += rowStep) {
+		for (int x = 0; x < 640; x += columnStep) {
 			Colour pixel = gfx.getPixel(x, y);
 			dst[0] = pixel.r;
 			dst[1] = pixel.g;
@@ -82,11 +82,6 @@ void Photo::grab(Gfx& gfx)
 	gfx.copyTexture(gfx.cardIcon, 0, 0, 32, 32, 4);
 }
 
-void logWritingPhoto(int width, int height)
-{
-	sys->getLog(0)->printf("Writing Photo %dx%d\n", width, height);
-}
-
 void Photo::writeJPEG(Stream& stream, int capacity)
 {
 	if (!rawData)
@@ -101,13 +96,16 @@ void Photo::writeJPEG(Stream& stream, int capacity)
 		if (size <= capacity)
 			break;
 	}
-	if (quality == 0) {
-		NoSpaceError error;
-		error.error = 0;
-		throw error;
-	}
+	if (quality == 0)
+		throw NoSpaceError(0);
+	char padding[8];
 	stream.write(tmpSaveBuf, size);
 	sys->getLog(0)->printf("jpeg size: %d bytes, quality = %d\n", size, quality);
+}
+
+void logWritingPhoto(int width, int height)
+{
+	sys->getLog(0)->printf("Writing Photo %dx%d\n", width, height);
 }
 
 void logReadingPhoto(int width, int height)
@@ -118,6 +116,7 @@ void logReadingPhoto(int width, int height)
 void Photo::readJPEG(Stream& stream, int size)
 {
 	MemStream decoded;
+	char highPadding[40];
 	decoded.allocate(320 * 224 * 3);
 	unsigned char* jpeg = 0;
 	int bytes = 0;
@@ -136,19 +135,20 @@ void Photo::readJPEG(Stream& stream, int size)
 	sys->useHeap(previousHeap);
 	if (result) {
 		loaded = 1;
-		int w = width;
-		int h = height;
+		int columnSkip = (320 / width - 1) * 3;
+		int rowSkip = (224 / height - 1) * 960;
 		for (int y = 0; y < height; y++) {
 			for (int x = 0; x < width; x++) {
 				Colour colour;
+				char lowPadding[12];
 				colour.r = decoded.Stream::readByte();
 				colour.g = decoded.Stream::readByte();
 				colour.b = decoded.Stream::readByte();
 				colour.a = 255;
 				texture->setPixel(colour, x, y);
-				decoded.position += (320 / w - 1) * 3;
+				decoded.position += columnSkip;
 			}
-			decoded.position += (224 / h - 1) * 960;
+			decoded.position += rowSkip;
 		}
 		texture->invalidate();
 	}
@@ -177,6 +177,14 @@ PhotoFileHandler::PhotoFileHandler(char* name, Photo* image)
 		title = commentsJP[0];
 		description = commentsJP[1];
 		break;
+	case 5:
+		title = commentsES[0];
+		description = commentsES[1];
+		break;
+	case 6:
+		title = commentsIT[0];
+		description = commentsIT[1];
+		break;
 	case 3:
 		title = commentsDE[0];
 		description = commentsDE[1];
@@ -186,23 +194,15 @@ PhotoFileHandler::PhotoFileHandler(char* name, Photo* image)
 		title = commentsFR[0];
 		description = commentsFR[1];
 		break;
-	case 5:
-		title = commentsES[0];
-		description = commentsES[1];
-		break;
-	case 6:
-		title = commentsIT[0];
-		description = commentsIT[1];
-		break;
+	case 2:
 	default:
 		title = commentsEN[0];
 		description = commentsEN[1];
 		break;
 	}
 
-	TimeString time;
+	TimeString time = sys->getTimeStr(format, 0);
 	char banner[64];
-	time = sys->getTimeStr(format, 0);
 	sprintf(banner, "%s %s", description, time.str);
 	setBanner(title, banner, sys->getGfx().cardIcon);
 	photo = image;
@@ -246,6 +246,7 @@ bool PhotoGameMode::init(int mode)
 void PhotoGameMode::initGfx(Gfx& gfx)
 {
 	Path dir;
+	char padding[8];
 	dir = gameOptions.getLangDir("/doshin/textures");
 	sys->changeDir(dir.str);
 	buttons = gfx.loadTexture("album1.tpl");
@@ -259,7 +260,6 @@ void PhotoGameMode::initGfx(Gfx& gfx)
 void PhotoGameMode::drawOverlay(Gfx& gfx)
 {
 	Material backing;
-	backing.init();
 	backing.addTexture(background);
 	backing.mode = 2;
 	gfx.useMaterial(&backing);
@@ -267,7 +267,6 @@ void PhotoGameMode::drawOverlay(Gfx& gfx)
 	gfx.drawRectangle(162.0f, 390.0f, background->getWidth(), height);
 
 	Material labels;
-	labels.init();
 	labels.addTexture(buttons);
 	labels.mode = 2;
 	gfx.useMaterial(&labels);
@@ -292,8 +291,7 @@ void PhotoGameMode::drawOverlay(Gfx& gfx)
 bool PhotoGameMode::tryLoad(Photo* image, int index)
 {
 	if (index >= 0 && index < 127) {
-		CardFileInfo info;
-		info = sys->getCardFileInfo(index);
+		CardFileInfo info = sys->getCardFileInfo(index);
 		if (strstr(info.name, ".JPG")) {
 			PhotoFileHandler handler(info.name, image);
 			if (!handler.check()) {
@@ -311,6 +309,11 @@ bool PhotoGameMode::tryLoad(Photo* image, int index)
 		}
 	}
 	return false;
+}
+
+void playAlbumSound()
+{
+	sndMgr->playStereoGroup(18, 0.5f);
 }
 
 void PhotoGameMode::draw(Gfx& gfx)
@@ -364,8 +367,12 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 	Controller* controller = sys->getController(0);
 	if (controller->buttons & 0x820) {
 		state = 2;
-		if (pad4 == 15)
-			state = (controller->buttons & 0x800) ? 5 : 6;
+		if (pad4 == 15) {
+			if (controller->buttons & 0x800)
+				state = 5;
+			else
+				state = 6;
+		}
 	}
 	if (count != 0) {
 		Photo* selected = &thumbnails[selection];
@@ -433,26 +440,24 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 				startLoadThumbs();
 			}
 		} else {
+			int thumbnailWidth = 140;
+			int thumbnailHeight = 98;
 			for (int i = 0; i < count; i++) {
 				Photo& thumbnail = thumbnails[i];
 				if (thumbnail.fileIndex >= 0) {
+					int x = 35 + i % 4 * 144;
+					int y = 70 + i / 4 * 102;
 					Material image;
-					image.init();
 					image.addTexture(thumbnail.texture);
 					image.mode = 2;
 					gfx.useMaterial(&image);
-					int x = 35 + i % 4 * 144;
-					int y = 70 + i / 4 * 102;
-					int w = 140;
-					int h = 98;
-					gfx.drawRectangle(x, y, w, h);
+					gfx.drawRectangle(x, y, thumbnailWidth, thumbnailHeight);
 				}
 			}
 
 			int x = selection % 4 * 144;
 			int y = selection / 4 * 102;
 			Material frame;
-			frame.init();
 			gfx.useMaterial(&frame);
 			int w = 142;
 			int h = 100;
@@ -468,14 +473,12 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 {
 	if (photo.texture && loadedIndex >= 0) {
 		Material image;
-		image.init();
 		image.addTexture(photo.texture);
 		image.mode = 2;
 		gfx.useMaterial(&image);
 		gfx.drawRectangle(160.0f, 112.0f, photo.width, photo.height);
 
 		Material frame;
-		frame.init();
 		gfx.useMaterial(&frame);
 		for (int i = 0; i < 8; i++) {
 			Colour colour;

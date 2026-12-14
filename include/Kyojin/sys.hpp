@@ -8,7 +8,11 @@ class TxtStream;
 class Controller;
 
 struct CardFileInfo {
-	char name[80];
+	char name[64];
+	unsigned int pad40;
+	unsigned int time;
+	unsigned int pad48;
+	unsigned int length;
 };
 
 struct TimeString {
@@ -60,7 +64,7 @@ public:
 	virtual float readTimerSeconds(int);
 	virtual void showMsg(char*);
 	virtual void showMsg(int, int);
-	virtual int askMsg(int, int);
+	virtual bool askMsg(int, int);
 	virtual int checkDisk(bool);
 	virtual TxtStream* getLog(int) = 0;
 	virtual int mountCards(bool);

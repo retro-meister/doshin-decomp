@@ -4,11 +4,8 @@
 class Stream;
 class Texture;
 
-struct FileHandlerStorage {
+class FileHandler {
 	char data[0x80];
-};
-
-class FileHandler : public FileHandlerStorage {
 public:
 	virtual void writeSection(Stream&, int) = 0;
 	virtual void readSection(Stream&, int) = 0;

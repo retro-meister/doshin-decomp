@@ -3,16 +3,30 @@
 
 #include "Kyojin/stream.hpp"
 
+#include <string.h>
+
 class MemStream : public Stream {
 public:
-	virtual int read(void*, int);
-	virtual int write(void*, int);
-	virtual void skip(int);
-	virtual int eof();
-	virtual void rewind();
-	virtual int getLength();
-	virtual int getBuffer();
-	virtual void getPos();
+	virtual int read(void* dest, int count)
+	{
+		memcpy(dest, buffer + position, count);
+		position += count;
+		_8 += count;
+		return count;
+	}
+	virtual int write(void* source, int count)
+	{
+		memcpy(buffer + position, source, count);
+		position += count;
+		_4 += count;
+		return count;
+	}
+	virtual void skip(int count) { position += count; }
+	virtual int eof() { return position >= length; }
+	virtual void rewind() { position = 0; }
+	virtual int getLength() { return length - position; }
+	virtual int getBuffer() { return reinterpret_cast<int>(buffer + position); }
+	virtual void getPos() {}
 
 	void allocate(int bytes)
 	{
@@ -44,7 +58,10 @@ struct StreamError {
 	int error;
 };
 
-struct NoSpaceError : public StreamError {};
+struct NoSpaceError : public StreamError {
+	NoSpaceError() {}
+	explicit NoSpaceError(int errorCode) { error = errorCode; }
+};
 struct CorruptError : public StreamError {
 	CorruptError() {}
 	explicit CorruptError(int errorCode) { error = errorCode; }
