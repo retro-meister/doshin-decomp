@@ -9,7 +9,7 @@ class Material {
 public:
 	int mode;
 	int type;
-	int pad8;
+	int flags;
 	int padC;
 	int numTex;
 	int texFlags[8];

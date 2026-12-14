@@ -93,7 +93,9 @@ public:
 	virtual void setCullMode(int);
 	virtual void drawDebug(int);
 
-	char pad4[96];
+	char pad4[44];
+	Material* material;
+	char pad34[48];
 	int font;
 	int pad104[2];
 	int* curFont;

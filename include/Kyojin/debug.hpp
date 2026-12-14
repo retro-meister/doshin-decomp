@@ -1,0 +1,58 @@
+#ifndef KYOJIN_DEBUG_HPP
+#define KYOJIN_DEBUG_HPP
+
+#include "Kyojin/colour.hpp"
+
+class Gfx;
+
+class EditValue {
+public:
+	EditValue() {}
+	EditValue(char*, int*, int, int, int);
+
+	void toString(char*);
+	void dec();
+	void inc();
+
+	union {
+		float* f;
+		int* i;
+	} ptr;
+	union {
+		float f;
+		int i;
+	} step;
+	union {
+		float f;
+		int i;
+	} min;
+	union {
+		float f;
+		int i;
+	} max;
+	int type;
+	char* name;
+};
+
+class TimerView {
+public:
+	void draw(Gfx&, int);
+
+	Colour colours[32];
+	float times[32];
+	char* names[32];
+};
+
+class Debug {
+public:
+	void draw(Gfx&, float, float);
+	void reset();
+
+	bool enabled;
+	int numLines;
+	char lines[32][64];
+};
+
+extern Debug debug;
+
+#endif
