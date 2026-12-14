@@ -28,6 +28,14 @@ public:
 	virtual int getLength() { return length - position; }
 	virtual int getPos() { return position; }
 
+	MemStream() {}
+	MemStream(void* buf, int len)
+	{
+		buffer = (unsigned char*)buf;
+		length = len;
+		position = 0;
+	}
+
 	void allocate(int bytes)
 	{
 		buffer = new unsigned char[bytes];
@@ -42,6 +50,8 @@ public:
 
 class FileStream : public Stream {
 public:
+	FileStream() { mode = 4; }
+
 	virtual int read(void*, int);
 	virtual int write(void*, int);
 	virtual void skip(int);
@@ -87,6 +97,10 @@ struct NotReadyError : public StreamError {
 struct NoFileError : public StreamError {
 	NoFileError() {}
 	explicit NoFileError(int errorCode) { error = errorCode; }
+};
+struct BusyError : public StreamError {
+	BusyError() {}
+	explicit BusyError(int errorCode) { error = errorCode; }
 };
 
 #endif

@@ -7,6 +7,17 @@ class Node;
 
 class Window {
 public:
+	Window(int x_, int y_, int w_, int h_)
+	{
+		scene = 0;
+		gfx = 0;
+		w = w_;
+		h = h_;
+		x = x_;
+		y = y_;
+		camera = 0;
+	}
+
 	virtual void draw();
 	virtual void update();
 	void initGfx();

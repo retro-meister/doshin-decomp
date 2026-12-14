@@ -7,7 +7,7 @@
 
 class Photo {
 public:
-	Photo() { file.name[0] = 0; init(320, 224); }
+	Photo() { init(320, 224); }
 
 	void init(int, int);
 

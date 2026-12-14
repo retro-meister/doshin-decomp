@@ -74,7 +74,7 @@ public:
 	int halfBytes;
 	int halfSamples;
 	unsigned int stream;
-	char pad34[0x20];
+	MemStream data;
 	State state;
 	int volume;
 	int pan;

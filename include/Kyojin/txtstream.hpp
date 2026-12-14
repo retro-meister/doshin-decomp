@@ -11,6 +11,8 @@ extern "C" int vsprintf(char* s, const char* format, va_list arg);
 class TxtStream
 {
 public:
+	TxtStream() { _04 = 0; }
+
 	virtual int readInt();
 	virtual float readFloat();
 	virtual int readWord(char* dst, int len);

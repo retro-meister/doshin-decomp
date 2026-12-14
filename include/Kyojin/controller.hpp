@@ -17,7 +17,20 @@ public:
 		_18 = 0;
 	}
 
-	virtual void setRumble(int, int);
+	virtual void setRumble(int, int) {}
+
+	void reset()
+	{
+		buttons = 0;
+		_10 = 0;
+		held = 0;
+		stickY = 0;
+		stickX = 0;
+		subStickY = 0;
+		subStickX = 0;
+		_14 = 0;
+		_18 = 0;
+	}
 
 	float getStickX()
 	{

@@ -1,30 +1,10 @@
 #include "Kyojin/THPSimple.hpp"
+#include "Kyojin/cubegfx.hpp"
 #include "Kyojin/cubesys.hpp"
-#include "Kyojin/filestream.hpp"
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
-
-class Controller {
-public:
-	virtual void setRumble(int, int);
-
-	u32 held;
-	u32 pressed;
-};
-
-class CubeGfx {
-public:
-	void startDraw();
-	void endDraw();
-	void endFrame();
-
-	u8 _00[0xA4];
-	GXRenderModeObj renderMode;
-};
-
-extern CubeGfx cubeGfx;
 
 extern "C" void _error(char*);
 
@@ -83,7 +63,7 @@ void playMovie(char* path, int audioTrack)
 			first = FALSE;
 		}
 		cubeSys.update();
-	} while (!(cubeSys.getController(0)->pressed & PAD_BUTTON_Y) &&
+	} while (!(cubeSys.getController(0)->buttons & PAD_BUTTON_Y) &&
 	         frame < THPSimpleGetTotalFrame() - 2);
 
 	THPSimpleAudioStop();
