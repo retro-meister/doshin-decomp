@@ -23,16 +23,12 @@ extern int monumentOrder2[];
 
 inline void ShapeNode::drawAt(Gfx& gfx, Vector3 pos, float angle, float scale)
 {
-	Matrix scaling, pitch, yaw, translation, transform;
-	PSMTXIdentity(transform.m);
-	PSMTXTrans(translation.m, pos.x, pos.y, pos.z);
-	PSMTXConcat(transform.m, translation.m, transform.m);
-	PSMTXRotRad(yaw.m, 'y', angle);
-	PSMTXConcat(transform.m, yaw.m, transform.m);
-	PSMTXRotRad(pitch.m, 'x', -1.5705f);
-	PSMTXConcat(transform.m, pitch.m, transform.m);
-	PSMTXScale(scaling.m, scale, scale, scale);
-	PSMTXConcat(transform.m, scaling.m, transform.m);
+	Matrix transform;
+	transform.identity();
+	transform.translate(pos);
+	transform.rotate('y', angle);
+	transform.rotate('x', -1.5705f);
+	transform.scale(scale);
 	gfx.useMatrix(&transform);
 	gfx.drawShape(shape);
 }
@@ -48,10 +44,15 @@ inline ShapeNode::ShapeNode(unsigned int id)
 	position.z = 0.0f;
 }
 
+static inline bool hasMonument(int mask, int index)
+{
+	return (mask & (1u << index)) != 0;
+}
+
 inline int MonumentGameMode::monumentCount(int index)
 {
 	int count = 0;
-	if (loveMask & (1u << index))
+	if (loveMask & (1 << index))
 		count++;
 	if (hateMask & (1u << index))
 		count++;
@@ -60,10 +61,11 @@ inline int MonumentGameMode::monumentCount(int index)
 
 inline int MonumentGameMode::monumentType(int index)
 {
+	int bit = index >> 1;
 	if (index & 1) {
-		if (hateMask & (1u << (index >> 1)))
+		if (hasMonument(hateMask, bit))
 			return 2;
-	} else if (loveMask & (1u << (index >> 1))) {
+	} else if (hasMonument(loveMask, bit)) {
 		return 1;
 	}
 	return 0;
@@ -177,20 +179,30 @@ void MonumentGameMode::drawInfo(Gfx& gfx, int index)
 	infoTexture->drawTile(gfx, &tile, 80, 50, 1.0f, 1.0f);
 }
 
+static inline void rotateAxis(Matrix& view, Vector3& axis, float angle)
+{
+	Matrix rotation;
+	PSMTXRotAxisRad(rotation.m, &axis, angle);
+	PSMTXConcat(view.m, rotation.m, view.m);
+}
+
+static inline void lookAtMonument(MonumentGameMode& mode, Vector3& eye)
+{
+	Vector3 target;
+	target.set(0.0f, 200.0f, 0.0f);
+	mode.camera->setLookAt(eye, target);
+}
+
 void MonumentGameMode::drawDetails(Gfx& gfx)
 {
-	Matrix translation, rotateX, rotateY, view;
-	PSMTXIdentity(view.m);
-	Vector3 up(0.0f, 1.0f, 0.0f);
-	PSMTXRotAxisRad(rotateY.m, &up, yaw);
-	PSMTXConcat(view.m, rotateY.m, view.m);
-	Vector3 right(1.0f, 0.0f, 0.0f);
-	PSMTXRotAxisRad(rotateX.m, &right, pitch);
-	PSMTXConcat(view.m, rotateX.m, view.m);
-	PSMTXTrans(translation.m, 0.0f, 200.0f, 1000.0f);
-	PSMTXConcat(view.m, translation.m, view.m);
+	Matrix view;
+	view.identity();
+	rotateAxis(view, Vector3(0.0f, 1.0f, 0.0f), yaw);
+	rotateAxis(view, Vector3(1.0f, 0.0f, 0.0f), pitch);
+	view.translate(Vector3(0.0f, 200.0f, 1000.0f));
 
-	Vector3 eye(view.m[0][3], view.m[1][3], view.m[2][3]);
+	Vector3 eye;
+	view.getPos(eye);
 	yaw += controller->subStickX / 2000.0f;
 	pitch -= controller->subStickY / 2000.0f;
 	if (pitch > 0.0f)
@@ -218,9 +230,7 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 	preview->scene = 0;
 	preview->draw();
 
-	Vector3 target;
-	target.set(0.0f, 200.0f, 0.0f);
-	camera->setLookAt(eye, target);
+	lookAtMonument(*this, eye);
 	gfx.setCamera(camera);
 	light.colour = Colour::WHITE;
 	light.type = 1;
@@ -229,8 +239,7 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 	gfx.addLight(&light);
 	gfx.loadLights();
 
-	Vector3 monumentPos(-200.0f, 0.0f, 0.0f);
-	shapes[selection >> 1]->drawAt(gfx, monumentPos, 0.0f, 3.0f);
+	shapes[selection >> 1]->drawAt(gfx, Vector3(-200.0f, 0.0f, 0.0f), 0.0f, 3.0f);
 	int types[4];
 	int order = monumentOrder2[(selection >> 1) + 1];
 	Town::getFlagTypes(types, order & 1, order & 2, order & 4, order & 8);
@@ -245,6 +254,11 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 	}
 }
 
+static inline Vector2 gridPos(int index, int width, int height)
+{
+	return Vector2((index & 3) * width + 56, (index >> 2) * height + 50);
+}
+
 void MonumentGameMode::drawSelect(Gfx& gfx)
 {
 	Material background;
@@ -255,9 +269,9 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	gfx.drawRectangle(0.0f, 0.0f, 640.0f, 480.0f);
 	gfx.useMaterial(gfx.material);
 
-	Material border;
 	int width = 133;
 	int height = 86;
+	Material border;
 	border.blend = 0;
 	gfx.useMaterial(&border);
 
@@ -265,26 +279,23 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 		int index = i >> 1;
 		int count = monumentCount(index);
 		if (count) {
-			int x = (index & 3) * width + 56;
-			int y = (index >> 2) * height + 50;
+			Vector2 pos = gridPos(index, width, height);
 			if (i == selection)
 				gfx.setColour(Colour::DKGREY);
 			else
 				gfx.setColour(Colour::BLACK);
 			if (count == 1) {
-				gfx.drawRectangle(x, y, width, height);
+				gfx.drawRectangle(pos.x, pos.y, width, height);
 			} else {
 				gfx.beginPrim(1, 1, 3);
 				if (i & 1) {
-					int right = x + width;
-					gfx.primPos(right, y, 0.0f);
-					y += height;
-					gfx.primPos(right, y, 0.0f);
-					gfx.primPos(x, y, 0.0f);
+					gfx.primPos(pos.x + width, pos.y, 0.0f);
+					gfx.primPos(pos.x + width, pos.y + height, 0.0f);
+					gfx.primPos(pos.x, pos.y + height, 0.0f);
 				} else {
-					gfx.primPos(x, y, 0.0f);
-					gfx.primPos(x + width, y, 0.0f);
-					gfx.primPos(x, y + height, 0.0f);
+					gfx.primPos(pos.x, pos.y, 0.0f);
+					gfx.primPos(pos.x + width, pos.y, 0.0f);
+					gfx.primPos(pos.x, pos.y + height, 0.0f);
 				}
 				gfx.endPrim();
 			}
@@ -293,42 +304,42 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 
 	GXSetLineWidth(36, GX_TO_ZERO);
 	int index = selection >> 1;
-	int columnX = (index & 3) * width + 56;
-	int rowY = (index >> 2) * height + 50;
-	float x = float(columnX) - 3.0f;
-	float y = float(rowY) - 3.0f;
+	Vector2 pos = gridPos(index, width, height);
+	pos.x -= 3.0f;
+	pos.y -= 3.0f;
 	gfx.setColour(Colour::WHITE);
 	if (monumentCount(selection >> 1) <= 1) {
-		gfx.drawFrame(x, y, width, height);
+		gfx.drawFrame(pos.x, pos.y, width, height);
 	} else {
 		gfx.beginPrim(1, 4, 4);
 		if (selection & 1) {
-			float right = float(columnX + width) - 3.0f;
-			gfx.primPos(right, y, 0.0f);
-			float bottom = float(rowY + height) - 3.0f;
-			gfx.primPos(right, bottom, 0.0f);
-			gfx.primPos(x, bottom, 0.0f);
-			gfx.primPos(right, y, 0.0f);
+			gfx.primPos(pos.x + width, pos.y, 0.0f);
+			gfx.primPos(pos.x + width, pos.y + height, 0.0f);
+			gfx.primPos(pos.x, pos.y + height, 0.0f);
+			gfx.primPos(pos.x + width, pos.y, 0.0f);
 		} else {
-			gfx.primPos(x, y, 0.0f);
-			gfx.primPos(float(columnX + width) - 3.0f, y, 0.0f);
-			gfx.primPos(x, float(rowY + height) - 3.0f, 0.0f);
-			gfx.primPos(x, y, 0.0f);
+			gfx.primPos(pos.x, pos.y, 0.0f);
+			gfx.primPos(pos.x + width, pos.y, 0.0f);
+			gfx.primPos(pos.x, pos.y + height, 0.0f);
+			gfx.primPos(pos.x, pos.y, 0.0f);
 		}
 		gfx.endPrim();
 	}
 	GXSetLineWidth(6, GX_TO_ZERO);
 
-	int step = monumentCount(selection >> 1) <= 1 ? 2 : 1;
+	int step;
+	if (monumentCount(selection >> 1) <= 1)
+		step = 2;
+	else
+		step = 1;
 	int next = selection;
-	int pressed = controller->buttons;
-	if (pressed & 0x1004)
+	if (controller->buttons & 0x1004)
 		next -= step;
-	if (pressed & 0x2008)
+	if (controller->buttons & 0x2008)
 		next += step;
-	if ((pressed & 0x4001) && next - 8 >= 0)
+	if ((controller->buttons & 0x4001) && next - 8 >= 0)
 		next -= 8;
-	if ((pressed & 0x8002) && next + 8 < 32)
+	if ((controller->buttons & 0x8002) && next + 8 < 32)
 		next += 8;
 	if (monumentCount(next >> 1) == 1) {
 		if (!(next & 1) && monumentType(next) != 1)
@@ -345,14 +356,13 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 		sndMgr->playFX(0, false, 0);
 	}
 
-	pressed = controller->buttons;
-	if (pressed & 0x20) {
+	if (controller->buttons & 0x20) {
 		state = 2;
 		if (pad4 == 13)
 			state = 6;
 		return;
 	}
-	if (monumentCount(selection >> 1) && (pressed & 0x10)) {
+	if (monumentCount(selection >> 1) && (controller->buttons & 0x10)) {
 		sndMgr->playFX(0, false, 0);
 		screen = 1;
 		pitch = 0.0f;
@@ -362,23 +372,23 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	}
 
 	Material model;
+	char pad[24];
 	gfx.useMaterial(&model);
 	preview->w = 133;
 	preview->h = 86;
 	for (int i = 0; i < 32; i++) {
-		int index = i >> 1;
 		int type = monumentType(i);
+		int index = i >> 1;
 		if (type) {
-			float x = (index & 3) * width + 56;
-			float y = (index >> 2) * height + 50;
+			Vector2 pos = gridPos(index, width, height);
 			float distance;
 			if (monumentCount(index) > 1) {
 				if (i & 1) {
-					x += 26.0f;
-					y += 17.0f;
+					pos.x += 26.0f;
+					pos.y += 17.0f;
 				} else {
-					x -= 26.0f;
-					y -= 17.0f;
+					pos.x -= 26.0f;
+					pos.y -= 17.0f;
 				}
 				distance = 2000.0f;
 			} else {
@@ -386,14 +396,12 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 			}
 
 			preview->scene = 0;
-			preview->x = x + 2.0f;
-			preview->y = y + 2.0f;
+			preview->x = pos.x + 2.0f;
+			preview->y = pos.y + 2.0f;
 			preview->draw();
 
 			Vector3 eye(0.0f, 200.0f, distance);
-			Vector3 target;
-			target.set(0.0f, 200.0f, 0.0f);
-			camera->setLookAt(eye, target);
+			lookAtMonument(*this, eye);
 			gfx.setCamera(camera);
 			light.colour = Colour::WHITE;
 			light.type = 1;
