@@ -261,7 +261,7 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 		break;
 	}
 	case 2: {
-		GetData(type, first->tangent + (offset + size), outgoing, 3, scale);
+		GetData(type, first->tangent + offset + size, outgoing, 3, scale);
 		GetData(type, second->tangent + offset, incoming, 3, scale);
 		BezierVector(from, to, t, outgoing, incoming, value);
 		break;
@@ -289,8 +289,8 @@ static void DoTranslationAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKe
 
 static void DoScaleAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame *second)
 {
-	u32 size;
 	Ptr data;
+	u32 size;
 	f32 scale = 1.0f / (1 << (state->track->quantization & 15));
 	u8 type = state->track->quantization >> 4;
 	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
@@ -344,8 +344,8 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 {
 	ANIMTrack *track = state->track;
 	f32 scale = 1.0f / (1 << (track->quantization & 15));
-	u8 type = track->quantization >> 4;
 	u32 size;
+	u8 type = track->quantization >> 4;
 	u32 offset;
 	f32 from[3], to[3], value[3], outgoing[3], incoming[3];
 	f32 t;
@@ -378,7 +378,6 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 		value[2] = from[2];
 		break;
 	case 1: {
-		f32 u = 1.0f - t;
 		u32 i;
 
 		for (i = 0; i < 3; ++i) {
@@ -389,12 +388,12 @@ static void DoEulerAnimation(ANIMState *state, ANIMKeyFrame *first, ANIMKeyFrame
 			} else if (delta < -180.0f) {
 				to[i] -= 360.0f;
 			}
-			value[i] = u * from[i] + t * to[i];
+			value[i] = t * to[i] + (1.0f - t) * from[i];
 		}
 		break;
 	}
 	case 2: {
-		GetData(type, first->tangent + (offset + size), outgoing, 3, scale);
+		GetData(type, first->tangent + offset + size, outgoing, 3, scale);
 		GetData(type, second->tangent + offset, incoming, 3, scale);
 		BezierVector(from, to, t, outgoing, incoming, value);
 		break;
