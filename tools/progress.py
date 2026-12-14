@@ -151,7 +151,7 @@ def render(funcs, title):
         out.append(f'<rect x="{rx:.2f}" y="{ry:.2f}" width="{rw:.2f}" height="{label_h}" fill="#161b22"/>')
         out.append(
             f'<text x="{rx + 6:.2f}" y="{ry + 14:.2f}" fill="{TEXT}" font-size="12" font-weight="700">{escape(label)}'
-            f'<tspan fill="{MUTED}" font-weight="400">  {pct:.2f}% · {total:,} B</tspan></text>'
+            f'<tspan fill="{MUTED}" font-weight="400">  {pct:.2f}%</tspan></text>'
         )
         tiles = squarify([(f["size"], f) for f in funcs[cat]], rx, ry + label_h, rw, rh - label_h)
         for tx, ty, tw, th, fn in tiles:
