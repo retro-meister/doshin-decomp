@@ -14,7 +14,7 @@ public:
 	Colour colour;
 	Colour ambient;
 	Vector3 pos;
-	int pad44[3];
+	Vector3 halfDir;
 	Vector3 dir;
 	int type;
 	int flags;

@@ -9,6 +9,17 @@ class Matrix;
 
 class Shape {
 public:
+	Shape()
+	{
+		_0C = 0;
+		material = 0;
+		seq = -1;
+		flags = 0;
+		_04 = 0;
+		refs = 0;
+		magic = 0;
+	}
+
 	virtual void useAnimFrom(Shape*) {}
 	virtual void loadShape(char*, char*, char*) {}
 	virtual void doTick() {}
@@ -29,10 +40,13 @@ public:
 	void setFlag2() { flags |= 2; }
 	bool isShared() { return refs >= 0; }
 
-	int pad4[3];
+	int _04;
+	int seq;
+	int _0C;
 	Material* material;
 	int flags;
 	int refs;
+	int magic;
 };
 
 class ShapeNode : public Node {

@@ -13,6 +13,7 @@
 #include "Kyojin/txtstream.hpp"
 
 class Card;
+class Gfx;
 
 class MemHeap {
 public:
@@ -65,6 +66,7 @@ public:
 	virtual void writeln(char*);
 	virtual void startPrint();
 	virtual void endPrint();
+	void draw(Gfx&);
 
 	int col;
 	int row;

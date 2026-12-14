@@ -13,9 +13,9 @@ class Texture;
 class Vector2;
 class Vector3;
 
-class GeoPoints {
+class VtxBuffer {
 public:
-	GeoPoints()
+	VtxBuffer()
 	{
 		pos = 0;
 		normals = 0;
@@ -36,6 +36,12 @@ public:
 	int numTex;
 };
 
+struct Font {
+	float w;
+	float h;
+	int type;
+};
+
 class Geo {
 public:
 	Geo();
@@ -46,7 +52,7 @@ public:
 	int _C;
 	int _10;
 	int _14;
-	GeoPoints* _18;
+	VtxBuffer* _18;
 	int _1C;
 	bool _20;
 };
@@ -139,21 +145,24 @@ public:
 	float height;
 	Texture* waterTexSrc;
 	Texture* waterTex;
-	Texture* morphTex;
-	char pad18[4];
-	Texture* depthRampTex;
+	Texture* specTex;
+	Texture* fontTex;
+	Texture* whiteTex;
 	Texture* cardBanner;
 	Texture* cardIcon;
-	char pad28[8];
+	Texture* ninLogoTex;
+	Texture* romFontTex;
 	Material* material;
-	char pad34[12];
-	int smallFont;
-	char pad44[32];
-	int font;
-	int pad104[2];
-	int* curFont;
+	Font font32;
+	Font smallFont;
+	Font tinyFont;
+	Font bigFont;
+	Font font;
+	Font* curFont;
 	float viewW;
 	float viewH;
+	float viewX;
+	float viewY;
 };
 
 #endif

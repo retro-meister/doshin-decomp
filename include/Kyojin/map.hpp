@@ -10,7 +10,7 @@
 
 class Gfx;
 class Geo;
-class GeoPoints;
+class VtxBuffer;
 class Plane;
 class Stream;
 class Texture;
@@ -103,7 +103,7 @@ public:
 	MapObjectParms* findParms(unsigned int);
 
 	ObjectSorter surface;
-	GeoPoints* points;
+	VtxBuffer* points;
 	MapBlock blocks[65];
 	unsigned char* treasure;
 	Material groundMat;

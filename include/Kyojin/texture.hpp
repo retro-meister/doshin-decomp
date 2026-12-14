@@ -26,6 +26,12 @@ public:
 		int y1;
 	};
 
+	Texture()
+	{
+		tile = 0;
+		tiles = 0;
+	}
+
 	virtual void setPixel(Colour&, int, int) {}
 	virtual void invalidate() {}
 	virtual void setWrap(bool, bool) {}
@@ -33,7 +39,7 @@ public:
 	virtual int getHeight() { return 0; }
 	virtual bool loadASync(char*) { return false; }
 	virtual void free() {}
-	virtual bool checkLoad() { return true; }
+	virtual bool checkLoad() { return false; }
 	virtual void syncLoad() {}
 	virtual void loadFromRAM(void*) {}
 	virtual void write(Stream&) {}
@@ -47,7 +53,7 @@ public:
 
 	int tile;
 	Tile* tiles;
-	int padC;
+	bool loading;
 };
 
 #endif
