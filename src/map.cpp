@@ -1448,7 +1448,11 @@ void Map::draw(Gfx& gfx)
 			Geo* geo = 0;
 			switch (b.lod) {
 			case 3:
+#ifdef TARGET_PC
+				geo = blocks[index].nearGeo;
+#else
 				geo = blocks[index].farGeo;
+#endif
 				mat = &farMat;
 				break;
 			case 2:
