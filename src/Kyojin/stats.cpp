@@ -308,6 +308,8 @@ inline void StatsOverlay::drawTitle(Gfx& gfx, int tile, int titleX, int number)
 
 inline void StatsOverlay::drawRow(Gfx& gfx, int caption, int counter, int unit, int scale)
 {
+	int unitY;
+	int unitX;
 	int rowY = y;
 	int rowX = x;
 	if (Texture::Tile* label = texture->findTile(caption))
@@ -317,8 +319,8 @@ inline void StatsOverlay::drawRow(Gfx& gfx, int caption, int counter, int unit, 
 		value /= scale;
 	texture->drawNum(gfx, 54, value, x + 400, y, 1.0f, 1.0f);
 	if (gameOptions.language == 1) {
-		int unitY = y;
-		int unitX = x + 230;
+		unitY = y;
+		unitX = x + 230;
 		if (Texture::Tile* units = texture->findTile(unit))
 			texture->drawTile(gfx, units, unitX, unitY, 1.0f, 1.0f);
 	}

@@ -373,7 +373,7 @@ config.libs = [
             Object(NonMatching, "Kyojin/monscreen.cpp"),
             Object(NonMatching, "Kyojin/phoscreen.cpp"),
             Object(Matching, "Kyojin/showmsg.cpp"),
-            Object(NonMatching, "Kyojin/stats.cpp"),
+            Object(Matching, "Kyojin/stats.cpp"),
             Object(NonMatching, "Kyojin/sodoru.cpp"),
             Object(NonMatching, "Kyojin/chart.cpp"),
             Object(Matching, "Kyojin/comments.cpp"),

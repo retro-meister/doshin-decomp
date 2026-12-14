@@ -193,8 +193,8 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 	PSMTXConcat(view.m, translation.m, view.m);
 
 	Vector3 eye(view.m[0][3], view.m[1][3], view.m[2][3]);
-	yaw += controller->stickX / 2000.0f;
-	pitch -= controller->stickY / 2000.0f;
+	yaw += controller->subStickX / 2000.0f;
+	pitch -= controller->subStickY / 2000.0f;
 	if (pitch > 0.0f)
 		pitch = 0.0f;
 	if (pitch < -0.7853981633974483)

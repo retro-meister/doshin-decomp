@@ -11,8 +11,8 @@ public:
 		held = 0;
 		stickY = 0;
 		stickX = 0;
-		_28 = 0;
-		_24 = 0;
+		subStickY = 0;
+		subStickX = 0;
 		_14 = 0;
 		_18 = 0;
 	}
@@ -38,8 +38,8 @@ public:
 	int _18;
 	int stickX;
 	int stickY;
-	int _24;
-	int _28;
+	int subStickX;
+	int subStickY;
 	unsigned char _2C;
 };
 

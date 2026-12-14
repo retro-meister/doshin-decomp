@@ -51,15 +51,16 @@ void Photo::init(int w, int h)
 
 void Photo::grab(Gfx& gfx)
 {
+	int wait;
 	if (width != 320)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 83, "width == 320");
 	if (height != 224)
 		sys->getLog(1)->printf("assert in %s (%d):\n %s\n", "phoscreen.cpp", 84, "height == 224");
 	sys->getLog(0)->printf("Grabbing photo %dx%d.\n", width, height);
-	rawData = new unsigned char[width * height * 3];
-	unsigned char* dst = rawData;
+	unsigned char* dst = new unsigned char[width * height * 3];
+	rawData = dst;
 
-	for (int i = 0; i < 10; i++)
+	for (wait = 0; wait < 10; wait++)
 		gfx.waitDrawDone();
 
 	int columnStep = 640 / width;
@@ -73,8 +74,10 @@ void Photo::grab(Gfx& gfx)
 			dst += 3;
 		}
 	}
-	for (int y = 0, row = 0; y < 448; y += 14, row++) {
-		for (int x = 0, col = 0; x < 640; x += 20, col++) {
+	int row = 0;
+	for (int y = 0; y < 448; y += 14, row++) {
+		int col = 0;
+		for (int x = 0; x < 640; x += 20, col++) {
 			Colour pixel = gfx.getPixel(x, y);
 			gfx.setPixel(pixel, col, row);
 		}
@@ -291,6 +294,7 @@ void PhotoGameMode::drawOverlay(Gfx& gfx)
 bool PhotoGameMode::tryLoad(Photo* image, int index)
 {
 	if (index >= 0 && index < 127) {
+		char padding[8];
 		CardFileInfo info = sys->getCardFileInfo(index);
 		if (strstr(info.name, ".JPG")) {
 			PhotoFileHandler handler(info.name, image);
@@ -306,6 +310,7 @@ bool PhotoGameMode::tryLoad(Photo* image, int index)
 				image->file = info;
 				return true;
 			}
+			return false;
 		}
 	}
 	return false;
@@ -364,6 +369,7 @@ void PhotoGameMode::startLoadThumbs()
 
 void PhotoGameMode::drawThumbs(Gfx& gfx)
 {
+	char padding[8];
 	Controller* controller = sys->getController(0);
 	if (controller->buttons & 0x820) {
 		state = 2;
@@ -376,7 +382,7 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 	}
 	if (count != 0) {
 		Photo* selected = &thumbnails[selection];
-		if (controller->buttons & 0x10) {
+		if (count && (controller->buttons & 0x10)) {
 			sndMgr->playFX(0, false, 0);
 			if (tryLoad(&photo, selected->fileIndex))
 				screen = 1;
@@ -455,16 +461,16 @@ void PhotoGameMode::drawThumbs(Gfx& gfx)
 				}
 			}
 
-			int x = selection % 4 * 144;
-			int y = selection / 4 * 102;
+			int x = 35 + selection % 4 * 144;
+			int y = 70 + selection / 4 * 102;
 			Material frame;
 			gfx.useMaterial(&frame);
-			int w = 142;
-			int h = 100;
-			gfx.drawFrame(x + 34, y + 69, w, h);
-			w = 144;
-			h = 102;
-			gfx.drawFrame(x + 33, y + 68, w, h);
+			short w = thumbnailWidth + 2;
+			short h = thumbnailHeight + 2;
+			gfx.drawFrame(x - 1, y - 1, w, h);
+			w += 2;
+			h += 2;
+			gfx.drawFrame(x - 2, y - 2, w, h);
 		}
 	}
 }
@@ -480,12 +486,13 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 
 		Material frame;
 		gfx.useMaterial(&frame);
+		Colour colour;
 		for (int i = 0; i < 8; i++) {
-			Colour colour;
+			int extraSize = i * 2;
 			int shade = 255 - i * 32;
 			colour.set(shade, shade, shade, 255);
 			gfx.setColour(colour);
-			gfx.drawFrame(160 - i, 112 - i, photo.width + i * 2, photo.height + i * 2);
+			gfx.drawFrame(160 - i, 112 - i, photo.width + extraSize, photo.height + extraSize);
 		}
 	} else {
 		sys->showMsg("No file");
@@ -502,7 +509,7 @@ void PhotoGameMode::drawPhoto(Gfx& gfx)
 		next--;
 	if ((controller->buttons & 0x2008) && next < count - 1)
 		next++;
-	if (next != selection) {
+	if (selection != next) {
 		sndMgr->playFX(0, false, 0);
 		selection = next;
 		tryLoad(&photo, thumbnails[selection].fileIndex);
