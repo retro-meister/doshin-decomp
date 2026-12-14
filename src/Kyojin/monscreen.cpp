@@ -209,11 +209,11 @@ void MonumentGameMode::drawDetails(Gfx& gfx)
 		showInfo = true;
 	}
 
-	preview->width = 640;
-	preview->height = 480;
+	preview->w = 640;
+	preview->h = 480;
 	preview->x = 0;
 	preview->y = 0;
-	preview->flags = 0;
+	preview->scene = 0;
 	preview->draw();
 
 	Vector3 target;
@@ -361,8 +361,8 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 	Material model;
 	model.init();
 	gfx.useMaterial(&model);
-	preview->width = 133;
-	preview->height = 86;
+	preview->w = 133;
+	preview->h = 86;
 	for (int i = 0; i < 32; i++) {
 		int index = i >> 1;
 		int type = monumentType(i);
@@ -383,7 +383,7 @@ void MonumentGameMode::drawSelect(Gfx& gfx)
 				distance = 1000.0f;
 			}
 
-			preview->flags = 0;
+			preview->scene = 0;
 			preview->x = x + 2.0f;
 			preview->y = y + 2.0f;
 			preview->draw();

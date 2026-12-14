@@ -7,6 +7,13 @@ class Matrix {
 public:
 	Mtx m;
 
+	void getPos(Vector3& v)
+	{
+		v.x = m[0][3];
+		v.y = m[1][3];
+		v.z = m[2][3];
+	}
+
 	void lookAt(Vector3& eye, Vector3& target)
 	{
 		Vector3 up;

@@ -8,15 +8,20 @@
 class Light {
 public:
 	Light();
+	void initFireLight(Vector3&);
 
 	Matrix mtx;
 	Colour colour;
-	int pad34;
+	Colour ambient;
 	Vector3 pos;
-	int pad44[6];
+	int pad44[3];
+	Vector3 dir;
 	int type;
 	int flags;
-	int pad64[4];
+	float _64;
+	float _68;
+	float _6C;
+	int pad70;
 };
 
 class LightMgr : public Node {
