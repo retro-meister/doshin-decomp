@@ -419,17 +419,17 @@ void Doshin::checkNA()
 			case 'disT':
 				Sodoru::trigger(60);
 				break;
-			case 'disF':
-				Sodoru::trigger(61);
-				break;
 			case 'disV':
 				Sodoru::trigger(62);
 				break;
-			case 'nou1':
-				Sodoru::trigger(63);
-				break;
 			case 'disR':
 				Sodoru::trigger(64);
+				break;
+			case 'disF':
+				Sodoru::trigger(61);
+				break;
+			case 'nou1':
+				Sodoru::trigger(63);
 				break;
 			case 'nou2':
 				Sodoru::trigger(65);
@@ -474,10 +474,10 @@ void Doshin::checkNA()
 		Sodoru::trigger(3);
 	}
 	if (minutes > 29.9) {
-		if (!angry) {
-			Sodoru::trigger(147);
-		} else {
+		if (angry) {
 			Sodoru::trigger(148);
+		} else {
+			Sodoru::trigger(147);
 		}
 	}
 }
@@ -604,11 +604,13 @@ void Doshin::update()
 		}
 	}
 	if (absf(_350) > 0.0f) {
-		if (_350 > 0.2f) {
-			_350 = 0.2f;
+		float limit = 0.2f;
+		if (_350 > limit) {
+			_350 = limit;
 		}
-		if (_350 < -0.2f) {
-			_350 = -0.2f;
+		limit = -limit;
+		if (_350 < limit) {
+			_350 = limit;
 		}
 		rotY += _350;
 		_350 *= 0.8;
@@ -1125,8 +1127,7 @@ void Doshin::s_jumpDo()
 	stateAnim.play(seq, 1.0f);
 	float jump = 10.0f + scale;
 	if (controller->held & 32) {
-		int boost = _201 ? 15 : 10;
-		jump += boost;
+		jump += _201 ? 15 : 10;
 	}
 	vel.y += jump * -gravity;
 	stateAnim.setState(&Doshin::s_jumpLoop);
@@ -1176,7 +1177,9 @@ void Doshin::s_jumpEnd()
 {
 	stopped = true;
 	if (stateAnim.mFrame < 20.0f) {
-		map->moveRadius(pos.x, pos.z, -0.5f * scale, scale * scale);
+		float z = pos.z;
+		float x = pos.x;
+		map->moveRadius(x, z, -0.5f * scale, scale * scale);
 	}
 	int seq = 15;
 	if (heldObj) {
@@ -1297,8 +1300,9 @@ void Doshin::s_pickupWaterCancel()
 
 Object* Doshin::findPickup(Vector3& from)
 {
-	char pad[1];
+	char padUpper[4];
 	Object* nearby[32];
+	char padLower[4];
 	Object* closest = 0;
 	float minDist = 300.0f;
 	int count = objMgr->findClosest(from, minDist, "****", nearby, 32);
@@ -1397,6 +1401,7 @@ void Doshin::s_pickupCancel()
 
 void Doshin::pickup(Object* object)
 {
+	char padding[1];
 	if (heldObj) {
 		return;
 	}
@@ -1492,6 +1497,7 @@ void Doshin::releaseHold(bool throwObject)
 		if (throwObject) {
 			sndMgr->playFX(53, false, this);
 			Vector3 toss = front;
+			char padToss[1];
 			toss.scale(5.0f);
 			toss.y += 10.0f;
 			heldObj->vel = toss;
