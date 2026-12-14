@@ -46,6 +46,9 @@ public:
 	Light light;
 	char pad98[0xB1];
 	bool visible;
+	char pad14A[0xE8];
+	bool _232;
+	bool _233;
 };
 
 extern Map* map;

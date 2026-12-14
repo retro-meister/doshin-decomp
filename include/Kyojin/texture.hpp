@@ -31,7 +31,7 @@ public:
 	virtual void setWrap(bool, bool) {}
 	virtual int getWidth() { return 0; }
 	virtual int getHeight() { return 0; }
-	virtual void* loadASync(char*) { return 0; }
+	virtual bool loadASync(char*) { return false; }
 	virtual void free() {}
 	virtual bool checkLoad() { return true; }
 	virtual void syncLoad() {}

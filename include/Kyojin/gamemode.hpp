@@ -39,4 +39,7 @@ public:
 	Fader fader;
 };
 
+extern GameMode* currGameMode;
+extern bool paused;
+
 #endif
