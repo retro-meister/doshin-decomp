@@ -23,7 +23,19 @@ def compile_cmd(src: Path, out: Path):
     return args + ["-c", str(src), "-o", str(out)]
 
 
+def data_symbols(obj: Path):
+    syms = subprocess.run([str(OBJDUMP), "-t", str(obj)], capture_output=True, text=True).stdout
+    out = {}
+    for l in syms.splitlines():
+        m = re.match(r"([0-9a-f]{8}) (.{7}) (\S+)\s+([0-9a-f]{8}) (\S+)$", l)
+        if m and m.group(3) not in ("*UND*", ".text") and "F" not in m.group(2) and not m.group(3).startswith("*"):
+            sec = m.group(3).lstrip(".")
+            out[m.group(5)] = (sec, int(m.group(1), 16))
+    return out
+
+
 def disasm(obj: Path, func: str):
+    anchors = data_symbols(obj)
     out = subprocess.run([str(OBJDUMP), "-dr", "-M", "broadway", f"--disassemble={func}", str(obj)],
                          capture_output=True, text=True).stdout
     lines, start = [], None
@@ -39,8 +51,14 @@ def disasm(obj: Path, func: str):
             continue
         m = re.match(r"\s*[0-9a-f]+: (R_\S+)\s+(\S+)", l)
         if m and lines:
-            sym = re.sub(r"^@\d+", "@N", m.group(2))
-            sym = re.sub(r"^\.\.\.(\w+)\.0(\+0x[0-9a-f]+)?$", r"<\1>", sym)
+            raw = m.group(2)
+            base, _, add = raw.partition("+")
+            if base in anchors:
+                sec, off = anchors[base]
+                off += int(add, 16) if add else 0
+                sym = f"<{sec}+0x{off:x}>"
+            else:
+                sym = re.sub(r"^@\d+", "@N", raw)
             lines[-1] += f"  [{m.group(1)} {sym}]"
     return lines
 

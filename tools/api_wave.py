@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "api_wave"
 PRICE = {"claude-opus-5-5": (4.0, 20.0, 5.0, 0.20), "claude-sonnet-5-5": (2.0, 10.0, 2.5, 0.10)}
-ALLOWED_CMDS = ("python3 tools/fmatch.py",)
+ALLOWED_CMDS = ("python3 tools/fmatch.py", "python3 tools/vtables.py")
 MAX_OUT = 14000
 
 TASK = """You are a matching-decompilation worker for the unit {unit} of doshin-decomp, a GameCube decomp of
@@ -32,7 +32,11 @@ Check with:
   python3 tools/fmatch.py {unit} --all --c build/match/{name}/draft.cpp       (score every function)
   python3 tools/fmatch.py {unit} <symbol> --c build/match/{name}/draft.cpp    (diff one function)
   python3 tools/fmatch.py {unit} <symbol> --asm                               (target disassembly with relocations)
+  python3 tools/vtables.py <Class>                                             (exact vtable slot order of a class)
 The mangled names must come out exactly (CodeWarrior mangling: method__5ClassFargs).
+Data relocations are compared by section+offset, so string literals and tables must be the real ones in the
+real order (read them with `--asm` relocations and the unit's data). Declare virtual functions in exactly
+the order tools/vtables.py prints.
 
 Context you can read:
 - config/GKDP01/symbols.txt has the official names of every symbol (from the retail debug ELF), including
