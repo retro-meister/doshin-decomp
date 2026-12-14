@@ -91,12 +91,13 @@ void Texture::drawTile(Gfx& g, Tile* t, int x, int y, float sx, float sy)
 	g.setTexPos(0.0f, 0.0f, 1.0f, 1.0f);
 }
 
-void Texture::drawNum(Gfx& g, int base, int num, int x, int y, float sx, float sy)
+void Texture::drawNum(Gfx& g, int base, int num, int startX, int y, float sx, float sy)
 {
+	char* p;
 	char buf[32];
 	sprintf(buf, "%d", num);
-	x -= strlen(buf) * 8;
-	char* p = buf;
+	int x = startX - strlen(buf) * 8;
+	p = buf;
 	int c;
 	while ((c = *p++) != 0) {
 		Tile* t = findTile(c - '0' + base);

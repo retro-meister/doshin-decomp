@@ -333,7 +333,7 @@ config.libs = [
             Object(NonMatching, "Kyojin/main.cpp"),
             Object(Matching, "Kyojin/hiodev.cpp"),
             Object(Matching, "Kyojin/txtstream.cpp"),
-            Object(NonMatching, "Kyojin/gfx.cpp"),
+            Object(Matching, "Kyojin/gfx.cpp"),
             Object(Matching, "Kyojin/node.cpp"),
             Object(Matching, "Kyojin/stream.cpp"),
             Object(Matching, "Kyojin/sys.cpp", extab_padding=[0x01, 0x05] * 11),
